@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+# The workflow only reads the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR cancels the run still in progress.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    name: Typecheck, lint and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # pnpm-workspace.yaml puts the store in .sites-runtime/ inside the repo by
+      # default; ESLint and tsc would then scan it. Keep it outside the workspace.
+      - name: Keep the pnpm store outside the workspace
+        run: echo "SITES_PNPM_SHARED_STORE=${RUNNER_TEMP}/pnpm-store" >> "$GITHUB_ENV"
+
+      # No `version` input: the action installs the "packageManager" pin
+      # (pnpm@11.25.0) from package.json.
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Check the Node.js and pnpm versions
+        run: |
+          node -e '
+            const [major, minor] = process.versions.node.split(".").map(Number);
+            if (major !== 22 || minor < 13) {
+              console.error(`Node ${process.versions.node} found; this project needs Node 22 >= 22.13.`);
+              process.exit(1);
+            }
+          '
+          test "$(pnpm --version)" = "11.25.0" || { echo "Expected pnpm 11.25.0, got $(pnpm --version)." >&2; exit 1; }
+          echo "Node $(node --version), pnpm $(pnpm --version)"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Site tests
+        run: npm test
+
+      - name: Worker integration tests
+        run: npm run test:worker

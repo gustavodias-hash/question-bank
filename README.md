@@ -2,6 +2,7 @@
 
 A study app for multiple-choice exam questions: practice sessions, timed mock exams, an error notebook and analytics, running entirely on Cloudflare Workers, D1 and R2.
 
+[![CI](https://github.com/gustavodias-hash/question-bank/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gustavodias-hash/question-bank/actions/workflows/ci.yml)
 ![Next.js 16](https://img.shields.io/badge/Next.js-16.3-000000?logo=nextdotjs&logoColor=white)
 ![React 19](https://img.shields.io/badge/React-19.2-149eca?logo=react&logoColor=white)
 ![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white)
