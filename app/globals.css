@@ -450,6 +450,11 @@
   .responsive-table td[data-col="question"] { display: block; padding-block: .5rem; }
   .responsive-table td[data-col="question"]::before { display: none; }
 }
+/* A skeleton holds the final size from the start but only appears when the wait passes 300 ms. */
+.skeleton { animation: skeleton-appear 0s .3s both, skeleton-pulse 2s ease-in-out .3s infinite; }
+@keyframes skeleton-appear { from { visibility: hidden; } }
+@keyframes skeleton-pulse { 50% { opacity: .5; } }
+
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
