@@ -2,10 +2,14 @@
 // reaches the Worker (static assets are served earlier by Workers Assets).
 import vinext from "vinext/server/fetch-handler";
 import { gateRequest, type AuthEnv } from "./auth";
+import { recordAccess, type AccessLogEnv } from "./access-log";
 
 const siteWorker = {
-  async fetch(request: Request, env: AuthEnv, ctx: ExecutionContext): Promise<Response> {
-    return gateRequest(request, env, (gated) => vinext.fetch(gated, env, ctx));
+  async fetch(request: Request, env: AuthEnv & AccessLogEnv, ctx: ExecutionContext): Promise<Response> {
+    return gateRequest(request, env, (gated) => vinext.fetch(gated, env, ctx), {
+      // Runs after the answer is sent: a slow or failing log never delays or blocks the sign-in.
+      onOwnerLogin: (login) => ctx.waitUntil(recordAccess(login, env)),
+    });
   },
 };
 

@@ -21,6 +21,8 @@ export type AuthDeps = {
   /** Injected in tests; defaults to the global fetch. */
   fetch?: typeof fetch;
   now?: () => number;
+  /** Called after each successful Google sign-in of the owner; never for the local mock or the demo. */
+  onOwnerLogin?: (login: Request) => void;
 };
 
 export const USER_EMAIL_HEADER = "x-banco-user-email";
@@ -320,7 +322,7 @@ async function startGoogle(url: URL, env: AuthEnv, nowMs: number, locale: Locale
   return redirect(authorize.toString(), [serializeCookie(names.oauth, token, OAUTH_MAX_AGE_SECONDS, names.secure)]);
 }
 
-async function finishGoogle(request: Request, url: URL, env: AuthEnv, deps: Required<AuthDeps>): Promise<Response> {
+async function finishGoogle(request: Request, url: URL, env: AuthEnv, deps: Required<Pick<AuthDeps, "fetch" | "now">> & Pick<AuthDeps, "onOwnerLogin">): Promise<Response> {
   const names = cookieNames(url);
   const clearOauth = serializeCookie(names.oauth, "", 0, names.secure);
   if (!oauthConfigured(env)) return loginPage(url, env, "config", 503, [clearOauth], requestLocale(request), requestTheme(request));
@@ -364,7 +366,9 @@ async function finishGoogle(request: Request, url: URL, env: AuthEnv, deps: Requ
 
   const email = authorizedEmailFromClaims(claims, env, nowMs);
   if (!email) return redirect(loginPath(returnTo, "negado"), [clearOauth]);
-  return redirect(returnTo, [clearOauth, await createSessionCookie(url, env, email, nowMs)]);
+  const session = await createSessionCookie(url, env, email, nowMs);
+  deps.onOwnerLogin?.(request);
+  return redirect(returnTo, [clearOauth, session]);
 }
 
 const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
@@ -412,7 +416,7 @@ export async function handleAuthRoute(request: Request, env: AuthEnv, deps: Auth
   if (!url.pathname.startsWith("/auth/")) return null;
   // Never store the global fetch as an object method: workerd throws
   // "TypeError: Illegal invocation" when fetch runs with a foreign `this`.
-  const resolved = { fetch: deps.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init)), now: deps.now ?? Date.now };
+  const resolved = { fetch: deps.fetch ?? ((input: RequestInfo | URL, init?: RequestInit) => fetch(input, init)), now: deps.now ?? Date.now, onOwnerLogin: deps.onOwnerLogin };
   const locale = requestLocale(request);
   const text = loginMessages[locale];
   if (!transportAllowed(url)) return new Response(text.httpsRequired, { status: 400 });

@@ -410,3 +410,12 @@ test("Local workspace: an import refuses more than 40 questions per request befo
   assert.equal(staged.status, 201);
   assert.equal((staged.body!.imports as Array<{ candidates: unknown[] }>)[0].candidates.length, 40);
 });
+
+test("Local workspace: the sign-in history has the contract of the real route, with example entries", async () => {
+  const { call } = workspace();
+  const { status, body } = await call("/api/access-log");
+  assert.equal(status, 200);
+  assert.deepEqual(body!.entries.map((entry: any) => Object.keys(entry).sort()), Array(3).fill(["accessedAt", "browser", "country", "id"]));
+  assert.deepEqual(body!.entries.map((entry: any) => entry.id), [3, 2, 1]);
+  assert.match(body!.entries[0].accessedAt, /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+});

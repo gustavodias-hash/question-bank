@@ -7,6 +7,7 @@
 // localizePayload, exactly as worker/index.ts does.
 // No "@/" alias: Node loads this module directly in the tests.
 
+import type { AccessEntry } from "../access-log.ts";
 import { parseAttemptHistory } from "../attempt-history.ts";
 import { normalizeEntityName } from "../entities.ts";
 import { WEAK_RESULTS } from "../canonical-values.ts";
@@ -282,6 +283,12 @@ function attemptRow(view: DemoView, attempt: DemoAttempt) {
 
 const newestFirst = (a: DemoAttempt, b: DemoAttempt) => b.answeredAt.localeCompare(a.answeredAt) || b.id - a.id;
 
+/** Example sign-ins with the contract of the real route; the demo itself records none. */
+export function demoAccessLog(nowMs: number): AccessEntry[] {
+  const samples: Array<[number, string, string]> = [[3, "US", "Chrome 143 · Windows"], [27, "US", "Safari 26 · iOS"], [98, "CA", "Firefox 146 · Linux"]];
+  return samples.map(([hoursAgo, country, browser], index) => ({ id: samples.length - index, accessedAt: sqlTimestamp(nowMs - hoursAgo * 3_600_000), country, browser }));
+}
+
 export function demoDashboard(view: DemoView) {
   const all = demoStatistics(view, { period: "all" });
   const today = studyDate(view.nowMs);
@@ -484,6 +491,7 @@ async function read(ctx: WorkspaceContext, path: string, params: URLSearchParams
 
   switch (path) {
     case "/api/meta": return ok(demoMeta(state, params.get("includeInactive") === "1"));
+    case "/api/access-log": return ok({ entries: demoAccessLog(ctx.nowMs) });
     case "/api/dashboard": return ok(demoDashboard(demoView(state, ctx.nowMs)));
     case "/api/questions": return questionsGet(ctx, params);
     case "/api/statistics": return ok(demoStatistics(demoView(state, ctx.nowMs), { period: params.get("period") || "all", from: params.get("from"), to: params.get("to"), sourceType: params.get("sourceType") }));

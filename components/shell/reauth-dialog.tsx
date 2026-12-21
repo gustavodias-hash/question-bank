@@ -1,5 +1,4 @@
 "use client";
-/* eslint-disable @next/next/no-html-link-for-pages */
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/providers/i18n-provider";
