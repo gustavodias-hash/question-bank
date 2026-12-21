@@ -117,7 +117,8 @@ const worker = {
     // Origin is used only to preserve same-origin checks in the media handlers.
     // It does not affect routing, authentication, D1 or R2 access.
     const siteOrigin = request.headers.get("x-banco-site-origin");
-    const originalOrigin = siteOrigin && /^https:\/\/[^/]+$/.test(siteOrigin) ? siteOrigin : url.origin;
+    // Plain http is accepted only for a loopback Site (local development).
+    const originalOrigin = siteOrigin && /^(?:https:\/\/[^/]+|http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?)$/.test(siteOrigin) ? siteOrigin : url.origin;
     const originalUrl = new URL(url.pathname.replace(/^\/v1/, "/api") + url.search, originalOrigin);
     const domainRequest = new Request(originalUrl, request);
     Object.defineProperty(domainRequest, "nextUrl", { value: originalUrl });
