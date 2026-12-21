@@ -64,6 +64,8 @@ export const en = {
     resetDemoCancel: "Cancel",
     resetDemoConfirm: "Reset demo",
     resetDemoBusy: "Resetting…",
+    credit: "Built by Gustavo Abreu Dias",
+    sourceCode: "Source code",
   },
   theme: {
     toLight: "Use light theme",
@@ -208,6 +210,8 @@ export const ptBR: Widen<typeof en> = {
     resetDemoCancel: "Cancelar",
     resetDemoConfirm: "Restaurar demo",
     resetDemoBusy: "Restaurando…",
+    credit: "Desenvolvido por Gustavo Abreu Dias",
+    sourceCode: "Código-fonte",
   },
   theme: {
     toLight: "Usar tema claro",

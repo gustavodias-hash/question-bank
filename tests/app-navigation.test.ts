@@ -112,3 +112,26 @@ for (const dark of [false, true]) {
     ] as const) assert.ok(contrast(t[fg], t[bg]) >= ratio, `${fg}/${bg}`);
   });
 }
+
+test("sidebar footer credits the author and links to the source code in both locales", async () => {
+  const labels = { "pt-BR": ["Desenvolvido por Gustavo Abreu Dias", "Código-fonte"], native: ["Built by Gustavo Abreu Dias", "Source code"] } as const;
+  for (const locale of ["pt-BR", "native"] as const) {
+    const localized = createUiLoader({
+      "next/navigation": { usePathname: () => "/practice" },
+      "next-themes": { useTheme: () => ({ theme: "light", setTheme: () => {} }) },
+      "@/hooks/use-webmcp-tools": { useWebMcpTools: () => {} },
+    }, locale === "native" ? { locale: "native" } : undefined);
+    const { AppShell: Shell } = localized<typeof import("../components/shell/app-shell.tsx")>("components/shell/app-shell.tsx");
+    const credit = renderToStaticMarkup(h(Shell, null, "Content")).match(/<p class="shell-credit">([\s\S]*?)<\/p>/)?.[1] ?? "";
+    assert.deepEqual([...credit.matchAll(/href="([^"]+)" target="_blank" rel="noopener noreferrer"[^>]*>([^<]+)</g)].map((match) => [match[1], match[2]]), [
+      ["https://github.com/gustavodias-hash", labels[locale][0]],
+      ["https://github.com/gustavodias-hash/question-bank", labels[locale][1]],
+    ]);
+  }
+  const css = (await cssResult).css;
+  assert.match(css, /\[data-collapsible="icon"\] \.shell-credit[^}]*display: none/);
+  for (const dark of [false, true]) {
+    const tokens = themeTokens(dark);
+    assert.ok(contrast(tokens["muted-foreground"], tokens.sidebar) >= 4.5);
+  }
+});

@@ -26,6 +26,7 @@ import { LanguageToggle } from "@/components/shell/language-toggle";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { DemoModeContext } from "@/components/demo/demo-mode-context";
 import { DemoResetButton, DemoRuntime } from "@/components/demo/demo-runtime";
+import { AUTHOR_URL, SOURCE_URL } from "@/lib/project-links";
 import { isNavigationActive, navigationContext, navigationFor, pageTitleFor } from "@/components/shell/app-navigation";
 
 /** `demoMode` comes from the verified session (SSR, app/layout.tsx), never from the client. */
@@ -91,6 +92,10 @@ export function AppShell({ children, demoMode = false }: { children: React.React
               <span className="shell-logout-label">{t.shell.signOut}</span>
             </Button>
           </form>
+          <p className="shell-credit">
+            <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer" className="control-focus">{t.shell.credit}</a>
+            <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="control-focus">{t.shell.sourceCode}</a>
+          </p>
         </SidebarFooter>
       </Sidebar>
       <SidebarInset className="min-w-0 max-w-full">

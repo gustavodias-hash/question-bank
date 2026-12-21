@@ -380,6 +380,11 @@
 [data-collapsible="icon"] .shell-language-options { flex-direction: column; }
 [data-collapsible="icon"] .shell-language-option + .shell-language-option { border-left: 0; border-top: 1px solid var(--sidebar-border); }
 @media (pointer: coarse) { .shell-sidebar .shell-logout { min-height: var(--control-touch-height); } }
+/* Author credit and repository link: hidden when the sidebar shows only icons. */
+.shell-credit { display: flex; flex-wrap: wrap; gap: 0 var(--space-3); margin: 0; padding-inline: var(--space-2); color: var(--muted-foreground); font-size: .75rem; line-height: 1.5; }
+.shell-credit a { padding-block: var(--space-1); text-decoration: underline; text-underline-offset: 3px; }
+.shell-credit a:hover { color: var(--sidebar-foreground); }
+[data-collapsible="icon"] .shell-credit { display: none; }
 .shell-nav-tooltip { max-width: min(18rem, calc(100vw - 2rem)); overflow-wrap: anywhere; animation: none; transition: none; }
 .shell-topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--space-3); min-width: 0; min-height: calc(var(--shell-header-height) + env(safe-area-inset-top, 0px)); padding: var(--space-1) var(--space-7); padding-top: calc(var(--space-1) + env(safe-area-inset-top, 0px)); background: var(--background); border-bottom: 1px solid var(--border); }
 /* Demo mode: a quiet strip above the content; it wraps on narrow screens, with no horizontal scroll. */
