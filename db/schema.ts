@@ -156,6 +156,7 @@ export const questions = sqliteTable(
       table.status,
     ),
     index("idx_questions_topic").on(table.topicId),
+    index("idx_questions_base_text").on(table.baseTextId),
     index("idx_questions_source_type").on(table.sourceType),
     index("idx_questions_classification_review").on(
       table.classificationReviewRequired,

@@ -64,6 +64,13 @@
       "when": 1797884894396,
       "tag": "0008_soft_wallop",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1797895701642,
+      "tag": "0009_optimal_wallow",
+      "breakpoints": true
     }
   ]
 }

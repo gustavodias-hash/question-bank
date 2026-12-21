@@ -1,0 +1,1 @@
+CREATE INDEX `idx_questions_base_text` ON `questions` (`base_text_id`);
