@@ -50,7 +50,8 @@ const compiled = compiledDesignCss();
 test("the actually compiled CSS contains solid focus, readable disabled and hover overrides", async () => {
   const { root } = await compiled;
   const focus = root.nodes.flatMap((node) => node.type === "atrule" && node.name === "layer" ? node.nodes ?? [] : [])
-    .find((node) => node.type === "rule" && node.selector === ".control-focus");
+    // Tailwind 4.3 emits a utility with a single nested rule already flattened.
+    .find((node) => node.type === "rule" && /^\.control-focus(?::focus-visible)?$/.test(node.selector ?? ""));
   assert.ok(focus, "utility de foco não foi emitida");
   assert.match(focus.toString(), /:focus-visible[\s\S]*outline: var\(--focus-width\) solid var\(--ring\)/);
   assert.equal(themeTokens(false)["focus-width"], "2px");

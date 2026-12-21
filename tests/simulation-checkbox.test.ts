@@ -60,7 +60,7 @@ test('Mock exam checkboxes: compiled CSS keeps a square 1rem/1.5rem indicator an
  const square=rules(compiled.root).find(r=>r.selector==='.size-4');assert.ok(square);assert.match(square.toString(),/width: calc\(var\(--spacing\) \* 4\)/);assert.match(square.toString(),/height: calc\(var\(--spacing\) \* 4\)/);
  const global=readFileSync('app/globals.css','utf8');assert.match(global,/--control-touch-height: 2\.75rem/);assert.match(global,/@media \(max-width: 767px\)[\s\S]*?\[data-slot="checkbox"\] \{ width: 1\.5rem; height: 1\.5rem; \}/);
  assert.match(css,/label:has\(> \[data-slot=checkbox\]\) \{ min-height: var\(--control-touch-height\); \}/);
- const focus=rules(compiled.root).find(r=>r.selector==='.control-focus');assert.ok(focus);assert.match(focus.toString(),/&:focus-visible/);assert.match(focus.toString(),/outline/);
+ const focus=rules(compiled.root).find(r=>/^\.control-focus(?::focus-visible)?$/.test(r.selector??''));assert.ok(focus);assert.match(focus.toString(),/:focus-visible/);assert.match(focus.toString(),/outline/);
  // Dimensions above are declared geometry, not computed browser measurements.
 });
 
