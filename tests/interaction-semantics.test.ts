@@ -8,7 +8,7 @@ function sourceFiles(directory:string):string[]{
   return readdirSync(directory,{withFileTypes:true}).flatMap((entry)=>entry.isDirectory()?sourceFiles(join(directory,entry.name)):entry.name.endsWith(".tsx")?[join(directory,entry.name)]:[]);
 }
 
-test("controles de navegação são links e botões nativos declaram seu tipo",()=>{
+test("navigation controls are links and native buttons declare their type",()=>{
   const files=[...sourceFiles("components"),...sourceFiles("app")].filter((file)=>!file.includes("/ui/"));
   const problems:string[]=[];
   for(const file of files){

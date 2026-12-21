@@ -13,11 +13,11 @@ const currentImport = [
   { id: 14, reviewState: "Importada" },
 ];
 
-test("selecionar todas abrange apenas as aplicáveis da importação atual", () => {
+test("select all covers only the applicable ones in the current import", () => {
   assert.deepEqual(selectableCandidateIds(currentImport), [11, 13]);
 });
 
-test("contador e estado intermediário refletem seleção parcial", () => {
+test("the counter and the indeterminate state reflect a partial selection", () => {
   const state = importSelectionState(currentImport, [11]);
   assert.equal(state.selectedCount, 1);
   assert.equal(state.total, 2);
@@ -25,14 +25,14 @@ test("contador e estado intermediário refletem seleção parcial", () => {
   assert.equal(state.someSelected, true);
 });
 
-test("ignora IDs pertencentes a outra importação", () => {
+test("ignores IDs that belong to another import", () => {
   const state = importSelectionState(currentImport, [11, 13, 999]);
   assert.equal(state.selectedCount, 2);
   assert.equal(state.total, 2);
   assert.equal(state.allSelected, true);
 });
 
-test("revisão inclui pendentes sem misturar a seleção definitiva", () => {
+test("the review includes pending ones without mixing in the final selection", () => {
   const preparation = importSelectionState(currentImport, [11, 12, 999], "review");
   assert.deepEqual(preparation.applicableIds, [11, 12, 13]);
   assert.equal(preparation.selectedCount, 2);
@@ -42,7 +42,7 @@ test("revisão inclui pendentes sem misturar a seleção definitiva", () => {
   assert.equal(final.selectedCount, 1);
 });
 
-test("atualizar preserva desmarcações e seleciona somente novas revisadas", async () => {
+test("refreshing preserves cleared items and selects only newly reviewed ones", async () => {
   const { reconcileImportSelection } = await import("../lib/import-selection.ts");
   const previous = [{id:1,reviewState:"Revisada"},{id:2,reviewState:"Revisada"},{id:3,reviewState:"Pendente"}];
   assert.deepEqual(reconcileImportSelection(previous, previous, [1]), [1]);
@@ -50,21 +50,21 @@ test("atualizar preserva desmarcações e seleciona somente novas revisadas", as
   assert.deepEqual(reconcileImportSelection(previous, [{id:1,reviewState:"Importada"},{id:2,reviewState:"Revisada"}], [1]), []);
 });
 
-test("voltar da conferência preserva excluídas e invalida a candidata editada", () => {
+test("going back from the check preserves excluded ones and invalidates the edited candidate", () => {
   const next = [{id: 1, reviewState: "Revisada"}, {id: 2, reviewState: "Revisada"}, {id: 3, reviewState: "Pendente"}];
   assert.deepEqual(preserveConferenceSelection(next, [1]), [1]);
   assert.deepEqual(preserveConferenceSelection(next, [1, 3]), [1]);
   assert.deepEqual(preserveConferenceSelection(next, []), []);
 });
 
-test("criar e vincular atualiza vínculo sem apagar edição de outro campo", async () => {
+test("create and link updates the link without erasing an edit in another field", async () => {
   const { mergeCandidateDraft } = await import("../lib/import-selection.ts");
   const previous = {disciplineId:null as number|null,statement:"Original",board:null as string|null};
   const draft = {...previous,statement:"Correção ainda não salva"};
   assert.deepEqual(mergeCandidateDraft(draft, previous, {...previous,disciplineId:12}), {...draft,disciplineId:12});
 });
 
-test("atualizar imagem ou entidade preserva ano digitado ainda não salvo", async()=>{
+test("updating an image or entity preserves a typed year that is not saved yet", async()=>{
   const {mergeCandidateYearText}=await import('../lib/import-selection.ts');
   assert.equal(mergeCandidateYearText('2038',2026,2026),'2038');
   assert.equal(mergeCandidateYearText('20x8',2026,2026),'20x8');

@@ -3,7 +3,7 @@ import test from "node:test";
 import { groupBatchFailures, IMPORT_BATCH_SIZE, runImportBatches } from "../lib/import-batch.ts";
 
 for(const total of [1,5,20,53,100,130]){
-  test(`${total} selecionadas são consolidadas em sublotes de até ${IMPORT_BATCH_SIZE}`,async()=>{
+  test(`${total} selected are consolidated in sub-batches of up to ${IMPORT_BATCH_SIZE}`,async()=>{
     const items=Array.from({length:total},(_,index)=>({id:index+1,draft:`edição ${index+1}`}));
     const calls:number[][]=[];
     const result=await runImportBatches(items,async(chunk)=>{
@@ -20,7 +20,7 @@ for(const total of [1,5,20,53,100,130]){
   });
 }
 
-test("falhas individuais e sublotes não descartam dados locais nem impedem os próximos",async()=>{
+test("individual failures and sub-batches neither discard local data nor block the next ones",async()=>{
   const drafts=Array.from({length:20},(_,index)=>({id:index+1,year:index===9?"inválido":"2030",comment:`local ${index+1}`}));
   const dirty=new Set(drafts.map((item)=>item.id));
   const selected=drafts.map((item)=>item.id);
@@ -40,7 +40,7 @@ test("falhas individuais e sublotes não descartam dados locais nem impedem os p
   assert.equal(groupBatchFailures(result).length,2);
 });
 
-test("429 admite uma tentativa adicional; timeout ambíguo não sofre retry",async()=>{
+test("429 allows one extra attempt; an ambiguous timeout is not retried",async()=>{
   let calls=0;
   const result=await runImportBatches([{id:1},{id:2}],async(chunk)=>{
     calls++;
@@ -53,7 +53,7 @@ test("429 admite uma tentativa adicional; timeout ambíguo não sofre retry",asy
   assert.match(ambiguous[0].reason||"",/confira/i);
 });
 
-test("salvar e confirmar sequencialmente só envia revisadas, sem repetir IDs",async()=>{
+test("saving and confirming sequentially sends only reviewed ones, without repeating IDs",async()=>{
   const seen:number[]=[];
   const saved=await runImportBatches(Array.from({length:53},(_,i)=>({id:i+1})),async(chunk)=>({status:200,payload:{results:chunk.map(({id})=>id%10===0?{id,ok:false,reason:"Pendência"}:{id,ok:true,state:"Revisada"})}}));
   const confirmed=await runImportBatches(saved.filter((item)=>item.ok&&item.state==="Revisada"),async(chunk)=>{
