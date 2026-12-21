@@ -9,6 +9,15 @@ updates:
     groups:
       dependencies:
         patterns: ["*"]
+        # Major versions come in their own pull requests.
+        update-types: ["minor", "patch"]
+    ignore:
+      # 2.x no longer reads wrangler.jsonc, which the Site build depends on.
+      - dependency-name: "@cloudflare/vite-plugin"
+        update-types: ["version-update:semver-major"]
+      # The plugins of eslint-config-next do not accept eslint 10 yet.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -18,3 +27,5 @@ updates:
     groups:
       actions:
         patterns: ["*"]
+        # Major versions come in their own pull requests.
+        update-types: ["minor", "patch"]

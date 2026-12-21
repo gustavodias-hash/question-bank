@@ -58,7 +58,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # Known moderate advisories are listed in docs/infrastructure.md.
+      # Fails on high or critical advisories. Overrides and their reasons are in docs/infrastructure.md.
       - name: Audit dependencies
         run: pnpm audit --audit-level high
 
