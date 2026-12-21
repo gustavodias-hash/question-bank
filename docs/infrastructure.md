@@ -23,6 +23,7 @@ All the values below are **secrets** (`wrangler secret put NAME`). They never go
 | Binding | Type | Target |
 | --- | --- | --- |
 | `API` | Service Binding | Worker `banco-questoes-api-v2` |
+| `AUTH_LIMITER`, `DEMO_LIMITER`, `WRITE_LIMITER` | Rate Limiting | Namespaces 52001, 52002 and 52003 (see *Security*). |
 
 Callback to register in the Google Cloud Console (Authorized redirect URIs):
 `https://banco-questoes.gustavoabreudias86.workers.dev/auth/google/callback`
@@ -51,6 +52,92 @@ Only in the local `.dev.vars` (never in production):
 - Preferences saved in each device's browser.
 
 `db/schema.ts` and `drizzle/` define the database structure; they are not a backup of the records.
+
+## Security
+
+### Trust boundaries
+
+| Boundary | What it trusts | What it checks |
+| --- | --- | --- |
+| Browser → Site gate (`site/worker.ts`) | Nothing | Origin of writes, request limits, the session signature, the owner's e-mail and the role. Identity headers sent by the client are removed. |
+| Site app → API proxy (`lib/server/api-proxy.ts`) | The identity set by the gate | Only an explicit `owner` goes on. Requests that erase data also need a recent sign-in. |
+| Site → API Worker | Only the Service Binding, plus a Bearer secret compared in constant time | A fixed list of routes. The Worker has no public URL. |
+| API Worker → D1 and R2 | Its own bindings | Parameterised SQL, validated input, object keys generated as UUIDs. |
+
+**Demo isolation.** A demo session never reaches the API Worker, D1 or R2. In the browser, `/api/*` is answered from IndexedDB; on the server, the proxy answers demo sessions in memory before it reads the API secret or the binding.
+
+### Response headers
+
+`site/security-headers.ts` adds the headers to every answer of the Site Worker; `public/_headers` covers the static files, which are served without running it. A header already set by a route is kept: the login page needs `Referrer-Policy: same-origin` (with `no-referrer`, Chrome would send `Origin: null` in the demo form) and uploaded images have their own CSP.
+
+| Header | Value |
+| --- | --- |
+| `Content-Security-Policy` | `default-src 'self'; script-src 'self' 'nonce-…'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' data:; font-src 'self'; worker-src 'self'; frame-src 'none'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'` |
+| `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` |
+| `X-Content-Type-Options` | `nosniff` |
+| `Referrer-Policy` | `strict-origin-when-cross-origin` (`same-origin` on the login page) |
+| `Permissions-Policy` | Camera, microphone, geolocation, payment, USB, sensors and screen capture turned off |
+| `Cross-Origin-Opener-Policy` | `same-origin` |
+
+- **Scripts:** vinext writes its hydration data in inline scripts and `next-themes` adds one more. The gate creates a nonce per response and passes it in the request headers `content-security-policy` (read by vinext) and `x-nonce` (read by `app/layout.tsx`). There is no `'unsafe-inline'` for scripts. Answers written by the gate itself, the login page included, use `script-src 'none'`.
+- **Styles** keep `'unsafe-inline'`: React `style` attributes, Radix, Sonner and Recharts write inline styles, and a nonce does not apply to attributes.
+- `blob:` images are the demo's uploads; `data:` is how the importer reads the figures of a DOCX.
+- `npm run dev` adds `'unsafe-eval'`, because React's development build needs it. The production build does not contain it.
+
+### Origin and request limits
+
+Every POST, PUT, PATCH and DELETE to `/api/*` and `/auth/*` must come from the Site itself (`Origin` equal to the Site's, or `Sec-Fetch-Site: same-origin` when there is no `Origin`). Anything else gets 403 before the session is read.
+
+| Limit | Key | Requests per minute |
+| --- | --- | --- |
+| `/auth/google/start`, `/auth/google/callback` | Route + IP | 10 each |
+| `/auth/demo` | IP | 5 |
+| Writes to `/api/*` | Session (digest of the cookie) | 120 |
+
+Above the limit the answer is 429 with `Retry-After: 60`, in the active language. Cloudflare counts per location and approximately, so these limits slow abuse down; they are not exact quotas. If the limiter fails, the request goes on, because the other checks still apply. A large import waits for `Retry-After` and continues.
+
+### Sessions
+
+- The owner's session lasts 30 days and the demo's 2 hours. The cookie is `__Host-`, `HttpOnly`, `Secure` and `SameSite=Lax`. Sessions created before this rule keep their 180 days; rotate `SESSION_SECRET` to end them.
+- **Recent sign-in.** The session stores when the owner signed in (`auth_time`). These requests need a sign-in from the last 15 minutes: maintenance, every DELETE, bulk deletions, merging entries, discarding an import, and changing the subject or topic of questions in bulk (it clears the levels below). Otherwise the answer is 401 `REAUTH_REQUIRED` and the interface offers a new Google sign-in that returns to the same screen. The list is in `lib/server/recent-login.ts`.
+- **Sign-in history.** Each Google sign-in of the owner stores the date, the country (`request.cf.country`) and a short browser name in the D1 table `access_log`. The IP is never sent or stored. The local mock sign-in and the demo are not recorded. Settings shows the latest 20.
+
+### Uploads
+
+- PNG, JPEG and WebP only, up to 8 MB; the type is checked by the first bytes and must match the extension. SVG is refused.
+- Images over 8,000 px on a side or 40 megapixels are refused from the header, without decoding (`lib/image-metadata.ts`).
+- EXIF, GPS, XMP, comments, thumbnails and trailing data are removed before the file goes to R2. Only the rotation of a phone photo is written back. Images stored before this rule still have their metadata.
+- `GET /api/media/:id` needs a session and answers with `nosniff`, `Content-Disposition: attachment` and `Content-Security-Policy: sandbox`. `<img>` still shows it; opened directly, it downloads.
+
+### Changing a secret
+
+Run from the repository root; Wrangler asks for the value, so it stays out of the shell history. Each command publishes at once. For the API Worker add `--config worker/wrangler.jsonc`.
+
+| Secret | How to change it | Effect |
+| --- | --- | --- |
+| `SESSION_SECRET` | `wrangler secret put SESSION_SECRET` with 32 or more random characters | Ends every session, owner and demo. |
+| `GOOGLE_CLIENT_SECRET` | Create a second secret in the Google Cloud Console, `wrangler secret put GOOGLE_CLIENT_SECRET`, sign in once, then delete the old one there | None for open sessions. |
+| `GOOGLE_CLIENT_ID` | Same command, together with the secret of the new client and its registered callback | Sign-in fails until both match. |
+| `ALLOWED_GOOGLE_EMAIL` | `wrangler secret put ALLOWED_GOOGLE_EMAIL` | Ends the old e-mail's sessions. |
+| `API_SHARED_SECRET` and `BANCO_QUESTOES_API_SECRET` | Put the same new value in the API Worker (`API_SHARED_SECRET`) and then in the Site (`BANCO_QUESTOES_API_SECRET`) | The API answers 502 between the two commands. |
+
+If a secret leaks, change it first and clean the history afterwards.
+
+### Restoring D1
+
+D1 Time Travel restores the database to any minute of the last 7 days (Free plan). A restore overwrites the current data, so write down the current bookmark first; it is the way back.
+
+```sh
+wrangler d1 time-travel info DB --config worker/wrangler.jsonc                                      # current bookmark
+wrangler d1 time-travel info DB --config worker/wrangler.jsonc --timestamp=2026-12-21T12:00:00Z     # bookmark of a past moment
+wrangler d1 time-travel restore DB --config worker/wrangler.jsonc --bookmark=<bookmark>
+```
+
+R2 has no Time Travel: images deleted after that moment do not come back, and `GET /api/media/audit` lists the records without a file. For a copy that outlives the 7 days, use `wrangler d1 export` into the ignored `backups/` folder.
+
+### Dependencies
+
+The CI fails when `pnpm audit --audit-level high` finds something. Dependabot reads the pnpm 11 lockfile and opens weekly updates for npm and GitHub Actions, waiting 7 days after each release; security updates do not wait. Vulnerabilities are reported as described in `SECURITY.md`.
 
 ## Dependency audit
 
