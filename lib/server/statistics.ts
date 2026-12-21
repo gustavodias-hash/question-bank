@@ -13,142 +13,147 @@ type StatisticsFilters = {
   sourceType?: string | null;
 };
 
-const aggregateColumns = `
-  COUNT(a.id) AS considered,
-  SUM(CASE WHEN a.is_correct = 1 THEN 1 ELSE 0 END) AS correct,
-  SUM(CASE WHEN a.is_correct = 0 AND a.confidence != 'Branco' THEN 1 ELSE 0 END) AS errors,
-  SUM(CASE WHEN a.confidence = 'Branco' OR a.result = 'BRANCO' THEN 1 ELSE 0 END) AS blanks,
-  SUM(CASE WHEN a.is_correct = 1 AND a.confidence = 'Seguro' THEN 1 ELSE 0 END) AS safe_correct,
-  SUM(CASE WHEN a.is_correct = 1 AND a.confidence = 'Dúvida' THEN 1 ELSE 0 END) AS doubt_correct,
-  SUM(CASE WHEN a.is_correct = 1 AND a.confidence = 'Chute' THEN 1 ELSE 0 END) AS guess_correct,
-  SUM(CASE WHEN a.confidence = 'Dúvida' THEN 1 ELSE 0 END) AS doubts,
-  SUM(CASE WHEN a.confidence = 'Chute' THEN 1 ELSE 0 END) AS guesses,
-  ROUND(100.0 * SUM(CASE WHEN a.is_correct = 1 THEN 1 ELSE 0 END) / NULLIF(COUNT(a.id), 0)) AS gross_percent,
-  ROUND(100.0 * AVG(${MASTERY_SQL})) AS mastery_percent,
-  MAX(a.answered_at) AS last_attempt_at
-`;
+// Counters only: percentages come from them in percentages(), so one grouped query answers
+// the subtopic, topic, subject and overall views without scanning the attempts again.
+const COUNTERS = {
+  considered: "1",
+  correct: "a.is_correct = 1",
+  errors: "a.is_correct = 0 AND a.confidence != 'Branco'",
+  blanks: "a.confidence = 'Branco' OR a.result = 'BRANCO'",
+  safeCorrect: "a.is_correct = 1 AND a.confidence = 'Seguro'",
+  doubtCorrect: "a.is_correct = 1 AND a.confidence = 'Dúvida'",
+  guessCorrect: "a.is_correct = 1 AND a.confidence = 'Chute'",
+  doubts: "a.confidence = 'Dúvida'",
+  guesses: "a.confidence = 'Chute'",
+} as const;
+type Counters = Record<keyof typeof COUNTERS, number>;
+const counterNames = Object.keys(COUNTERS) as Array<keyof Counters>;
+const counterColumns = counterNames.map((name) => `SUM(CASE WHEN ${COUNTERS[name]} THEN 1 ELSE 0 END) AS ${name}`).join(", ");
+
+type Group = Counters & {
+  disciplineId: number;
+  disciplineName: string;
+  topicId: number | null;
+  topicName: string | null;
+  subtopic: string | null;
+  lastAttemptAt: string | null;
+};
 
 function number(value: unknown) {
   return Number(value ?? 0);
 }
 
-function mapSummary(row?: Record<string, unknown> | null): StudyMetricSummary {
-  return {
-    considered: number(row?.considered),
-    correct: number(row?.correct),
-    errors: number(row?.errors),
-    blanks: number(row?.blanks),
-    safeCorrect: number(row?.safe_correct),
-    doubtCorrect: number(row?.doubt_correct),
-    guessCorrect: number(row?.guess_correct),
-    doubts: number(row?.doubts),
-    guesses: number(row?.guesses),
-    grossPercent: number(row?.gross_percent),
-    masteryPercent: number(row?.mastery_percent),
-  };
+/** Same weights as MASTERY_SQL (1, 0.60 and 0.25), in integers so that the rounding is exact. */
+function percentages({ considered, correct, doubtCorrect, guessCorrect }: Counters) {
+  if (!considered) return { grossPercent: 0, masteryPercent: 0 };
+  const points = 100 * (correct - doubtCorrect - guessCorrect) + 60 * doubtCorrect + 25 * guessCorrect;
+  return { grossPercent: Math.round((100 * correct) / considered), masteryPercent: Math.round(points / considered) };
 }
 
-function mapPerformance(row: Record<string, unknown>): TopicPerformance {
-  return {
-    ...mapSummary(row),
-    disciplineId: number(row.discipline_id),
-    disciplineName: String(row.discipline_name || "Não informada"),
-    topicId: row.topic_id === null || row.topic_id === undefined ? null : number(row.topic_id),
-    topicName: String(row.topic_name || "Assunto não informado"),
-    subtopic: row.subtopic ? String(row.subtopic) : null,
-    lastAttemptAt: row.last_attempt_at ? String(row.last_attempt_at) : null,
-  };
+function sumCounters(groups: Group[]): StudyMetricSummary {
+  const total = Object.fromEntries(counterNames.map((name) => [name, groups.reduce((sum, group) => sum + number(group[name]), 0)])) as Counters;
+  return { ...total, ...percentages(total) };
+}
+
+/** Joins the groups that share a key, in the order they first appear. */
+function performanceBy(groups: Group[], key: (group: Group) => string, labels: (group: Group) => { topicId: number | null; topicName: string; subtopic: string | null }): TopicPerformance[] {
+  const buckets = new Map<string, Group[]>();
+  for (const group of groups) {
+    const bucket = buckets.get(key(group));
+    if (bucket) bucket.push(group); else buckets.set(key(group), [group]);
+  }
+  return [...buckets.values()].map((bucket) => ({
+    ...sumCounters(bucket),
+    disciplineId: number(bucket[0].disciplineId),
+    disciplineName: bucket[0].disciplineName || "Não informada",
+    ...labels(bucket[0]),
+    lastAttemptAt: bucket.reduce<string | null>((last, group) => (group.lastAttemptAt && (!last || group.lastAttemptAt > last) ? group.lastAttemptAt : last), null),
+  }));
+}
+
+/**
+ * The comparison on answered_at alone is implied by the one on the local date (UTC is 3 hours
+ * ahead); it is there so that idx_attempts_answered_at limits the rows read.
+ */
+function since(day: string) {
+  return `a.answered_at >= ${day} AND date(a.answered_at, '-3 hours') >= ${day}`;
 }
 
 function filterSql(filters: StatisticsFilters) {
-  const conditions = [
-    "q.status != 'Anulada'",
-    "q.answer_key IS NOT NULL",
-    "a.is_correct IS NOT NULL",
-  ];
-  const bindings: string[] = [];
+  const questionConditions = ["q.status != 'Anulada'", "q.answer_key IS NOT NULL"];
+  const attemptConditions = ["a.is_correct IS NOT NULL"];
+  const attemptBindings: string[] = [];
+  const questionBindings: string[] = [];
   const period = filters.period || "all";
   if (period === "today") {
-    conditions.push("date(a.answered_at, '-3 hours') = date('now', '-3 hours')");
+    attemptConditions.push("a.answered_at >= date('now', '-3 hours') AND date(a.answered_at, '-3 hours') = date('now', '-3 hours')");
   } else if (period === "7d") {
-    conditions.push("date(a.answered_at, '-3 hours') >= date('now', '-3 hours', '-6 days')");
+    attemptConditions.push(since("date('now', '-3 hours', '-6 days')"));
   } else if (period === "30d") {
-    conditions.push("date(a.answered_at, '-3 hours') >= date('now', '-3 hours', '-29 days')");
+    attemptConditions.push(since("date('now', '-3 hours', '-29 days')"));
   } else if (period === "custom") {
     if (filters.from) {
-      conditions.push("date(a.answered_at, '-3 hours') >= date(?)");
-      bindings.push(filters.from);
+      attemptConditions.push(since("date(?)"));
+      attemptBindings.push(filters.from, filters.from);
     }
     if (filters.to) {
-      conditions.push("date(a.answered_at, '-3 hours') <= date(?)");
-      bindings.push(filters.to);
+      attemptConditions.push("a.answered_at < date(?, '+2 days') AND date(a.answered_at, '-3 hours') <= date(?)");
+      attemptBindings.push(filters.to, filters.to);
     }
   }
   if (filters.sourceType && filters.sourceType !== "Todas") {
-    conditions.push("q.source_type = ?");
-    bindings.push(filters.sourceType);
+    questionConditions.push("q.source_type = ?");
+    questionBindings.push(filters.sourceType);
   }
-  return { where: conditions.join(" AND "), bindings, period };
+  return {
+    attempts: attemptConditions.join(" AND "),
+    questions: questionConditions.join(" AND "),
+    bindings: [...attemptBindings, ...questionBindings],
+    period,
+  };
 }
 
-export async function getStatistics(filters: StatisticsFilters = {}): Promise<StatisticsData> {
-  const db = getD1();
-  const { where, bindings, period } = filterSql(filters);
-  const baseFrom = `
-    FROM attempts a
-    JOIN questions q ON q.id = a.question_id
+type FilterSql = ReturnType<typeof filterSql>;
+
+/** One row per subject, topic and subtopic. Attempts are added up per question before the joins. */
+function groupsStatement(db: D1Database, filter: FilterSql) {
+  return db.prepare(`
+    SELECT q.discipline_id AS disciplineId, d.name AS disciplineName,
+      q.topic_id AS topicId, t.name AS topicName, q.subtopic AS subtopic,
+      ${counterNames.map((name) => `SUM(p.${name}) AS ${name}`).join(", ")},
+      MAX(p.lastAttemptAt) AS lastAttemptAt
+    FROM (
+      SELECT a.question_id, ${counterColumns}, MAX(a.answered_at) AS lastAttemptAt
+      FROM attempts a WHERE ${filter.attempts} GROUP BY a.question_id
+    ) p
+    JOIN questions q ON q.id = p.question_id
     JOIN disciplines d ON d.id = q.discipline_id
     LEFT JOIN topics t ON t.id = q.topic_id
-    WHERE ${where}
-  `;
-  const [summaryResult, disciplineResult, topicResult, subtopicResult, timelineResult] = await db.batch([
-    db.prepare(`SELECT ${aggregateColumns} ${baseFrom}`).bind(...bindings),
-    db.prepare(`
-      SELECT q.discipline_id, d.name AS discipline_name,
-        NULL AS topic_id, 'Todos os assuntos' AS topic_name, NULL AS subtopic,
-        ${aggregateColumns}
-      ${baseFrom}
-      GROUP BY q.discipline_id, d.name
-      ORDER BY d.name
-    `).bind(...bindings),
-    db.prepare(`
-      SELECT q.discipline_id, d.name AS discipline_name,
-        q.topic_id, COALESCE(t.name, 'Assunto não informado') AS topic_name,
-        NULL AS subtopic, ${aggregateColumns}
-      ${baseFrom}
-      GROUP BY q.discipline_id, d.name, q.topic_id, t.name
-      ORDER BY d.name, mastery_percent DESC, considered DESC
-    `).bind(...bindings),
-    db.prepare(`
-      SELECT q.discipline_id, d.name AS discipline_name,
-        q.topic_id, COALESCE(t.name, 'Assunto não informado') AS topic_name,
-        COALESCE(q.subtopic, 'Subassunto não informado') AS subtopic,
-        ${aggregateColumns}
-      ${baseFrom}
-      GROUP BY q.discipline_id, d.name, q.topic_id, t.name, q.subtopic
-      ORDER BY d.name, topic_name, mastery_percent DESC
-    `).bind(...bindings),
-    db.prepare(`
-      SELECT date(a.answered_at, '-3 hours') AS study_date,
-        COUNT(a.id) AS considered,
-        ROUND(100.0 * SUM(CASE WHEN a.is_correct = 1 THEN 1 ELSE 0 END) / NULLIF(COUNT(a.id), 0)) AS gross_percent,
-        ROUND(100.0 * AVG(${MASTERY_SQL})) AS mastery_percent
-      ${baseFrom}
-      GROUP BY date(a.answered_at, '-3 hours')
-      ORDER BY study_date
-    `).bind(...bindings),
-  ]);
+    WHERE ${filter.questions}
+    GROUP BY q.discipline_id, d.name, q.topic_id, t.name, q.subtopic
+    ORDER BY d.name, q.topic_id, q.subtopic
+  `).bind(...filter.bindings);
+}
 
-  const byDiscipline = (disciplineResult.results ?? []).map((row) =>
-    mapPerformance(row as Record<string, unknown>),
-  );
-  const byTopic = (topicResult.results ?? []).map((row) =>
-    mapPerformance(row as Record<string, unknown>),
-  );
-  const bySubtopic = (subtopicResult.results ?? []).map((row) =>
-    mapPerformance(row as Record<string, unknown>),
-  );
+function timelineStatement(db: D1Database, filter: FilterSql) {
+  return db.prepare(`
+    SELECT date(a.answered_at, '-3 hours') AS date,
+      COUNT(a.id) AS considered,
+      ROUND(100.0 * SUM(CASE WHEN a.is_correct = 1 THEN 1 ELSE 0 END) / NULLIF(COUNT(a.id), 0)) AS grossPercent,
+      ROUND(100.0 * AVG(${MASTERY_SQL})) AS masteryPercent
+    FROM attempts a
+    WHERE ${filter.attempts} AND a.question_id IN (SELECT q.id FROM questions q WHERE ${filter.questions})
+    GROUP BY date(a.answered_at, '-3 hours')
+    ORDER BY date(a.answered_at, '-3 hours')
+  `).bind(...filter.bindings);
+}
 
+function summarize(groups: Group[]) {
+  const byTopic = performanceBy(groups, (group) => `${group.disciplineId}:${group.topicId}`, (group) => ({
+    topicId: group.topicId === null ? null : number(group.topicId),
+    topicName: group.topicName ?? "Assunto não informado",
+    subtopic: null,
+  }));
   const strongestTopic =
     [...byTopic]
       .filter((item) => item.considered >= 5)
@@ -170,23 +175,48 @@ export async function getStatistics(filters: StatisticsFilters = {}): Promise<St
       .sort((a, b) => (b.reviewScore || 0) - (a.reviewScore || 0) || b.considered - a.considered)[0] ??
     null;
 
+  return { summary: sumCounters(groups), byTopic, strongestTopic, reviewTopic };
+}
+
+/** What the dashboard shows of the whole history, without the lists and the timeline of Analytics. */
+export async function getStudyOverview() {
+  const response = await groupsStatement(getD1(), filterSql({ period: "all" })).all<Group>();
+  const { summary, strongestTopic, reviewTopic } = summarize(response.results ?? []);
+  return { summary, strongestTopic, reviewTopic };
+}
+
+export async function getStatistics(filters: StatisticsFilters = {}): Promise<StatisticsData> {
+  const db = getD1();
+  const filter = filterSql(filters);
+  const [groupResult, timelineResult] = await db.batch<Record<string, unknown>>([
+    groupsStatement(db, filter),
+    timelineStatement(db, filter),
+  ]);
+  const groups = (groupResult.results ?? []) as unknown as Group[];
+  const { summary, byTopic, strongestTopic, reviewTopic } = summarize(groups);
+
+  // The query sorts by subject name and topic; the sorts below are stable and keep that order.
+  const subjectOrder = new Map([...new Set(groups.map((group) => number(group.disciplineId)))].map((id, index) => [id, index]));
+  const bySubject = (a: TopicPerformance, b: TopicPerformance) => subjectOrder.get(a.disciplineId)! - subjectOrder.get(b.disciplineId)!;
+
   return {
-    period,
+    period: filter.period,
     from: filters.from || null,
     to: filters.to || null,
-    summary: mapSummary((summaryResult.results?.[0] as Record<string, unknown> | undefined) ?? null),
-    byDiscipline,
-    byTopic,
-    bySubtopic,
-    timeline: (timelineResult.results ?? []).map((row) => {
-      const value = row as Record<string, unknown>;
-      return {
-        date: String(value.study_date),
-        considered: number(value.considered),
-        grossPercent: number(value.gross_percent),
-        masteryPercent: number(value.mastery_percent),
-      };
-    }),
+    summary,
+    byDiscipline: performanceBy(groups, (group) => String(group.disciplineId), () => ({ topicId: null, topicName: "Todos os assuntos", subtopic: null })),
+    byTopic: byTopic.sort((a, b) => bySubject(a, b) || b.masteryPercent - a.masteryPercent || b.considered - a.considered),
+    bySubtopic: performanceBy(groups, (group) => `${group.disciplineId}:${group.topicId}:${group.subtopic}`, (group) => ({
+      topicId: group.topicId === null ? null : number(group.topicId),
+      topicName: group.topicName ?? "Assunto não informado",
+      subtopic: group.subtopic ?? "Subassunto não informado",
+    })).sort((a, b) => bySubject(a, b) || (a.topicName < b.topicName ? -1 : a.topicName > b.topicName ? 1 : 0) || b.masteryPercent - a.masteryPercent),
+    timeline: (timelineResult.results ?? []).map((row) => ({
+      date: String(row.date),
+      considered: number(row.considered),
+      grossPercent: number(row.grossPercent),
+      masteryPercent: number(row.masteryPercent),
+    })),
     strongestTopic,
     reviewTopic,
   };

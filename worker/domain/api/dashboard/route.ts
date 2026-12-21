@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { getD1 } from "@/db";
 import { ensureDefaultDisciplines } from "@/db/defaults";
-import { getStatistics } from "@/lib/server/statistics";
+import { getStudyOverview } from "@/lib/server/statistics";
 import { MASTERY_SQL } from "@/lib/study-metrics";
 
 export const dynamic = "force-dynamic";
@@ -25,7 +25,7 @@ export async function GET() {
     await ensureDefaultDisciplines();
     const db = getD1();
     const [allStatistics, batch] = await Promise.all([
-      getStatistics({ period: "all" }),
+      getStudyOverview(),
       db.batch([
         db.prepare(`
           SELECT
@@ -52,6 +52,7 @@ export async function GET() {
           JOIN questions q ON q.id = a.question_id
           WHERE q.status != 'Anulada' AND q.answer_key IS NOT NULL
             AND a.is_correct IS NOT NULL
+            AND a.answered_at >= date('now', '-3 hours')
             AND date(a.answered_at, '-3 hours') = date('now', '-3 hours')
         `),
         db.prepare(`
