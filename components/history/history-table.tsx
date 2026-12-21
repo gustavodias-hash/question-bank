@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Attempt, Discipline } from "@/lib/types";
+import { apiFetch } from "@/lib/api-fetch";
 
 const resultStyles: Record<string, string> = {
   ACERTO: "tone-success",
@@ -79,7 +80,7 @@ export function HistoryTable() {
     if(!pending||deleting)return;
     setDeleting(true);
     try{
-      const response=await fetch("/api/attempts",{method:"DELETE",headers:{"content-type":"application/json"},body:JSON.stringify({mode:pending.mode,ids:pending.ids,disciplineId:pending.disciplineId,result:pending.result,expectedCount:pending.count})});
+      const response=await apiFetch("/api/attempts",{method:"DELETE",headers:{"content-type":"application/json"},body:JSON.stringify({mode:pending.mode,ids:pending.ids,disciplineId:pending.disciplineId,result:pending.result,expectedCount:pending.count})});
       const payload=await response.json() as {error?:string;message?:string};
       if(!response.ok)throw new Error(payload.error||H.deleteFailed);
       toast.success(payload.message||H.updated);

@@ -19,6 +19,7 @@ import { SettingsSearchEmpty } from "@/components/settings/settings-search";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { matchesSearch, searchHaystack, searchTerms } from "@/lib/settings-search";
 import { StudyText } from "@/components/shared/study-text";
+import { apiFetch } from "@/lib/api-fetch";
 
 type BaseTextSummary={id:number;title:string|null;questionCount:number;imageCount?:number};
 type BaseTextDetail=BaseTextSummary&{content:string;images?:MediaAsset[]};
@@ -151,7 +152,7 @@ export function BaseTextSettings({query="",onClearQuery}:{query?:string;onClearQ
     const target=deleteTarget;
     deleting.current=true;setBusy(true);setDeleteError("");
     try{
-      const response=await fetch(`/api/base-texts?id=${target.id}`,{method:"DELETE"});
+      const response=await apiFetch(`/api/base-texts?id=${target.id}`,{method:"DELETE"});
       const payload=await response.json().catch(()=>({})) as {error?:string;message?:string};
       if(!response.ok)throw new Error(payload.error||T.deleteFailed);
       const remaining=items.filter((item)=>item.id!==target.id);

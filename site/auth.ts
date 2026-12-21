@@ -26,7 +26,10 @@ export type AuthDeps = {
 export const USER_EMAIL_HEADER = "x-banco-user-email";
 /** "owner" or "demo", set by the gate from the verified session (never from the client). */
 export const USER_ROLE_HEADER = "x-banco-user-role";
-export const SESSION_MAX_AGE_SECONDS = 180 * 24 * 60 * 60;
+/** "1" only while the owner's sign-in is recent enough to erase data. */
+export const USER_RECENT_LOGIN_HEADER = "x-banco-user-recent-login";
+export const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
+export const RECENT_LOGIN_SECONDS = 15 * 60;
 /** Demo (visitor) sessions are short: 2 hours. */
 export const DEMO_SESSION_MAX_AGE_SECONDS = 2 * 60 * 60;
 export const LOCAL_DEV_EMAIL = "local@localhost";
@@ -177,7 +180,7 @@ export async function createSessionCookie(url: URL, env: AuthEnv, email: string,
   const secret = sessionSecret(env);
   if (!secret) throw new Error("SESSION_SECRET ausente ou curto demais.");
   const iat = Math.floor(nowMs / 1000);
-  const token = await signToken("session", { v: 1, role: "owner", email: normalizeEmail(email), iat, exp: iat + SESSION_MAX_AGE_SECONDS }, secret);
+  const token = await signToken("session", { v: 1, role: "owner", email: normalizeEmail(email), iat, auth_time: iat, exp: iat + SESSION_MAX_AGE_SECONDS }, secret);
   const names = cookieNames(url);
   return serializeCookie(names.session, token, SESSION_MAX_AGE_SECONDS, names.secure);
 }
@@ -200,6 +203,12 @@ export async function createDemoSessionCookie(url: URL, env: AuthEnv, nowMs: num
  * lifetime of at most 2 hours. Rotating SESSION_SECRET revokes every session.
  */
 export async function sessionIdentity(request: Request, env: AuthEnv, nowMs: number): Promise<SessionIdentity | null> {
+  const session = await verifiedSession(request, env, nowMs);
+  return session && { email: session.email, role: session.role };
+}
+
+/** The identity plus whether the owner signed in during the last 15 minutes. Tokens without auth_time never did. */
+async function verifiedSession(request: Request, env: AuthEnv, nowMs: number): Promise<SessionIdentity & { recentLogin: boolean } | null> {
   const url = new URL(request.url);
   const secret = sessionSecret(env);
   if (!secret || !transportAllowed(url)) return null;
@@ -211,13 +220,15 @@ export async function sessionIdentity(request: Request, env: AuthEnv, nowMs: num
   if (payload.role === "demo") {
     const iat = payload.iat, exp = payload.exp as number;
     const shortLived = typeof iat === "number" && exp - iat <= DEMO_SESSION_MAX_AGE_SECONDS && iat * 1000 <= nowMs + 60_000;
-    return shortLived && email === DEMO_SESSION_EMAIL ? { email, role: "demo" } : null;
+    return shortLived && email === DEMO_SESSION_EMAIL ? { email, role: "demo", recentLogin: false } : null;
   }
   if (payload.role !== undefined && payload.role !== "owner") return null;
   if (!email) return null;
+  const age = typeof payload.auth_time === "number" ? nowMs / 1000 - payload.auth_time : Infinity;
+  const recentLogin = age >= -60 && age <= RECENT_LOGIN_SECONDS;
   const allowed = normalizeEmail(env.ALLOWED_GOOGLE_EMAIL);
-  if (allowed && email === allowed) return { email, role: "owner" };
-  if (email === LOCAL_DEV_EMAIL && mockAuthAllowed(url, env)) return { email, role: "owner" };
+  if (allowed && email === allowed) return { email, role: "owner", recentLogin };
+  if (email === LOCAL_DEV_EMAIL && mockAuthAllowed(url, env)) return { email, role: "owner", recentLogin };
   return null;
 }
 
@@ -479,7 +490,7 @@ async function routeRequest(request: Request, env: AuthEnv, next: Next, deps: Au
     const legacy = legacyRedirectTarget(url);
     if (legacy) return redirect(legacy, [], 308);
   }
-  const identity = await sessionIdentity(request, env, (deps.now ?? Date.now)());
+  const identity = await verifiedSession(request, env, (deps.now ?? Date.now)());
   if (!identity) {
     if (url.pathname.startsWith("/api/") || (request.method !== "GET" && request.method !== "HEAD")) {
       return Response.json({ error: loginMessages[requestLocale(request)].sessionExpired }, { status: 401, headers: { "cache-control": "private, no-store" } });
@@ -492,6 +503,7 @@ async function routeRequest(request: Request, env: AuthEnv, next: Next, deps: Au
   const headers = stripIdentityHeaders(request.headers);
   headers.set(USER_EMAIL_HEADER, identity.email);
   headers.set(USER_ROLE_HEADER, identity.role);
+  if (identity.recentLogin) headers.set(USER_RECENT_LOGIN_HEADER, "1");
   // vinext and the root layout take the nonce from these request headers.
   headers.set(NONCE_HEADER, nonce);
   headers.set(CSP_HEADER, contentSecurityPolicy(nonce));

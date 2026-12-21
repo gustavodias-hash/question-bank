@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/sidebar";
 import { useWebMcpTools } from "@/hooks/use-webmcp-tools";
 import { ThemeToggle } from "@/components/shell/theme-toggle";
+import { ReauthDialog } from "@/components/shell/reauth-dialog";
 import { LanguageToggle } from "@/components/shell/language-toggle";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { DemoModeContext } from "@/components/demo/demo-mode-context";
@@ -119,7 +120,7 @@ export function AppShell({ children, demoMode = false }: { children: React.React
               </form>
             </div>
           </div>
-        ) : null}
+        ) : <ReauthDialog />}
         <div id="conteudo" tabIndex={-1} className="shell-content outline-none">
           <div className="mx-auto w-full min-w-0 max-w-[1280px] px-3 py-5 sm:px-4 sm:py-6 md:px-8 md:py-8">
             <DemoModeContext.Provider value={demoMode}>{children}</DemoModeContext.Provider>

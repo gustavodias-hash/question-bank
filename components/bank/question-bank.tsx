@@ -50,6 +50,7 @@ import {
 } from "@/components/ui/table";
 import type { Discipline, ManagedEntity, MetaCatalog, Question, Topic } from "@/lib/types";
 import { StudyText } from "@/components/shared/study-text";
+import { apiFetch } from "@/lib/api-fetch";
 
 export function QuestionBank() {
   const { t } = useI18n();
@@ -163,7 +164,7 @@ export function QuestionBank() {
       const failed:Array<{id:number;reason?:string}>=[];
       for(let index=0;index<selectedIds.length;index+=500){
         const batch=selectedIds.slice(index,index+500);
-        const response=await fetch("/api/questions/bulk",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({ids:batch,action,value})});
+        const response=await apiFetch("/api/questions/bulk",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({ids:batch,action,value})});
         const payload=await response.json() as {error?:string;affected?:number;recalculatedAttempts?:number;results?:Array<{id:number;ok:boolean;reason?:string}>};
         if(!response.ok){failed.push(...selectedIds.slice(index).map((id)=>({id,reason:payload.error||B.actionFailed})));break;}
         affected+=payload.affected??0;recalculated+=payload.recalculatedAttempts??0;

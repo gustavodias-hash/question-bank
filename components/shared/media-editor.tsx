@@ -11,6 +11,7 @@ import { DEFAULT_LOCALE } from "@/lib/i18n/default-locale";
 import { messagesFor, type Messages } from "@/lib/i18n/messages";
 import { useI18n } from "@/components/providers/i18n-provider";
 import type { MediaAsset } from "@/lib/types";
+import { apiFetch } from "@/lib/api-fetch";
 
 export type PendingImage={file:File;altText:string};
 
@@ -89,7 +90,7 @@ export function MediaEditor({owner,id,initialImages,pending,onPendingChange,onCh
   async function remove(image:MediaAsset){
     if(!window.confirm(M.confirmRemove))return;
     setBusy(true);setError("");
-    try{const response=await fetch(`/api/media/${image.id}`,{method:"DELETE"});if(!response.ok)throw new Error(M.removeFailed);await load();toast.success(M.removed);}
+    try{const response=await apiFetch(`/api/media/${image.id}`,{method:"DELETE"});if(!response.ok)throw new Error(M.removeFailed);await load();toast.success(M.removed);}
     catch(reason){setError(reason instanceof Error?reason.message:M.removeFailedShort);}
     finally{setBusy(false);}
   }
@@ -110,7 +111,7 @@ export function MediaEditor({owner,id,initialImages,pending,onPendingChange,onCh
     setBusy(true);setError("");
     try{
       await uploadPendingImages(owner,id,[{file,altText:image.altText}],undefined,t);
-      const response=await fetch(`/api/media/${image.id}`,{method:"DELETE"});
+      const response=await apiFetch(`/api/media/${image.id}`,{method:"DELETE"});
       if(!response.ok)throw new Error(M.replaceFailed);
       await load();toast.success(M.replaced);
     }catch(reason){setError(reason instanceof Error?reason.message:M.replaceIncomplete);await load().catch(()=>{});}

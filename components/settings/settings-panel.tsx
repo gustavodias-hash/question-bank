@@ -24,6 +24,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { filterBySearch, searchTerms } from "@/lib/settings-search";
 import type { ManagedEntity } from "@/lib/types";
 import type { DeletionImpact } from "@/lib/server/deletion";
+import { apiFetch } from "@/lib/api-fetch";
 
 type SettingsPayload = {
   entities: ManagedEntity[];
@@ -98,7 +99,7 @@ export function SettingsPanel() {
   async function request(method: string, body?: Record<string, unknown>, query = "") {
     setBusy(true); setError("");
     try {
-      const response = await fetch(`/api/settings/entities${query}`, {
+      const response = await apiFetch(`/api/settings/entities${query}`, {
         method,
         headers: body ? { "content-type": "application/json" } : undefined,
         body: body ? JSON.stringify(body) : undefined,
@@ -155,7 +156,7 @@ export function SettingsPanel() {
       let affected=0,unlinked=0;
       const failed:Array<{id:number;reason:string}>=[];
       for(let index=0;index<selectedIds.length;index+=BULK_ENTITY_BATCH){
-        const response=await fetch("/api/settings/entities/bulk",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind,ids:selectedIds.slice(index,index+BULK_ENTITY_BATCH)})});
+        const response=await apiFetch("/api/settings/entities/bulk",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({kind,ids:selectedIds.slice(index,index+BULK_ENTITY_BATCH)})});
         const payload=await response.json() as {error?:string;affected?:number;unlinkedQuestions?:number;results?:Array<{id:number;ok:boolean;reason?:string}>};
         if(!response.ok){failed.push(...selectedIds.slice(index).map((id)=>({id,reason:payload.error||S.bulkFailed})));break;}
         affected+=payload.affected??0;unlinked+=payload.unlinkedQuestions??0;
@@ -172,7 +173,7 @@ export function SettingsPanel() {
     if (!window.confirm(S.confirmCleanup)) return;
     setBusy(true);
     try {
-      const response = await fetch("/api/maintenance", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({action:"cleanup-import", importId:id}) });
+      const response = await apiFetch("/api/maintenance", { method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify({action:"cleanup-import", importId:id}) });
       const payload = await response.json() as {error?:string;message?:string};
       if (!response.ok) throw new Error(payload.error);
       await load(); toast.success(payload.message);
@@ -242,7 +243,7 @@ export function SettingsPanel() {
       <header className="settings-heading"><h2 id="settings-temporary-title">{S.temporary}</h2><p>{S.temporaryHint}</p></header>
       <div>{data.temporaryImports.length ? data.temporaryImports.map((item)=><article key={item.id} className="settings-import"><div><h3>{item.originalName}</h3><p>{S.importDetail(enumLabel(t, "importStatus", item.status), item.candidateCount, formatDateTime(item.lastActivityAt || item.updatedAt))}</p></div><Button variant="outline" onClick={()=>cleanupImport(item.id)} disabled={busy}><Trash2 aria-hidden="true" /> {S.cleanupImport}</Button></article>) : <p className="settings-empty">{S.noTemporary}</p>}</div>
     </section>
-    <section className="settings-maintenance" aria-labelledby="settings-maintenance-title"><header className="settings-heading"><h2 id="settings-maintenance-title">{S.maintenance}</h2><p>{S.maintenanceHint(data.technicalLogCount)}</p></header><Button variant="outline" onClick={()=>{if(window.confirm(S.confirmLogs)) void fetch("/api/maintenance",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"clear-logs"})}).then(async(r)=>{const p=await r.json() as { error?: string; message?: string };if(!r.ok)throw new Error(p.error);await load();toast.success(p.message);}).catch((e)=>setError(e.message));}}><Trash2 aria-hidden="true" /> {S.clearLogs}</Button></section>
+    <section className="settings-maintenance" aria-labelledby="settings-maintenance-title"><header className="settings-heading"><h2 id="settings-maintenance-title">{S.maintenance}</h2><p>{S.maintenanceHint(data.technicalLogCount)}</p></header><Button variant="outline" onClick={()=>{if(window.confirm(S.confirmLogs)) void apiFetch("/api/maintenance",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"clear-logs"})}).then(async(r)=>{const p=await r.json() as { error?: string; message?: string };if(!r.ok)throw new Error(p.error);await load();toast.success(p.message);}).catch((e)=>setError(e.message));}}><Trash2 aria-hidden="true" /> {S.clearLogs}</Button></section>
 
     {editEntity&&data?<EntityEditDialog key={editEntity.id} entity={editEntity} entities={data.entities} busy={busy} error={error} onCancel={()=>{setEditEntity(null);setError("");}} onSave={(payload)=>void saveEdit(payload)} />:null}
     <AlertDialog open={bulkOpen} onOpenChange={(open)=>{if(!open&&!busy)setBulkOpen(false);}}><AlertDialogContent data-settings-dialog=""><AlertDialogHeader><AlertDialogTitle>{S.bulkTitle(selectedIds.length)}</AlertDialogTitle><AlertDialogDescription>{kind==="discipline"?S.bulkSubjects:S.bulkOthers}</AlertDialogDescription></AlertDialogHeader>

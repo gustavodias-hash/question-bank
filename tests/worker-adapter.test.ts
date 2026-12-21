@@ -5,16 +5,18 @@ import { runInNewContext } from "node:vm";
 import ts from "typescript";
 import * as i18nConfig from "../lib/i18n/config.ts";
 import * as demoHandler from "../lib/demo/handler.ts";
+import * as recentLogin from "../lib/server/recent-login.ts";
+import * as siteAuth from "../site/auth.ts";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { createUiLoader } from "./helpers/ui-module.ts";
 
 type Recorded = { via: "binding" | "fetch"; url: string; authorization: string | null; origin: string | null; browserAuthorization: string | null; body: string };
-type Env = { BANCO_QUESTOES_API_SECRET?: string; BANCO_QUESTOES_API_URL?: string; API?: { fetch: (url: URL, init: RequestInit) => Promise<Response> } };
+type Env = { LOCAL_MOCK_AUTH?: string; BANCO_QUESTOES_API_SECRET?: string; BANCO_QUESTOES_API_URL?: string; API?: { fetch: (url: URL, init: RequestInit) => Promise<Response> } };
 
 // Production default: Service Binding env.API, no BANCO_QUESTOES_API_URL.
 function fixture() {
-  let user = true, workerStatus = 200;
+  let user = true, workerStatus = 200, recent = true;
   let role: string | undefined = "owner";
   const calls: Recorded[] = [];
   const record = (via: Recorded["via"]) => async (url: URL, init: RequestInit) => {
@@ -29,10 +31,10 @@ function fixture() {
   const fixtureModule = { exports: {} as { proxyDomainRequest: (request: Request) => Promise<Response> } };
   runInNewContext(source, {
     module: fixtureModule, exports: fixtureModule.exports, URL, Headers, Request, Response, AbortSignal, crypto:globalThis.crypto, console:{error:()=>{}},
-    require: (name: string) => name === "cloudflare:workers" ? { env } : name === "@/lib/i18n/config" ? i18nConfig : name === "@/lib/i18n/default-locale" ? { DEFAULT_LOCALE: "pt-BR" } : name === "@/lib/demo/handler" ? demoHandler : { getSessionUser: async () => user ? { email: "owner@example.com", role } : null },
+    require: (name: string) => name === "cloudflare:workers" ? { env } : name === "@/lib/i18n/config" ? i18nConfig : name === "@/lib/i18n/default-locale" ? { DEFAULT_LOCALE: "pt-BR" } : name === "@/lib/demo/handler" ? demoHandler : name === "@/lib/server/recent-login" ? recentLogin : name === "@/site/auth" ? siteAuth : { getSessionUser: async () => user ? { email: "owner@example.com", role, recentLogin: recent } : null },
     fetch: record("fetch"),
   });
-  return { request: fixtureModule.exports.proxyDomainRequest, calls, env, unauthorized: () => {user = false;}, failWorker: () => {workerStatus = 401;}, asRole: (value: string | undefined) => {role = value;} };
+  return { request: fixtureModule.exports.proxyDomainRequest, calls, env, unauthorized: () => {user = false;}, failWorker: () => {workerStatus = 401;}, asRole: (value: string | undefined) => {role = value;}, oldLogin: () => {recent = false;} };
 }
 
 test("adapter forwards through the Service Binding without passing on browser credentials", async () => {
@@ -93,6 +95,43 @@ test("adapter uses the HTTP Worker on loopback only when the request itself arri
     assert.equal((await misconfigured.request(new Request("http://localhost:5173/api/meta"))).status, 503, target);
     assert.equal(misconfigured.calls.length, 0, target);
   }
+});
+
+const DESTRUCTIVE: Array<[string, string, unknown?]> = [
+  ["DELETE", "/api/attempts", { mode: "all", expectedCount: 3 }], ["DELETE", "/api/base-texts?id=1"], ["DELETE", "/api/media/1"], ["DELETE", "/api/questions/1?permanent=1"],
+  ["DELETE", "/api/settings/entities?kind=topic&id=1"], ["DELETE", "/api/simulations/1?permanent=1"],
+  ["POST", "/api/maintenance", { action: "clear-logs" }], ["POST", "/api/maintenance", { action: "cleanup-import", importId: 1 }], ["POST", "/api/settings/entities/bulk", { kind: "topic", ids: [1] }],
+  ["PATCH", "/api/questions/bulk", { ids: [1], action: "delete" }], ["PATCH", "/api/questions/bulk", { ids: [1], action: ["delete"] }], ["PATCH", "/api/questions/bulk", { ids: [1], action: "discipline", value: 2 }],
+  ["PATCH", "/api/questions/bulk", { ids: [1], action: "topic", value: 2 }], ["PATCH", "/api/settings/entities", { kind: "topic", id: 1, action: "merge", targetId: 2 }], ["PATCH", "/api/imports/1", { action: "cancel" }],
+];
+const EVERYDAY: Array<[string, string, unknown?]> = [
+  ["GET", "/api/questions/1?impact=1"], ["POST", "/api/attempts", { questionId: 1 }], ["POST", "/api/questions", { statement: "QA" }], ["PATCH", "/api/questions/1", { statement: "QA" }], ["PATCH", "/api/questions/bulk", { ids: [1], action: "status", value: "Ativa" }],
+  ["PATCH", "/api/settings/entities", { kind: "topic", id: 1, name: "QA" }], ["PATCH", "/api/settings/entities", { kind: "topic", id: 1, action: "toggle" }], ["PATCH", "/api/imports/1", { action: "confirm", candidateIds: [1] }],
+  ["PATCH", "/api/imports/1/reviews", { candidates: [] }], ["POST", "/api/media", { any: "body" }], ["PATCH", "/api/simulations/1", { action: "finish" }],
+];
+
+test("adapter: requests that erase data need a sign-in from the last 15 minutes; everyday ones do not", async () => {
+  const send = (f: ReturnType<typeof fixture>, [method, path, body]: [string, string, unknown?], origin = "https://site.qa", cookie = "locale=en") =>
+    f.request(new Request(`${origin}${path}`, { method, headers: { "content-type": "application/json", cookie }, body: body === undefined ? undefined : JSON.stringify(body) }));
+  for (const operation of DESTRUCTIVE) {
+    const old = fixture(); old.oldLogin();
+    const refused = await send(old, operation);
+    assert.equal(refused.status, 401, operation.join(" "));
+    assert.deepEqual(await refused.json(), { error: "This action erases data and needs a sign-in from the last 15 minutes. Nothing was changed.", code: "REAUTH_REQUIRED", loginUrl: "/auth/google/start" });
+    assert.equal(old.calls.length, 0, "nothing reaches the API Worker");
+    const recent = fixture();
+    assert.equal((await send(recent, operation)).status, 200, operation.join(" "));
+    assert.equal(recent.calls[0].body, operation[2] === undefined ? "" : JSON.stringify(operation[2]), "the body still arrives whole");
+  }
+  for (const operation of EVERYDAY) {
+    const old = fixture(); old.oldLogin();
+    assert.equal((await send(old, operation)).status, 200, operation.join(" "));
+    assert.equal(old.calls.length, 1);
+  }
+  const local = fixture(); local.oldLogin(); local.env.LOCAL_MOCK_AUTH = "1"; local.env.BANCO_QUESTOES_API_URL = "http://127.0.0.1:8787/";
+  const portuguese = await (await send(local, DESTRUCTIVE[0], "http://localhost:5173", "locale=pt-BR")).json() as { error: string; loginUrl: string };
+  assert.equal(portuguese.loginUrl, "/auth/dev-login", "the local mock sign-in, only on loopback");
+  assert.match(portuguese.error, /exige um login de até 15 minutos atrás/);
 });
 
 test("adapter: a demo session never reaches the API Worker (zero calls) and is answered by the demo layer", async () => {

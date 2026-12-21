@@ -3,17 +3,21 @@ import { getSessionUser } from "@/lib/server/session-user";
 import { LOCALE_HEADER, localeFromCookieHeader, type Locale } from "@/lib/i18n/config";
 import { DEFAULT_LOCALE } from "@/lib/i18n/default-locale";
 import { handleDemoRequest } from "@/lib/demo/handler";
+import { needsRecentLogin } from "@/lib/server/recent-login";
+import { mockAuthAllowed } from "@/site/auth";
 
 // The proxy's own messages, in the cookie's locale (English by default).
-const PROXY_MESSAGES: Record<Locale, { unauthorized: string; upstreamAuth: string; timeout: string; transport: string }> = {
+const PROXY_MESSAGES: Record<Locale, { unauthorized: string; reauth: string; upstreamAuth: string; timeout: string; transport: string }> = {
   en: {
     unauthorized: "Unauthorized access.",
+    reauth: "This action erases data and needs a sign-in from the last 15 minutes. Nothing was changed.",
     upstreamAuth: "Authentication between the Site and the API Worker failed.",
     timeout: "The API Worker took too long to respond. Check the saved state before trying again.",
     transport: "Communication between the Site and the API Worker failed. Check the saved state before trying again.",
   },
   "pt-BR": {
     unauthorized: "Acesso não autorizado.",
+    reauth: "Esta ação apaga dados e exige um login de até 15 minutos atrás. Nada foi alterado.",
     upstreamAuth: "A autenticação entre Site e Worker falhou.",
     timeout: "O Worker demorou além do limite para responder. Confira o estado salvo antes de tentar novamente.",
     transport: "A comunicação entre Site e Worker falhou. Confira o estado salvo antes de tentar novamente.",
@@ -61,6 +65,11 @@ export async function proxyDomainRequest(request: Request): Promise<Response> {
   // Demo sessions, or any unexpected role, are answered in memory by lib/demo
   // and never touch the Service Binding, the loopback URL or the API secret.
   if (user.role !== "owner") return handleDemoRequest(request, locale);
+  const body = request.method === "GET" || request.method === "HEAD" ? undefined : await request.arrayBuffer();
+  if (!user.recentLogin && needsRecentLogin(request.method, new URL(request.url).pathname, body)) {
+    const loginUrl = mockAuthAllowed(new URL(request.url), env) ? "/auth/dev-login" : "/auth/google/start";
+    return Response.json({ error: text.reauth, code: "REAUTH_REQUIRED", loginUrl }, { status: 401, headers: { "cache-control": "private, no-store" } });
+  }
   const requestId = crypto.randomUUID();
   const started = Date.now();
   try {
@@ -73,7 +82,7 @@ export async function proxyDomainRequest(request: Request): Promise<Response> {
     const upstream = await send(url, {
       method: request.method,
       headers,
-      ...(request.method === "GET" || request.method === "HEAD" ? {} : { body: await request.arrayBuffer() }),
+      ...(body === undefined ? {} : { body }),
       signal: AbortSignal.timeout(60_000),
     });
     if (upstream.status === 401) {

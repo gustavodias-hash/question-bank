@@ -13,6 +13,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { SimulationSummary } from "@/lib/types";
+import { apiFetch } from "@/lib/api-fetch";
 
 type Impact = { name: string; dependencies: Array<{ label: string; count: number; consequence: string }> };
 const PAGE_SIZE = 20;
@@ -74,7 +75,7 @@ export function SimulationHistory() {
     if (!target || deleting) return;
     setDeleting(true);
     try {
-      const response = await fetch(`/api/simulations/${target.id}?permanent=1`, { method: "DELETE" });
+      const response = await apiFetch(`/api/simulations/${target.id}?permanent=1`, { method: "DELETE" });
       const payload = (await response.json()) as { deleted?: boolean; error?: string };
       if (!response.ok || !payload.deleted) throw new Error(payload.error || H.deleteFailed);
       setTarget(null);

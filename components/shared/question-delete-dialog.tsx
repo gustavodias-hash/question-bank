@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { apiFetch } from "@/lib/api-fetch";
 
 type Impact = { name: string; dependencies: Array<{ label: string; count: number; consequence: string }>; requiresPermanent: boolean };
 export type QuestionDeleted = { id: number; deletedAttempts?: number; removedFromSimulations?: number; removedImages?: number; message?: string };
@@ -45,7 +46,7 @@ function DeleteQuestionDialog({ questionId, onClose, onDeleted }: { questionId: 
     if (busy) return;
     setBusy(true);
     try {
-      const response = await fetch(`/api/questions/${questionId}${impact?.requiresPermanent ? "?permanent=1" : ""}`, { method: "DELETE" });
+      const response = await apiFetch(`/api/questions/${questionId}${impact?.requiresPermanent ? "?permanent=1" : ""}`, { method: "DELETE" });
       const payload = await response.json() as QuestionDeleted & { error?: string };
       if (!response.ok) throw new Error(payload.error || d.deleteFailed);
       toast.success(d.deleted);

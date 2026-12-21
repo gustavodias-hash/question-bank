@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
-import { USER_EMAIL_HEADER, USER_ROLE_HEADER, type SessionRole } from "@/site/auth";
+import { USER_EMAIL_HEADER, USER_RECENT_LOGIN_HEADER, USER_ROLE_HEADER, type SessionRole } from "@/site/auth";
 
-export type SessionUser = { email: string; role: SessionRole };
+export type SessionUser = { email: string; role: SessionRole; recentLogin: boolean };
 
 // The Site Worker gate (site/worker.ts) strips any client-sent identity header,
 // verifies the session cookie and only then sets USER_EMAIL_HEADER and
@@ -11,7 +11,7 @@ export async function getSessionUser(): Promise<SessionUser | null> {
   const store = await headers();
   const email = store.get(USER_EMAIL_HEADER);
   if (!email) return null;
-  return { email, role: store.get(USER_ROLE_HEADER) === "owner" ? "owner" : "demo" };
+  return { email, role: store.get(USER_ROLE_HEADER) === "owner" ? "owner" : "demo", recentLogin: store.get(USER_RECENT_LOGIN_HEADER) === "1" };
 }
 
 /** True when the verified session is a read-only demo session. */

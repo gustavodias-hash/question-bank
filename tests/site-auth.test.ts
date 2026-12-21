@@ -94,7 +94,7 @@ test("Auth: start redirects to Google with PKCE S256, state and a 10-minute __Ho
   assert.match(cookie, /Path=\/; Max-Age=600; HttpOnly; SameSite=Lax; Secure$/);
 });
 
-test("Auth: a valid callback exchanges the code with the verifier and creates a 180-day session", async () => {
+test("Auth: a valid callback exchanges the code with the verifier and creates a 30-day session", async () => {
   const { callback, sent } = await googleRoundTrip(Response.json({ id_token: idToken(validClaims) }));
   assert.equal(callback.status, 302);
   assert.equal(callback.headers.get("location"), "/bank?page=2");

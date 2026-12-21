@@ -53,6 +53,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { apiFetch } from "@/lib/api-fetch";
 
 const EMPTY_VALUE = "__empty__";
 
@@ -249,7 +250,7 @@ export function QuestionImporter() {
     setProcessing(true);
     setError("");
     try {
-      const response = await fetch(`/api/imports/${selectedImport.id}`, {
+      const response = await apiFetch(`/api/imports/${selectedImport.id}`, {
         method: "PATCH",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ action, ...extra }),
