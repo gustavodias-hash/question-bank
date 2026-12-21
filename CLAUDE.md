@@ -10,7 +10,7 @@ It runs on the owner's own Cloudflare account (free plan), with Google sign-in. 
 
 ## Commands
 
-Node `>=22.13.0`. The package manager is pinned to **pnpm 11.25.0** with `pnpm-lock.yaml`; don't create a `package-lock.json`.
+Node `>=22.19.0` (Wrangler's minimum). The package manager is pinned to **pnpm 11.25.0** with `pnpm-lock.yaml`; don't create a `package-lock.json`.
 
 ```sh
 npx --yes pnpm@11.25.0 install --frozen-lockfile

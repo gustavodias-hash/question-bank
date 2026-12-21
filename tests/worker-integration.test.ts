@@ -1,16 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createMiniflare, localWorkerOptions } from "./helpers/miniflare.ts";
 import { IMPORT_BATCH_SIZE, runImportBatches } from "../lib/import-batch.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const require = createRequire(import.meta.url);
-const { Miniflare } = createRequire(require.resolve("wrangler"))("miniflare");
 const secret = "only-local-test-secret";
 
 // The bootstrap script exists only inside this throwaway Miniflare fixture.
@@ -29,7 +27,7 @@ test("the private Worker integrates D1, domain rules, batch and R2 without publi
     d1Persist: directory, r2Persist: directory,
     bindings: { API_SHARED_SECRET: secret },
   };
-  const local = new Miniflare({ ...common, script: bootstrap });
+  const local = createMiniflare({ ...common, script: bootstrap });
   t.after(async () => { await local.dispose(); rmSync(directory, { recursive: true, force: true }); });
 
   for (const file of readdirSync(resolve(root, "drizzle")).filter((name) => name.endsWith(".sql")).sort()) {
@@ -44,7 +42,7 @@ test("the private Worker integrates D1, domain rules, batch and R2 without publi
     const result = await local.dispatchFetch("https://qa.local/bootstrap", { method: "POST", body: statement });
     assert.equal(result.status, 200, await result.text());
   }
-  await local.setOptions({ ...common, scriptPath: resolve(root, "worker/dist/index.js") });
+  await local.setOptions(localWorkerOptions({ ...common, scriptPath: resolve(root, "worker/dist/index.js") }));
 
   // As asserções legadas leem mensagens em português (x-locale: pt-BR). Sem o cabeçalho,
   // o Worker responde em inglês, o idioma padrão; null omite o cabeçalho.

@@ -1,20 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {createRequire} from "node:module";
 import {readFileSync,readdirSync} from "node:fs";
 import type {NextRequest} from "next/server";
 import type {StatisticsData} from "../lib/types";
+import {createMiniflare} from "./helpers/miniflare.ts";
 import {createUiLoader} from "./helpers/ui-module.ts";
 
 type Row = Record<string,string|number|null>;
 type Outcome = {status:number;body:Record<string,unknown>};
 type Handler = {DELETE(request:NextRequest):Promise<Response>;GET(request:NextRequest):Promise<Response>};
 type Prepared = D1PreparedStatement & {actual:D1PreparedStatement;sql:string};
-const require=createRequire(import.meta.url);
-const {Miniflare}=createRequire(require.resolve("wrangler"))("miniflare");
 
 test("History 13B.1: atomicity on a throwaway D1 with the real schema",async(t)=>{
- const mf=new Miniflare({modules:true,compatibilityDate:"2026-05-22",cf:false,d1Databases:{DB:"history-atomic-disposable"},d1Persist:false,script:'export default {fetch(){return new Response("local only")}}'});
+ const mf=createMiniflare({modules:true,compatibilityDate:"2026-05-22",cf:false,d1Databases:{DB:"history-atomic-disposable"},d1Persist:false,script:'export default {fetch(){return new Response("local only")}}'});
  const db:D1Database=await mf.getD1Database("DB");t.after(()=>mf.dispose());
  for(const name of readdirSync("drizzle").filter(n=>n.endsWith(".sql")).sort())for(const sql of readFileSync(`drizzle/${name}`,"utf8").split("--> statement-breakpoint").map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
  let interleave:(()=>Promise<void>)|null=null,failFinal=false,failResponse=false,transport:"before"|"after"|null=null;

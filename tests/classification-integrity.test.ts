@@ -1,20 +1,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createRequire } from "node:module";
 import {readFileSync,readdirSync} from "node:fs";
 import type { NextRequest } from "next/server";
+import { createMiniflare } from "./helpers/miniflare.ts";
 import { createUiLoader } from "./helpers/ui-module.ts";
 import { classifyQuestionText } from "../lib/import-parser.ts";
 
-const require = createRequire(import.meta.url);
-const { Miniflare } = createRequire(require.resolve("wrangler"))("miniflare");
 type Row = Record<string, string | number | null>;
 type Result = { status: number; body: Record<string, unknown> };
 type Prepared = D1PreparedStatement & { actual: D1PreparedStatement; sql: string };
 type Handler = { PATCH(request: NextRequest): Promise<Response>; GET(request?: NextRequest): Promise<Response>; POST(request: NextRequest): Promise<Response> };
 
 test("Classification 9C: invariants and transactions on a throwaway D1 with the real migrations", async (t) => {
-  const mf = new Miniflare({ modules: true, compatibilityDate: "2026-05-22", cf: false,
+  const mf = createMiniflare({ modules: true, compatibilityDate: "2026-05-22", cf: false,
     d1Databases: { DB: "classification-integrity-disposable" }, d1Persist: false,
     script: 'export default {fetch(){return new Response("local test only")}}' });
   const db: D1Database = await mf.getD1Database("DB");
