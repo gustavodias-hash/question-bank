@@ -51,3 +51,15 @@ Only in the local `.dev.vars` (never in production):
 - Preferences saved in each device's browser.
 
 `db/schema.ts` and `drizzle/` define the database structure; they are not a backup of the records.
+
+## Dependency audit
+
+`pnpm audit --audit-level high` reports nothing (checked on 2026-12-21). Transitive packages are kept current through `pnpm-lock.yaml`; there are no overrides. Two packages stay below their newest major on purpose: `@cloudflare/vite-plugin` on 1.x, because 2.x no longer reads `wrangler.jsonc`, and `eslint` on 9.x, because the plugins of `eslint-config-next` do not accept 10 yet.
+
+Known moderate advisories, to review by 2027-03-21:
+
+| Package | Comes from | Why it does not reach production |
+| --- | --- | --- |
+| `esbuild` 0.18.20 | `drizzle-kit` → `@esbuild-kit/esm-loader` (abandoned) | Only runs on the developer's machine for `npm run db:generate`; its dev server is never started. |
+| `fflate` 0.7.3 | `vinext` → `@vercel/og` → `satori` (exact pin) | The app does not use `next/og`, so neither package is in `dist/`. |
+| `minimatch` 10.2.5 (2 advisories) | `eslint-config-next` → `@typescript-eslint` | Lint only, over this repository's own file names. |
