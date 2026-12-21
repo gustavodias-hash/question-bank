@@ -10,6 +10,7 @@ import {
 import { useI18n } from "@/components/providers/i18n-provider";
 import { createDemoClient, installDemoInterceptor, type DemoClient } from "@/lib/demo/client";
 import { createMemoryStorage, openDemoStorage } from "@/lib/demo/storage";
+import { clearImportSessions } from "@/lib/import-session";
 import { setDemoMediaResolver } from "@/lib/media-url";
 
 // The interceptor must exist before any child component's effect calls fetch("/api/..."),
@@ -52,6 +53,7 @@ export function DemoResetButton() {
     setBusy(true);
     try {
       await client.reset();
+      clearImportSessions(window.sessionStorage);
       window.location.reload();
     } catch {
       setBusy(false);

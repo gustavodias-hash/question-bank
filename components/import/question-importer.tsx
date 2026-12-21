@@ -26,6 +26,7 @@ import { parseQuestionYear } from "@/lib/year";
 import { getMeta, invalidateMeta } from "@/lib/client-meta";
 import { importSelectionState, preparableCandidateIds, reconcileImportSelection, preserveConferenceSelection, mergeCandidateDraft, mergeCandidateYearText } from "@/lib/import-selection";
 import { groupBatchFailures, runImportBatches } from "@/lib/import-batch";
+import { importSessionKey } from "@/lib/import-session";
 import type {
   Discipline,
   ImportBaseText,
@@ -121,7 +122,7 @@ export function QuestionImporter() {
     const previous = currentImport.current;
     let saved: { preparationIds?: number[]; selectedCandidateIds?: number[]; stage?: "review"|"conference"|"conclusion"; conferenceVisited?: boolean } | null = null;
     if (previous?.id !== next.id) {
-      try { saved = JSON.parse(sessionStorage.getItem(`import-selection:${next.id}`) || "null"); } catch { /* An old, invalid saved selection is ignored. */ }
+      try { saved = JSON.parse(sessionStorage.getItem(importSessionKey(next.id)) || "null"); } catch { /* An old, invalid saved selection is ignored. */ }
     }
     setSelectedCandidateIds((ids) => previous?.id === next.id
       ? conferenceVisited ? preserveConferenceSelection(next.candidates, ids) : reconcileImportSelection(previous.candidates, next.candidates, ids)
@@ -139,7 +140,7 @@ export function QuestionImporter() {
 
   useEffect(() => {
     if (!selectedImport) return;
-    sessionStorage.setItem(`import-selection:${selectedImport.id}`, JSON.stringify({stage,preparationIds,selectedCandidateIds,conferenceVisited}));
+    sessionStorage.setItem(importSessionKey(selectedImport.id), JSON.stringify({stage,preparationIds,selectedCandidateIds,conferenceVisited}));
   }, [selectedImport, stage, preparationIds, selectedCandidateIds, conferenceVisited]);
 
   function openImport(id: number) {
