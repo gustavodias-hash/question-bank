@@ -33,5 +33,9 @@ test("Demo: Reset demo also forgets where the importer stopped, because the rese
   await click("[data-demo-reset-confirm]");
   assert.equal(resets, 2);
   assert.deepEqual(keys(), ["unrelated"]);
-  await act(async () => root.unmount());
+  await act(async () => {
+    root.unmount();
+    // The dialog returns the focus in a timer; let it run before the DOM is removed.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  });
 });
