@@ -7,8 +7,8 @@ Um app de estudo para quem se prepara para provas de múltipla escolha: sessões
 [![CI](https://github.com/gustavodias-hash/question-bank/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gustavodias-hash/question-bank/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 ![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white)
-![Next.js 16](https://img.shields.io/badge/Next.js-16.3-000000?logo=nextdotjs&logoColor=white)
-![React 19](https://img.shields.io/badge/React-19.2-149eca?logo=react&logoColor=white)
+![Next.js 16](https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19.3-149eca?logo=react&logoColor=white)
 ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind%20CSS-4.2-06b6d4?logo=tailwindcss&logoColor=white)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%C2%B7%20D1%20%C2%B7%20R2-f38020?logo=cloudflare&logoColor=white)
 
@@ -53,12 +53,12 @@ O app completo é privado do dono, com login do Google. A demo pública cria um 
 
 | Camada | Tecnologia |
 |---|---|
-| Framework | Next.js 16.3.4 App Router sobre [vinext](https://github.com/cloudflare/vinext) 1.0.0-beta.5 (Vite 8.0.13) |
-| Interface | React 19.2.6, Tailwind CSS 4.2.1, primitivos do Radix UI (shadcn/ui), lucide-react, Recharts 3, sonner |
-| Execução | Cloudflare Workers (Wrangler 4.92.0), Service Bindings, D1, R2 |
+| Framework | Next.js 16.5.1 App Router sobre [vinext](https://github.com/cloudflare/vinext) 1.4.9 (Vite 8.4.3) |
+| Interface | React 19.3.1, Tailwind CSS 4.2.1, primitivos do Radix UI (shadcn/ui), lucide-react, Recharts 3, sonner |
+| Execução | Cloudflare Workers (Wrangler 4.173.1), Service Bindings, D1, R2 |
 | Dados | Drizzle Kit 0.31.10 para o schema e as migrations; SQL puro em tempo de execução |
 | Importação | mammoth (DOCX), pdfjs-dist (PDF) |
-| Linguagem e ferramentas | TypeScript 5.9.3, ESLint 9, Node.js ≥ 22.13, pnpm 11.25.0 |
+| Linguagem e ferramentas | TypeScript 5.9.3, ESLint 9, Node.js ≥ 22.19, pnpm 11.25.0 |
 
 ## Decisões técnicas
 
@@ -117,7 +117,7 @@ Medido em 21/12/2026. O workflow de CI roda as quatro verificações a cada push
 
 ## Como rodar
 
-Requisitos: Node.js ≥ 22.13.0 e pnpm 11.25.0 (fixado com o `pnpm-lock.yaml`).
+Requisitos: Node.js ≥ 22.19.0 e pnpm 11.25.0 (fixado com o `pnpm-lock.yaml`).
 
 ```sh
 npx --yes pnpm@11.25.0 install --frozen-lockfile

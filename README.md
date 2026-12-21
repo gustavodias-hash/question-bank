@@ -7,8 +7,8 @@ A study app for people preparing for multiple-choice exams: practice sessions, t
 [![CI](https://github.com/gustavodias-hash/question-bank/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gustavodias-hash/question-bank/actions/workflows/ci.yml)
 ![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 ![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white)
-![Next.js 16](https://img.shields.io/badge/Next.js-16.3-000000?logo=nextdotjs&logoColor=white)
-![React 19](https://img.shields.io/badge/React-19.2-149eca?logo=react&logoColor=white)
+![Next.js 16](https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19.3-149eca?logo=react&logoColor=white)
 ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind%20CSS-4.2-06b6d4?logo=tailwindcss&logoColor=white)
 ![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%C2%B7%20D1%20%C2%B7%20R2-f38020?logo=cloudflare&logoColor=white)
 
@@ -53,12 +53,12 @@ The full app is private to its owner, behind Google sign-in. The public demo see
 
 | Layer | Technology |
 |---|---|
-| Framework | Next.js 16.3.4 App Router on [vinext](https://github.com/cloudflare/vinext) 1.0.0-beta.5 (Vite 8.0.13) |
-| UI | React 19.2.6, Tailwind CSS 4.2.1, Radix UI primitives (shadcn/ui), lucide-react, Recharts 3, sonner |
-| Runtime | Cloudflare Workers (Wrangler 4.92.0), Service Bindings, D1, R2 |
+| Framework | Next.js 16.5.1 App Router on [vinext](https://github.com/cloudflare/vinext) 1.4.9 (Vite 8.4.3) |
+| UI | React 19.3.1, Tailwind CSS 4.2.1, Radix UI primitives (shadcn/ui), lucide-react, Recharts 3, sonner |
+| Runtime | Cloudflare Workers (Wrangler 4.173.1), Service Bindings, D1, R2 |
 | Data | Drizzle Kit 0.31.10 for schema and migrations; raw SQL at runtime |
 | Import | mammoth (DOCX), pdfjs-dist (PDF) |
-| Language & tooling | TypeScript 5.9.3, ESLint 9, Node.js ≥ 22.13, pnpm 11.25.0 |
+| Language & tooling | TypeScript 5.9.3, ESLint 9, Node.js ≥ 22.19, pnpm 11.25.0 |
 
 ## Technical decisions
 
@@ -117,7 +117,7 @@ Measured on 2026-12-21. The CI workflow runs all four checks on every push and p
 
 ## Getting started
 
-Requirements: Node.js ≥ 22.13.0 and pnpm 11.25.0 (pinned with `pnpm-lock.yaml`).
+Requirements: Node.js ≥ 22.19.0 and pnpm 11.25.0 (pinned with `pnpm-lock.yaml`).
 
 ```sh
 npx --yes pnpm@11.25.0 install --frozen-lockfile
