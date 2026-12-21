@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-"Banco de Questões": a personal study app for exam questions (concursos). You can solve questions, run timed simulations ("simulados"), keep an error notebook, get recommended reviews, import questions from TXT/DOCX/PDF, classify them, and see statistics. The UI is bilingual: **English (`en`) is the default**, and **Brazilian Portuguese (`pt-BR`)** can be selected. Code comments are in English; existing test names and the docs stay in pt-BR. Every new user-facing string goes into both catalogs (see *Internationalization* below).
+"Banco de Questões": a personal study app for exam questions (concursos). You can solve questions, run timed simulations ("simulados"), keep an error notebook, get recommended reviews, import questions from TXT/DOCX/PDF, classify them, and see statistics. The UI is bilingual: **English (`en`) is the default**, and **Brazilian Portuguese (`pt-BR`)** can be selected. Every new user-facing string goes into both catalogs (see *Internationalization* below).
 
 It runs on the owner's own Cloudflare account (free plan), with Google sign-in. `docs/infrastructure.md` lists every secret, binding and resource.
 
@@ -157,3 +157,20 @@ Approval for one of these actions doesn't carry over to the next one. When unsur
 
 - `wrangler.jsonc` and `worker/wrangler.jsonc` name the real production Workers, D1 (`banco-questoes-db-v2`) and R2 (`banco-questoes-midia-v2`). They stay local only because of `--local`; never drop it or add `--remote` casually.
 - Secrets go in the ignored `.dev.vars` files locally and in `wrangler secret put` in production; never in code, `wrangler.jsonc` or chat. `backups/` holds local exports of production data and is git-ignored.
+
+## Conventions
+
+- **Language:** English for code, comments, internal logs and errors, test names, technical docs, tool files, commits, tags, releases and the GitHub About. Interface text follows the product's locales; product content (demo data, import prompts, examples) keeps its own language.
+- **README:** `README.md` (English) and `README.pt-BR.md` (Portuguese) have the same content in the same order: Overview, Features, Screenshots, Tech stack, Technical decisions, Quality, Getting started, Deployment, Project structure, How it was built, Credits, License. Update both in the same commit. Quality figures carry the date they were measured.
+- **Images:** screenshots go in `docs/screenshots/` as `<screen>-<device>-<theme>.webp` (`desktop` is 1440 px wide, `mobile` is 390 px), up to about 150 KB each. `docs/social-preview.png` (1280×640) is rendered from `scripts/social-preview.html` and uploaded by hand in the repository settings.
+- **Commits and versions:** Conventional Commits (`feat:`, `fix:`, `docs:`, `style:`, `refactor:`, `perf:`, `test:`, `ci:`, `chore:`; optional scope; imperative), small and in English. The old history is not rewritten. Versions follow SemVer with `vX.Y.Z` tags, and releases are titled `vX.Y.Z · <short summary>`.
+- **Identity:** MIT license, Gustavo Abreu Dias. Commits use the GitHub noreply address, never a personal one. The app shows the author credit and the source link in the sidebar footer (`t.shell.credit`, `t.shell.sourceCode`; URLs in `lib/project-links.ts`).
+- **Files:** LF line endings and `.editorconfig` settings; don't reformat existing files only to match them.
+- **Never rename** published resources, secrets, bindings, database columns or values stored in data: it breaks production or saved records.
+
+## Exceptions to the standard
+
+- `docs/import-prompt.md` and `docs/import-example.txt` stay in pt-BR: they are product content.
+- The value `ChatGPT` in `COMMENT_ORIGINS` (`lib/canonical-values.ts`) is product data and does not change.
+- The scripts `sites-env`, `install-pnpm`, `run-framework` and `execution-profile` and the variable `SITES_PNPM_SHARED_STORE` stay: dev, build and CI depend on them.
+- The Cloudflare resource names (`banco-questoes-*`) and the secret names do not change.
