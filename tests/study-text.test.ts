@@ -47,5 +47,5 @@ test("Study text: renders <pre><code> only with text nodes, without interpreting
   const html = renderToStaticMarkup(createElement(StudyText, { className: "study-prose study-statement", text: "Veja:\n\n    if a < b: <script>alert(1)</script>\n\nFim" }));
   assert.match(html, /^<div class="study-prose study-statement" data-study-text="">/);
   assert.match(html, /<pre class="study-code" tabindex="0"><code>if a &lt; b: &lt;script&gt;alert\(1\)&lt;\/script&gt;<\/code><\/pre>/);
-  assert.doesNotMatch(html, /<script>/);
+  assert.doesNotMatch(html, /<script/i);
 });
