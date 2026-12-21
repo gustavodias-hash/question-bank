@@ -6,7 +6,7 @@ const source = readFileSync("components/practice/question-solver.tsx", "utf8");
 const css = readFileSync("app/globals.css", "utf8");
 
 
-test("Resolver mantém guardas explícitas de gabarito, comentário e cálculo de conclusão", () => {
+test("Practice keeps explicit guards for the answer key, comment and completion calculation", () => {
   assert.match(source,/const correctOption = result && result.answerKey === option.label/);
   assert.match(source,/const isCorrect=result\?\.answerKey===option.label/);
   assert.match(source,/const \[commentOpen, setCommentOpen\] = useState\(false\)/);
@@ -14,7 +14,7 @@ test("Resolver mantém guardas explícitas de gabarito, comentário e cálculo d
   assert.match(source,/const accuracy = answered \? Math.round\(\(correct \/ answered\) \* 100\) : 0/);
 });
 
-test("Resolver preserva largura v38, espaçamento v35, alinhamento e isolamento de Simulados",async()=>{
+test("Practice preserves the reading width, spacing, alignment and isolation from Mock exams",async()=>{
   // Etapa 2: a leitura volta a ~70 caracteres por linha e a sessão usa a largura de estudo comum.
   assert.match(css,/\.question-reading :is\(\.study-prose, \.answer-content\) \{ max-width: 70ch; \}/);
   assert.doesNotMatch(css,/\[data-solver-session\]\.study-page \{ max-width: 100%;/);
@@ -28,7 +28,7 @@ test("Resolver preserva largura v38, espaçamento v35, alinhamento e isolamento 
   assert.match(compiled,/@container solver \(min-width: 38rem\)/);
 });
 
-for(const dark of [false,true])test(`contraste Resolver ${dark?"escuro":"claro"}: leitura, seleção, feedback e foco`,()=>{
+for(const dark of [false,true])test(`Practice contrast ${dark?"dark":"light"}: reading, selection, feedback and focus`,()=>{
   const t=themeTokens(dark);
   for(const [fg,bg,min] of [["foreground","card",4.5],["foreground","secondary",4.5],["muted-foreground","card",4.5],["success","success-bg",4.5],["error","error-bg",4.5],["warning","warning-bg",4.5],["muted-foreground","muted",4.5],["input","card",3],["primary","secondary",3],["ring","card",3],["ring","secondary",3]] as const)assert.ok(contrast(t[fg],t[bg])>=min,`${fg}/${bg}`);
 });

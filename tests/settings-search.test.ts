@@ -2,14 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { filterBySearch, matchesSearch, normalizeSearchText, searchHaystack, searchTerms } from "../lib/settings-search.ts";
 
-test("Busca local: normaliza acentos (NFD), cedilha, maiúsculas e espaços", () => {
+test("Local search: normalizes accents (NFD), cedilla, case and spaces", () => {
   assert.equal(normalizeSearchText("  Língua   PORTUGUESA  "), "lingua portuguesa");
   assert.equal(normalizeSearchText("Licitação e Órgãos"), "licitacao e orgaos");
   assert.equal(normalizeSearchText("Regência\tVerbal\n"), "regencia verbal");
   assert.equal(normalizeSearchText("   "), "");
 });
 
-test("Busca local: termos vazios não filtram nada", () => {
+test("Local search: empty terms filter nothing", () => {
   assert.deepEqual(searchTerms(""), []);
   assert.deepEqual(searchTerms("   "), []);
   const items = [{ name: "A" }, { name: "B" }];
@@ -18,14 +18,14 @@ test("Busca local: termos vazios não filtram nada", () => {
   assert.notEqual(result, items, "devolve uma cópia, não a lista original");
 });
 
-test("Busca local: todos os termos precisam aparecer, em qualquer ordem e campo", () => {
+test("Local search: every term must appear, in any order and field", () => {
   const haystack = searchHaystack(["Concordância verbal", "Língua Portuguesa → Concordância"]);
   assert.ok(matchesSearch(haystack, searchTerms("verbal LINGUA")));
   assert.ok(matchesSearch(haystack, searchTerms("concordancia")));
   assert.ok(!matchesSearch(haystack, searchTerms("verbal regencia")));
 });
 
-test("Busca local: ignora campos nulos e aceita números (IDs)", () => {
+test("Local search: ignores null fields and accepts numbers (IDs)", () => {
   const items = [
     { id: 91, title: "Texto compartilhado", parent: null },
     { id: 92, title: null, parent: undefined },
@@ -37,7 +37,7 @@ test("Busca local: ignora campos nulos e aceita números (IDs)", () => {
   assert.deepEqual(filterBySearch(items, "null", fields), []);
 });
 
-test("Busca local: um termo não casa atravessando a fronteira entre campos", () => {
+test("Local search: a term does not match across the boundary between fields", () => {
   const haystack = searchHaystack(["Direito", "Administrativo"]);
   assert.ok(!matchesSearch(haystack, ["direitoadministrativo"]));
   assert.ok(!matchesSearch(haystack, ["direito administrativo"]));

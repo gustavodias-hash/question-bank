@@ -17,7 +17,7 @@ const local=await postcss([]).process(css,{from:'components/mock-exams/simulatio
 const geometry=(node:Element)=>rules(local.root).filter(r=>r.selector&&node.matches(r.selector)).flatMap(r=>(r.nodes??[]).filter(n=>n.type==='decl'&&/^(?:(?:min|max)-)?(?:height|width|block-size|inline-size):/.test(n.toString())).map(n=>n.toString()));
 const labelFor=(text:string)=>[...d.querySelectorAll<HTMLLabelElement>('label')].find(label=>label.textContent?.trim()===text)!;
 
-test('Etapa 5A: checkboxes Radix de todos os filtros não recebem geometria de botões de ação',async()=>{
+test('Mock exam checkboxes: Radix checkboxes in every filter do not get action button geometry',async()=>{
  const driver=await mountSimulation({view:'builder'});await check('Escolher disciplinas');
  for(const text of ['Língua Portuguesa','Direito Constitucional','Já erradas','Marcadas para revisão','Com comentário','Somente classificadas','Excluir anuladas','Banca de referência','Banca municipal','Prefeitura Municipal','Ministério Público','Concurso de referência','Seleção regional','2026','2023']){
   const label=labelFor(text);assert.ok(label,text);const checkbox=label.querySelector<HTMLButtonElement>('[data-slot=checkbox]');assert.ok(checkbox,text);
@@ -31,7 +31,7 @@ test('Etapa 5A: checkboxes Radix de todos os filtros não recebem geometria de b
  assert.equal(driver.requests.some(r=>r.init?.method==='POST'),false);
 });
 
-test('Etapa 5A: rótulos clicáveis alternam checked em disciplinas, booleanos e quatro catálogos',async()=>{
+test('Mock exam checkboxes: clickable labels toggle checked in subjects, booleans and four catalogs',async()=>{
  const driver=await mountSimulation({view:'builder'});await check('Escolher disciplinas');
  for(const text of ['Língua Portuguesa','Banca de referência','Prefeitura Municipal','Concurso de referência','2026']){
   const label=labelFor(text),checkbox=label.querySelector<HTMLButtonElement>('[role=checkbox]')!;
@@ -41,7 +41,7 @@ test('Etapa 5A: rótulos clicáveis alternam checked em disciplinas, booleanos e
  assert.equal(driver.requests.filter(r=>r.init?.method).length,0);
 });
 
-test('Etapa 5A: estados de foco e disabled preservam o componente Radix original',async()=>{
+test('Mock exam checkboxes: focus and disabled states preserve the original Radix component',async()=>{
  await mountSimulation({view:'builder'});const enabled=el<HTMLButtonElement>('[data-slot=checkbox]');
  await act(async()=>{enabled.focus();});assert.ok(d.activeElement===enabled);assert.equal(enabled.tabIndex,0);assert.ok(enabled.classList.contains('control-focus'));
  const load=createUiLoader(),{Checkbox}=load<typeof import('../components/ui/checkbox')>('components/ui/checkbox.tsx');
@@ -55,7 +55,7 @@ test('Etapa 5A: estados de foco e disabled preservam o componente Radix original
  }finally{await act(async()=>{root.unmount();});host.remove();}
 });
 
-test('Etapa 5A: CSS compilado mantém indicador quadrado de 1rem/1,5rem e rótulo de 2,75rem',async()=>{
+test('Mock exam checkboxes: compiled CSS keeps a square 1rem/1.5rem indicator and a 2.75rem label',async()=>{
  const compiled=await compiledDesignCss();
  const square=rules(compiled.root).find(r=>r.selector==='.size-4');assert.ok(square);assert.match(square.toString(),/width: calc\(var\(--spacing\) \* 4\)/);assert.match(square.toString(),/height: calc\(var\(--spacing\) \* 4\)/);
  const global=readFileSync('app/globals.css','utf8');assert.match(global,/--control-touch-height: 2\.75rem/);assert.match(global,/@media \(max-width: 767px\)[\s\S]*?\[data-slot="checkbox"\] \{ width: 1\.5rem; height: 1\.5rem; \}/);
@@ -64,7 +64,7 @@ test('Etapa 5A: CSS compilado mantém indicador quadrado de 1rem/1,5rem e rótul
  // Dimensions above are declared geometry, not computed browser measurements.
 });
 
-for(const dark of [false,true])for(const width of [1440,390,320])test(`Etapa 5A: seleção intacta com tema ${dark?'escuro':'claro'} e viewport simulado ${width}`,async()=>{
+for(const dark of [false,true])for(const width of [1440,390,320])test(`Mock exam checkboxes: selection intact with the ${dark?'dark':'light'} theme and simulated viewport ${width}`,async()=>{
  const driver=await mountSimulation({view:'builder'});await act(async()=>{d.documentElement.classList.toggle('dark',dark);simEnv.resize(width);});
  await click(labelFor('Com comentário'));assert.equal(labelFor('Com comentário').querySelector('[role=checkbox]')?.getAttribute('aria-checked'),'true');
  for(const checkbox of d.querySelectorAll('[data-slot=checkbox]'))assert.deepEqual(geometry(checkbox),[]);

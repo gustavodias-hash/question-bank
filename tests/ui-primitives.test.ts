@@ -29,7 +29,7 @@ function findSlot(node: ReactNode, slot: string): ReactElement<Props> | undefine
   return node.props["data-slot"] === slot ? node : findSlot(node.props.children, slot);
 }
 
-test("Button preserva type seguro, submit/reset explícitos e asChild como link nativo", () => {
+test("Button preserves a safe type, explicit submit/reset and asChild as a native link", () => {
   assert.match(renderToStaticMarkup(h(Button, null, "Salvar")), /type="button"/);
   for (const type of ["submit", "reset"] as const)
     assert.match(renderToStaticMarkup(h(Button, { type }, "Ação")), new RegExp(`type="${type}"`));
@@ -39,7 +39,7 @@ test("Button preserva type seguro, submit/reset explícitos e asChild como link 
   assert.doesNotMatch(link, /type="button"|<button/);
 });
 
-test("Button encaminha evento, ref, disabled e aria-busy sem nova lógica de ação", () => {
+test("Button forwards the event, ref, disabled and aria-busy without new action logic", () => {
   let clicks = 0;
   const onClick = () => { clicks++; };
   const ref = { current: null };
@@ -51,7 +51,7 @@ test("Button encaminha evento, ref, disabled e aria-busy sem nova lógica de aç
   assert.equal(clicks, 0, "render não executa a ação");
 });
 
-test("variantes e tamanhos públicos de Button continuam disponíveis e className vence no layout", () => {
+test("public Button variants and sizes stay available and className wins in the layout", () => {
   const label = "Confirmar/importar as 120 questões selecionadas em revisão";
   for (const variant of ["default", "destructive", "outline", "secondary", "ghost", "link"] as const) {
     for (const size of ["default", "xs", "sm", "lg", "icon", "icon-xs", "icon-sm", "icon-lg"] as const) {
@@ -68,7 +68,7 @@ test("variantes e tamanhos públicos de Button continuam disponíveis e classNam
   assert.doesNotMatch(Button({ className: "min-h-12" }).props.className, /min-h-\[var\(--control-height\)\]/);
 });
 
-test("campos preservam valor, Unicode, validação e callbacks controlados", () => {
+test("fields preserve value, Unicode, validation and controlled callbacks", () => {
   const onChange = () => {};
   const input = Input({ value: "João — 2026", onChange, type: "text", required: true, "aria-invalid": true, id: "title" });
   assert.equal(input.props.value, "João — 2026");
@@ -80,7 +80,7 @@ test("campos preservam valor, Unicode, validação e callbacks controlados", () 
   assert.match(renderToStaticMarkup(h(Input, { type: "file", accept: ".txt", disabled: true })), /type="file".*accept=".txt"/);
 });
 
-test("Textarea mantém multilinha e HTML/Markdown literais sem transformação de conteúdo", () => {
+test("Textarea keeps literal multi-line text and HTML/Markdown without transforming the content", () => {
   const value = "Título\n\nParágrafo — ação 中文\n**literal** <b>texto</b>\n  código();";
   const element = Textarea({ defaultValue: value, rows: 12, name: "content" });
   assert.equal(element.props.defaultValue, value);
@@ -90,7 +90,7 @@ test("Textarea mantém multilinha e HTML/Markdown literais sem transformação d
   assert.doesNotMatch(html, /<b>texto<\/b>/);
 });
 
-test("NativeSelect continua select nativo, com name, options e seleção existentes", () => {
+test("NativeSelect stays a native select, with the existing name, options and selection", () => {
   const html = renderToStaticMarkup(h(NativeSelect, { name: "year", defaultValue: "2026", required: true },
     h(NativeSelectOption, { value: "2025" }, "2025"), h(NativeSelectOption, { value: "2026" }, "2026")));
   assert.match(html, /<select[^>]*name="year"/);
@@ -98,7 +98,7 @@ test("NativeSelect continua select nativo, com name, options e seleção existen
   assert.match(html, /data-slot="native-select-icon"/);
 });
 
-test("Checkbox Radix preserva estado misto, checado, desabilitado e controle externo", () => {
+test("Radix Checkbox preserves the mixed, checked and disabled states and external control", () => {
   for (const [checked, aria] of [[true, "true"], [false, "false"], ["indeterminate", "mixed"]] as const) {
     const html = renderToStaticMarkup(h(Checkbox, { checked, onCheckedChange: () => {}, "aria-label": "Selecionar questão" }));
     assert.match(html, /role="checkbox"/);
@@ -108,7 +108,7 @@ test("Checkbox Radix preserva estado misto, checado, desabilitado e controle ext
   assert.match(renderToStaticMarkup(h(Checkbox, { disabled: true, "aria-label": "Bloqueada" })), /disabled=""/);
 });
 
-test("RadioGroup Radix mantém seleção por valor, semântica e suporte de teclado da primitive", () => {
+test("Radix RadioGroup keeps selection by value, semantics and the primitive keyboard support", () => {
   const html = renderToStaticMarkup(h(RadioGroup, { value: "B", orientation: "vertical", onValueChange: () => {}, "aria-label": "Alternativas" },
     h(RadioGroupItem, { value: "A", "aria-label": "Alternativa A" }),
     h(RadioGroupItem, { value: "B", "aria-label": "Alternativa B" })));
@@ -119,7 +119,7 @@ test("RadioGroup Radix mantém seleção por valor, semântica e suporte de tecl
   // SSR verifies the contract only; arrow keys require a real browser.
 });
 
-test("Select Radix continua controlado e trigger mantém aria e estado disabled", () => {
+test("Radix Select stays controlled and the trigger keeps aria and the disabled state", () => {
   const html = renderToStaticMarkup(h(Select, { value: "2026", onValueChange: () => {}, disabled: true },
     h(SelectTrigger, { "aria-label": "Ano" }, h(SelectValue, { placeholder: "Todos os anos" }))));
   assert.match(html, /role="combobox"/);
@@ -128,7 +128,7 @@ test("Select Radix continua controlado e trigger mantém aria e estado disabled"
   assert.match(html, /disabled=""/);
 });
 
-test("Dialog, Sheet e AlertDialog encaminham callbacks de foco/Escape à mesma primitive", () => {
+test("Dialog, Sheet and AlertDialog forward focus/Escape callbacks to the same primitive", () => {
   const onOpenAutoFocus = () => {};
   const onCloseAutoFocus = () => {};
   const onEscapeKeyDown = () => {};
@@ -146,7 +146,7 @@ test("Dialog, Sheet e AlertDialog encaminham callbacks de foco/Escape à mesma p
   }
 });
 
-test("Popover preserva collision/foco e origem Radix, com largura limitada ao viewport", () => {
+test("Popover preserves Radix collision/focus and origin, with width limited to the viewport", () => {
   const onCloseAutoFocus = () => {};
   const tree = PopoverContent({ side: "bottom", align: "start", sideOffset: 8, avoidCollisions: true, onCloseAutoFocus });
   const content = findSlot(tree, "popover-content");
@@ -159,7 +159,7 @@ test("Popover preserva collision/foco e origem Radix, com largura limitada ao vi
   assert.match(String(content.props.className), /max-w-\[calc\(100vw-2rem\)\]/);
 });
 
-test("fechar tem alvo de 44px e reserva condicional no título, sem alterar showCloseButton", () => {
+test("close has a 44px target and a conditional gap in the title, without changing showCloseButton", () => {
   const dialog = DialogContent({ children: "Título longo" });
   const close = findSlot(dialog, "dialog-close");
   assert.ok(close);
@@ -172,7 +172,7 @@ test("fechar tem alvo de 44px e reserva condicional no título, sem alterar show
   assert.match(SheetHeader({}).props.className, /group-has-data-\[slot=sheet-close\]\/sheet-content:pr-14/);
 });
 
-test("Card, Badge e Alert preservam conteúdos longos, ações e estados sem caixa de altura fixa", () => {
+test("Card, Badge and Alert preserve long content, actions and states without a fixed-height box", () => {
   const label = "Campos de destinatários (Para, Cc e Cco) — revisão de classificação e vínculos";
   const card = renderToStaticMarkup(h(Card, { className: "study-sheet" }, h(CardContent, null, label)));
   assert.ok(card.includes(label));
@@ -186,7 +186,7 @@ test("Card, Badge e Alert preservam conteúdos longos, ações e estados sem cai
   assert.ok(alert.includes(label));
 });
 
-test("Table preserva tabela semântica, data-label, checkbox e dados difíceis completos", () => {
+test("Table preserves the semantic table, data-label, checkbox and complete difficult data", () => {
   const label = "Interpretação de textos — relações de sentido e referenciação";
   const rowProps: ComponentProps<typeof TableRow> & { "data-state": string } = { "data-state": "selected" };
   const cell = (label: string, children: ReactNode) => {

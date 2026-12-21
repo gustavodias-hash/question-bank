@@ -4,7 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 
 const source=(path:string)=>readFileSync(path,"utf8");
 
-test("tabelas preservam largura mínima e permitem rolagem no espaço estreito",()=>{
+test("tables keep a minimum width and allow scrolling in narrow space",()=>{
   const css=source("app/globals.css");
   assert.doesNotMatch(css,/body\s*\{[^}]*overflow-wrap:\s*anywhere/);
   assert.match(css,/\.responsive-table\s*\{[^}]*min-width:\s*var\(--table-min-width/);
@@ -22,7 +22,7 @@ test("tabelas preservam largura mínima e permitem rolagem no espaço estreito",
   }
 });
 
-test("marcadores de alternativas e badges compactos não se dividem",()=>{
+test("option markers and compact badges do not split",()=>{
   const css=source("app/globals.css");
   assert.doesNotMatch(css,/\[data-slot="badge"\]\s*\{[^}]*white-space:\s*normal/);
   assert.match(css,/\.answer-option\s*\{[^}]*grid-template-columns:\s*auto 1\.75rem minmax\(0,1fr\)/);
