@@ -1,3 +1,6 @@
+# Text files are stored and checked out with LF on every platform.
+* text=auto eol=lf
+
 # Third-party code kept in the repository: excluded from GitHub language statistics.
 vendor/** linguist-vendored
 public/pdf.worker.min.mjs linguist-vendored
