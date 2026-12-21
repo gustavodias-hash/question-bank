@@ -231,7 +231,8 @@ export function demoMediaResponse(id: number): Response | null {
       "content-length": String(bytes.byteLength),
       "cache-control": "private, max-age=3600",
       "x-content-type-options": "nosniff",
-      // Opened in a new tab (target="_blank"), the SVG is a document: no scripts, no fetches.
+      // Opened directly it downloads, and an SVG is a document: no scripts, no fetches.
+      "content-disposition": "attachment",
       "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
     },
   });

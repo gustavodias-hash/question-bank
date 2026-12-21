@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createMiniflare, localWorkerOptions } from "./helpers/miniflare.ts";
+import { makePng } from "./helpers/images.ts";
 import { IMPORT_BATCH_SIZE, runImportBatches } from "../lib/import-batch.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -125,7 +126,7 @@ test("the private Worker integrates D1, domain rules, batch and R2 without publi
   const localDb: D1Database = await local.getD1Database("DB");
   assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
 
-  const png = new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]);
+  const png = makePng();
   const form = new FormData();
   form.set("owner", "question"); form.set("id", String(question.id));
   form.set("file", new File([png], "qa.png", {type:"image/png"}));

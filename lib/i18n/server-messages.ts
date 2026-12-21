@@ -200,6 +200,8 @@ const EXACT: Array<[string, string]> = [
   ["Use uma imagem PNG, JPG, JPEG ou WEBP.", "Use a PNG, JPG, JPEG or WEBP image."],
   ["A imagem está vazia.", "The image is empty."],
   ["A extensão não corresponde ao formato da imagem.", "The file extension does not match the image format."],
+  ["A imagem está incompleta ou corrompida.", "The image is incomplete or corrupted."],
+  ["Cada imagem deve ter no máximo 8.000 px por lado e 40 megapixels.", "Each image must be at most 8,000 px per side and 40 megapixels."],
   ["A assinatura do arquivo não corresponde ao formato informado.", "The file signature does not match the stated format."],
   ["Chave de mídia inválida.", "Invalid media key."],
   ["R2 indisponível.", "R2 is unavailable."],

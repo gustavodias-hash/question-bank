@@ -962,9 +962,9 @@ const mediaUpload: Route = async (ctx, { request }) => {
   if (!owner || !canUpload(state, owner, id)) return fail("Este registro não aceita novos anexos.", 409);
   if (!file || typeof file === "string") return fail("Escolha um arquivo de imagem.");
   if (file.size > MAX_IMAGE_BYTES) return fail("Cada imagem deve ter no máximo 8 MB.", 413);
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const checked = validateImage(file.name, file.type, bytes);
+  const checked = validateImage(file.name, file.type, new Uint8Array(await file.arrayBuffer()));
   if ("error" in checked) return fail(checked.error!);
+  const bytes = checked.bytes as Uint8Array<ArrayBuffer>;
   const imageId = nextId(state, "media");
   await ctx.blobs.put(imageId, new Blob([bytes], { type: checked.mimeType }));
   const siblings = state.media.filter((row) => row.owner === owner && row.ownerId === id);

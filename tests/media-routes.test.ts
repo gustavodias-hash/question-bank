@@ -6,8 +6,9 @@ import { resolve,dirname } from "node:path";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
+import { gpsExif, hasBytes, makeJpeg, makePng } from "./helpers/images.ts";
 
-const png=new Uint8Array([137,80,78,71,13,10,26,10,0,0,0,0]);
+const png=makePng();
 const nativeRequire=createRequire(import.meta.url);
 
 function fixture(){
@@ -38,7 +39,7 @@ function fixture(){
         files.delete(key);return new Response(null,{status:204});
       }};
       if(name==="next/server")return {NextResponse:{json:(value:unknown,init?:ResponseInit)=>Response.json(value,init)}};
-      if(name.startsWith("@/")||name.startsWith("."))return load(resolve(name.startsWith("@/")?process.cwd():dirname(path),name.startsWith("@/")?name.slice(2):name)+".ts");
+      if(name.startsWith("@/")||name.startsWith("."))return load(resolve(name.startsWith("@/")?process.cwd():dirname(path),(name.startsWith("@/")?name.slice(2):name).replace(/\.ts$/,""))+".ts");
       return nativeRequire(name);
     }
     runInNewContext(source,{module:compiledModule,exports:compiledModule.exports,require:localRequire,console:{error:()=>{}},crypto:globalThis.crypto,File,FormData,Headers,Response,URL,AbortSignal,Map,Set,ArrayBuffer,Uint8Array});
@@ -73,6 +74,7 @@ test("upload, private media, description, order and deletion work without an arb
   assert.deepEqual(images.map((image)=>image.id),[b,a]);assert.equal(images[1].altText,"Gráfico com duas barras");
   const read=await f.call(singleRoute,"GET",{mediaId:a});assert.equal(read.status,200);
   assert.equal(read.headers.get("content-type"),"image/png");assert.equal(read.headers.get("x-content-type-options"),"nosniff");
+  assert.equal(read.headers.get("content-disposition"),"attachment");assert.equal(read.headers.get("content-security-policy"),"sandbox");
   assert.deepEqual(new Uint8Array(await read.arrayBuffer()),png);
   assert.equal((await f.call(singleRoute,"DELETE",{mediaId:a})).status,200);
   assert.equal((await f.call(singleRoute,"GET",{mediaId:a})).status,404);
@@ -106,4 +108,19 @@ test("a provider error creates no metadata, and a missing object is reported",as
   assert.equal((await f.call(singleRoute,"DELETE",{mediaId:imageId})).status,503);
   assert.equal(f.sqlite.prepare("SELECT state FROM media_assets WHERE id=?").get(imageId)?.state,"active");
   assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM media_assets").get()?.n,1);
+});
+
+test("the object stored in R2 has no GPS, and a giant image is refused before R2",async(t)=>{
+  const f=fixture();t.after(f.close);const id=f.question();
+  const photo=makeJpeg({width:40,height:30,extra:[[0xe1,new Uint8Array([...Buffer.from("Exif\0\0"),...gpsExif()])]]});
+  assert.ok(hasBytes(photo,"SecretPhone"));
+  const sent=await f.call(mediaRoute,"POST",{id,file:new File([photo],"foto.jpg",{type:"image/jpeg"})});
+  assert.equal(sent.status,201);
+  const [object]=[...f.files.values()];
+  assert.equal(hasBytes(new Uint8Array(object.bytes),"SecretPhone"),false);
+  assert.deepEqual(new Uint8Array(object.bytes),makeJpeg({width:40,height:30}));
+  assert.equal(f.sqlite.prepare("SELECT size_bytes AS n FROM media_assets").get()?.n,object.bytes.byteLength,"the size served is the size stored");
+  const giant=await f.call(mediaRoute,"POST",{id,file:new File([makePng({width:30000,height:30000})],"gigante.png",{type:"image/png"})});
+  assert.equal(giant.status,400);assert.match((await giant.json() as {error:string}).error,/40 megapixels/);
+  assert.equal(f.files.size,1);
 });

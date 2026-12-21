@@ -18,7 +18,9 @@ export async function GET(_:NextRequest,context:Context){
   try{
     const object=await requestMediaObject(asset.objectKey,"GET");
     if(!object.ok||!object.body)return NextResponse.json({error:"Imagem indisponível no armazenamento."},{status:object.status===404?404:502});
-    const headers=new Headers({"content-type":asset.mimeType,"content-length":String(asset.sizeBytes),"cache-control":"private, max-age=86400, immutable","x-content-type-options":"nosniff"});
+    const headers=new Headers({"content-type":asset.mimeType,"content-length":String(asset.sizeBytes),"cache-control":"private, max-age=86400, immutable","x-content-type-options":"nosniff",
+      // <img> ignores both; opened directly, the file downloads instead of rendering on this origin.
+      "content-disposition":"attachment","content-security-policy":"sandbox"});
     const etag=object.headers.get("etag");if(etag)headers.set("etag",etag);
     return new Response(object.body,{status:200,headers});
   }catch{return NextResponse.json({error:"Não foi possível carregar a imagem."},{status:503});}

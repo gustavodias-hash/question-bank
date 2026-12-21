@@ -47,6 +47,7 @@ export function workspaceResponse(result: WorkspaceResult, locale: Locale): Resp
         "content-type": result.binary.mimeType,
         "cache-control": "private, no-store",
         "x-content-type-options": "nosniff",
+        "content-disposition": "attachment",
         "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
       },
     });

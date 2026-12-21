@@ -33,9 +33,10 @@ export async function POST(request:NextRequest){
     if(!owner || !await canUploadToOwner(owner,id))return NextResponse.json({error:"Este registro não aceita novos anexos."},{status:409});
     if(!(file instanceof File))return NextResponse.json({error:"Escolha um arquivo de imagem."},{status:400});
     if(file.size>MAX_IMAGE_BYTES)return NextResponse.json({error:"Cada imagem deve ter no máximo 8 MB."},{status:413});
-    const bytes=await file.arrayBuffer();
-    const checked=validateImage(file.name,file.type,new Uint8Array(bytes));
+    const checked=validateImage(file.name,file.type,new Uint8Array(await file.arrayBuffer()));
     if("error" in checked)return NextResponse.json({error:checked.error},{status:400});
+    // Only the cleaned copy is stored: no EXIF, GPS or other metadata reaches R2.
+    const bytes=checked.bytes.buffer as ArrayBuffer;
     const altText=String(body.get("altText")||"").trim().slice(0,500);
     const originalName=file.name.split(/[\\/]/).at(-1)?.replace(/[\x00-\x1f\x7f]/g,"").slice(0,160) || "Imagem";
     const prefix={question:"questions",baseText:"base-texts",candidate:"candidates",importBaseText:"import-base-texts"}[owner];

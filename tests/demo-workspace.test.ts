@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- the local workspace JSON payloads are inspected loosely here. */
 import assert from "node:assert/strict";
 import test from "node:test";
+import { makePng } from "./helpers/images.ts";
 
 import { createDemoClient, installDemoInterceptor, isLocalApiRequest, type DemoClient } from "../lib/demo/client.ts";
 import { createDemoState } from "../lib/demo/state.ts";
@@ -12,7 +13,7 @@ import { createMemoryStorage, openDemoStorage, type DemoStorage } from "../lib/d
 
 const SITE = "https://banco.example";
 const NOW = Date.UTC(2026, 11, 8, 12, 0, 0);
-const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0, 0, 0, 0x1f, 0x15, 0xc4, 0x89]);
+const PNG = makePng();
 
 function workspace(storage: DemoStorage = createMemoryStorage(), locale: "en" | "pt-BR" = "en") {
   let clock = NOW;

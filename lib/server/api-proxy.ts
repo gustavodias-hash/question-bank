@@ -26,7 +26,7 @@ const PROXY_MESSAGES: Record<Locale, { unauthorized: string; upstreamAuth: strin
 // a loopback http Worker, accepted only when the request itself is on loopback.
 const SERVICE_BINDING_ORIGIN = "https://banco-questoes-api.internal";
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
-const RESPONSE_HEADERS = ["content-type", "content-length", "cache-control", "etag", "x-content-type-options", "content-disposition"];
+const RESPONSE_HEADERS = ["content-type", "content-length", "cache-control", "etag", "x-content-type-options", "content-disposition", "content-security-policy"];
 
 type Upstream = { url: URL; secret: string; origin: string; send: (url: URL, init: RequestInit) => Promise<Response> };
 
