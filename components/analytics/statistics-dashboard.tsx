@@ -2,14 +2,12 @@
 
 import "./statistics.css";
 
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { SOURCE_TYPES } from "@/lib/canonical-values";
 import { ShieldCheck, Target } from "lucide-react";
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from "recharts";
 import { PageHeading } from "@/components/shell/page-heading";
 import { enumLabel, topicLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
-import { ChartContainer, ChartLegend, ChartLegendContent, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -21,6 +19,10 @@ import type { StatisticsData, TopicPerformance } from "@/lib/types";
 
 const sourceTypes = ["Todas", ...SOURCE_TYPES];
 
+// Recharts is the heaviest library of the app and only this page draws a chart.
+const loadChart = () => import("@/components/analytics/timeline-chart");
+const TimelineChart = lazy(loadChart);
+
 export function StatisticsDashboard() {
   const { t, formatPercent } = useI18n();
   const S = t.stats;
@@ -31,6 +33,11 @@ export function StatisticsDashboard() {
   const [data, setData] = useState<StatisticsData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // A date field changes at every digit typed; the other filters are one choice and load at once.
+  const typing = useRef(false);
+
+  // In parallel with the data, not after it.
+  useEffect(() => { void loadChart().catch(() => {}); }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -51,9 +58,12 @@ export function StatisticsDashboard() {
         if (!controller.signal.aborted) setLoading(false);
       }
     }
-    void load();
-    return () => controller.abort();
-  }, [period, sourceType, from, to, S]);
+    let timer = 0;
+    if (typing.current) timer = window.setTimeout(load, 300); else void load();
+    typing.current = false;
+    return () => { controller.abort(); window.clearTimeout(timer); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
+  }, [period, sourceType, from, to]);
 
   return (
     <div data-statistics="">
@@ -63,7 +73,7 @@ export function StatisticsDashboard() {
         <div className="statistics-filter-controls">
           <div><Label htmlFor="statistics-period">{S.period}</Label><Select value={period} onValueChange={setPeriod}><SelectTrigger id="statistics-period" aria-label={S.period}><SelectValue /></SelectTrigger><SelectContent data-statistics-select=""><SelectItem value="today">{S.today}</SelectItem><SelectItem value="7d">{S.days7}</SelectItem><SelectItem value="30d">{S.days30}</SelectItem><SelectItem value="all">{S.all}</SelectItem><SelectItem value="custom">{S.custom}</SelectItem></SelectContent></Select></div>
           <div><Label htmlFor="statistics-source">{S.source}</Label><Select value={sourceType} onValueChange={setSourceType}><SelectTrigger id="statistics-source" aria-label={S.sourceLabel}><SelectValue /></SelectTrigger><SelectContent data-statistics-select="">{sourceTypes.map((item) => <SelectItem key={item} value={item}>{item === "Todas" ? S.allSources : enumLabel(t, "sourceType", item)}</SelectItem>)}</SelectContent></Select></div>
-          {period === "custom" ? <><div><Label htmlFor="statistics-from">{S.from}</Label><Input id="statistics-from" type="date" value={from} onChange={(event) => setFrom(event.target.value)} /></div><div><Label htmlFor="statistics-to">{S.to}</Label><Input id="statistics-to" type="date" value={to} onChange={(event) => setTo(event.target.value)} /></div></> : null}
+          {period === "custom" ? <><div><Label htmlFor="statistics-from">{S.from}</Label><Input id="statistics-from" type="date" value={from} onChange={(event) => { typing.current = true; setFrom(event.target.value); }} /></div><div><Label htmlFor="statistics-to">{S.to}</Label><Input id="statistics-to" type="date" value={to} onChange={(event) => { typing.current = true; setTo(event.target.value); }} /></div></> : null}
         </div>
       </section>
 
@@ -87,9 +97,7 @@ export function StatisticsDashboard() {
               <header className="statistics-heading"><h2 id="statistics-timeline-title">{S.timeline}</h2><p id="statistics-timeline-description">{S.timelineHint}</p></header>
               {data.timeline.length ? <>
                 <div className="statistics-chart-description"><span>{S.grossLine}</span><span>{S.masteryLine}</span></div>
-                <ChartContainer aria-label={S.chartLabel} aria-describedby="statistics-timeline-description" className="statistics-chart h-[300px] w-full aspect-auto" config={{ grossPercent: { label: S.grossShort, color: "var(--chart-1)" }, masteryPercent: { label: S.masteryShort, color: "var(--chart-2)" } }}>
-                  <LineChart accessibilityLayer data={data.timeline} margin={{ left: 0, right: 36, top: 8, bottom: 0 }}><CartesianGrid vertical={false} /><XAxis dataKey="date" tickLine={false} axisLine={false} minTickGap={24} tick={{ fill: "var(--muted-foreground)" }} /><YAxis domain={[0, 100]} tickLine={false} axisLine={false} width={34} tick={{ fill: "var(--muted-foreground)" }} /><ChartTooltip content={<ChartTooltipContent />} /><ChartLegend content={<ChartLegendContent />} /><Line isAnimationActive={false} type="monotone" dataKey="grossPercent" stroke="var(--color-grossPercent)" strokeWidth={2.5} dot={false} /><Line isAnimationActive={false} type="monotone" dataKey="masteryPercent" strokeDasharray="5 4" stroke="var(--color-masteryPercent)" strokeWidth={2.5} dot={{ r: 3, strokeWidth: 2, fill: "var(--card)" }} /></LineChart>
-                </ChartContainer>
+                <Suspense fallback={<Skeleton className="statistics-chart h-[300px] w-full" aria-hidden="true" />}><TimelineChart timeline={data.timeline} /></Suspense>
                 <details className="statistics-timeline-values"><summary>{S.perDay}</summary><table><caption>{S.perDayCaption}</caption><thead><tr><th scope="col">{S.day}</th><th scope="col">{S.countedShort}</th><th scope="col">{S.grossShort}</th><th scope="col">{S.masteryShort}</th></tr></thead><tbody>{data.timeline.map((day)=><tr key={day.date}><th scope="row">{day.date}</th><td data-label={S.countedShort}>{day.considered}</td><td data-col="gross" data-label={S.grossShort}>{formatPercent(day.grossPercent)}</td><td data-col="mastery" data-label={S.masteryShort}>{formatPercent(day.masteryPercent)}</td></tr>)}</tbody></table></details>
               </> : <EmptyStats />}
             </section>

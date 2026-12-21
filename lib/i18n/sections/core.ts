@@ -128,6 +128,12 @@ export const en = {
     clearSelection: "Clear selection",
     selected: (count: number) => `${count} selected`,
   },
+  pager: {
+    label: "List pages",
+    previous: "Previous",
+    next: "Next",
+    page: (page: number, pages: number) => `Page ${page} of ${pages}`,
+  },
   search: {
     label: (field: string) => `Search ${field}`,
     clear: (field: string) => `Clear ${field} search`,
@@ -277,6 +283,12 @@ export const ptBR: Widen<typeof en> = {
     selectAll: "Selecionar todos",
     clearSelection: "Limpar seleção",
     selected: (count) => `${count} selecionado(s)`,
+  },
+  pager: {
+    label: "Páginas da lista",
+    previous: "Anterior",
+    next: "Próxima",
+    page: (page, pages) => `Página ${page} de ${pages}`,
   },
   search: {
     label: (field) => `Buscar ${field}`,

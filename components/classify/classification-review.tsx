@@ -12,6 +12,7 @@ import { PageHeading } from "@/components/shell/page-heading";
 import { enumLabel, topicLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { ListPager, useListPage } from "@/components/shared/list-pager";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -118,6 +119,8 @@ export function ClassificationReview() {
     }
   }
 
+  const { shown, pager } = useListPage(questions, 50);
+
   function toggle(id: number, checked: boolean) {
     setSelected((current) => checked ? [...new Set([...current, id])] : current.filter((value) => value !== id));
   }
@@ -163,7 +166,8 @@ export function ClassificationReview() {
         <header className="classification-section-heading"><h2 id="classification-queue-title">{K.queue}</h2>
           {!error ? <p>{K.queueHint(questions.length)}</p> : null}
         </header>
-          {questions.map((question) => <QuestionClassification key={question.id} question={question} disciplines={disciplines} selected={selected.includes(question.id)} disabled={working} onSelect={(checked) => toggle(question.id, checked)} onSave={(values) => patch({ action: "update-one", ids: [question.id], ...values }, K.classified(question.id))} />)}
+          {shown.map((question) => <QuestionClassification key={question.id} question={question} disciplines={disciplines} selected={selected.includes(question.id)} disabled={working} onSelect={(checked) => toggle(question.id, checked)} onSave={(values) => patch({ action: "update-one", ids: [question.id], ...values }, K.classified(question.id))} />)}
+        <ListPager {...pager} />
         {!questions.length && !error ? <div className="classification-empty"><p>{K.emptyTitle}</p><p>{K.emptyHint}</p></div> : null}
       </section>
     </div>

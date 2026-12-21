@@ -59,7 +59,9 @@ export function HistoryTable() {
     const params = new URLSearchParams({ limit: "100", offset: String(page * 100) });
     if (discipline !== "all") params.set("disciplineId", discipline);
     if (result !== "all") params.set("result", result);
-    fetch(`/api/attempts?${params}`, { cache: "no-store" })
+    // A slower answer to an older filter must not replace the current one.
+    const controller = new AbortController();
+    fetch(`/api/attempts?${params}`, { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const payload = (await response.json()) as { attempts?: Attempt[]; total?: number; error?: string };
         if (!response.ok) throw new Error(payload.error);
@@ -67,9 +69,11 @@ export function HistoryTable() {
         setAttempts(payload.attempts || []);
         setTotal(Number(payload.total || 0));
       })
-      .catch((reason) => setError(reason instanceof Error ? reason.message : H.loadFailed))
-      .finally(() => setLoading(false));
-  }, [discipline, result, page, revision, H]);
+      .catch((reason) => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : H.loadFailed); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
+  }, [discipline, result, page, revision]);
 
   function setPending(value:{mode:"selected"|"filtered"|"all";ids?:number[];count:number}|null){
     // Keep the confirmed scope even if the live filters change before sending.

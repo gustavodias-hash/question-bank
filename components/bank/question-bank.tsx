@@ -40,6 +40,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
   TableBody,
@@ -308,7 +309,7 @@ export function QuestionBank() {
       {selectedIds.length ? <section className="bank-bulk" aria-label={B.selectionLabel}><strong>{B.selectedAcross(selectedIds.length)}</strong><Select value={bulkAction} onValueChange={setBulkAction}><SelectTrigger className="bank-bulk-choice" aria-label={B.bulkAction}><SelectValue placeholder={B.bulkAction}/></SelectTrigger><SelectContent><SelectItem value="mark-review">{B.markReview}</SelectItem><SelectItem value="unmark-review">{B.unmarkReview}</SelectItem>{(["Ativa","Em revisão","Desatualizada","Anulada"] as const).map((item)=><SelectItem key={item} value={`status:${item}`}>{B.statusOption(enumLabel(t, "questionStatus", item))}</SelectItem>)}{disciplines.map((entry)=><SelectItem key={`discipline-${entry.id}`} value={`discipline:${entry.id}`}>{B.subjectOption(entry.name)}</SelectItem>)}{topics.map((entry)=><SelectItem key={`topic-${entry.id}`} value={`topic:${entry.id}`}>{B.topicOption(entry.name)}</SelectItem>)}{subtopics.map((entry)=><SelectItem key={`subtopic-${entry.id}`} value={`subtopic:${entry.id}`}>{B.subtopicOption(entry.name)}</SelectItem>)}</SelectContent></Select><Button onClick={()=>void applyBulk()} disabled={mutating || !bulkAction}>{B.applySelected}</Button><Button variant="outline" onClick={()=>void applyBulk("delete")} disabled={mutating}><Trash2/> {B.deleteSelected}</Button><Button variant="ghost" onClick={()=>setSelectedIds([])}>{B.clearSelection}</Button>{mutating ? <span role="status" className="bank-notice">{B.processing}</span> : null}<p className="bank-selection-note">{B.selectionNote}</p></section>:null}
 
       {loading && !questions.length ? (
-        <p role="status" className="bank-loading">{B.loading}</p>
+        <div className="bank-loading"><p role="status">{B.loading}</p><Skeleton className="bank-skeleton" aria-hidden="true" /></div>
       ) : error ? (
         <div role="alert" className="bank-error">{error}</div>
       ) : questions.length ? (
@@ -398,6 +399,8 @@ function QuestionDetail({ question, onDelete }: { question: Question; onDelete: 
   const [manualReview, setManualReview] = useState(Boolean(question.manualReview));
 
   async function toggleManualReview() {
+    // Optimistic: the button changes at once and goes back if the server refuses.
+    setManualReview(!manualReview);
     try {
       const response = await fetch("/api/review", {
         method: "POST",
@@ -406,9 +409,9 @@ function QuestionDetail({ question, onDelete }: { question: Question; onDelete: 
       });
       const payload = (await response.json()) as { error?: string };
       if (!response.ok) throw new Error(payload.error);
-      setManualReview((value) => !value);
       toast.success(manualReview ? B.reviewRemoved : B.reviewAdded);
     } catch (reason) {
+      setManualReview(manualReview);
       toast.error(reason instanceof Error ? reason.message : B.reviewFailed);
     }
   }

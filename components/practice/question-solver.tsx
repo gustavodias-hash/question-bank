@@ -120,6 +120,13 @@ export function QuestionSolver() {
   const [deletingId, setDeletingId] = useState<number | null>(null);
   const [removedIds, setRemovedIds] = useState<number[]>([]);
   const outcomes = useRef(new Map<number, boolean>());
+  // The question request in flight: ending the session or leaving the page cancels it.
+  const questionRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => questionRequest.current?.abort(), []);
+  function newQuestionRequest() {
+    questionRequest.current?.abort();
+    return (questionRequest.current = new AbortController()).signal;
+  }
 
   useEffect(() => {
     getMeta()
@@ -202,9 +209,10 @@ export function QuestionSolver() {
     setResult(null);
     setSelectedOption("");
     setConfidence("Seguro");
+    const signal = newQuestionRequest();
     try {
       const params=filters(excluded,false,false,queue);
-      const response = await fetch(`/api/questions?${params}`, { cache: "no-store" });
+      const response = await fetch(`/api/questions?${params}`, { cache: "no-store", signal });
       const payload = await response.json() as { question?: Question | null; error?: string };
       if (!response.ok) throw new Error(payload.error);
       if (!payload.question) {
@@ -213,24 +221,25 @@ export function QuestionSolver() {
       }
       setQuestion(payload.question);
     } catch (reason) {
-      setError(reason instanceof Error ? reason.message : S.questionFailed);
+      if (!signal.aborted) setError(reason instanceof Error ? reason.message : S.questionFailed);
     } finally {
-      setLoading(false);
+      if (!signal.aborted) setLoading(false);
     }
   }
 
   async function loadContinuous(excluded: number[], queue = sessionIds) {
     if (loading || continuousDone) return;
     setLoading(true);
+    const signal = newQuestionRequest();
     try {
-      const response=await fetch(`/api/questions?${filters(excluded,false,true,queue)}`,{cache:"no-store"});
+      const response=await fetch(`/api/questions?${filters(excluded,false,true,queue)}`,{cache:"no-store",signal});
       const payload=await response.json() as {questions?:Question[];error?:string};
       if(!response.ok)throw new Error(payload.error);
       const next=(payload.questions||[]).filter((item)=>!excluded.includes(item.id));
       setContinuousQuestions((current)=>[...current,...next]);
       if(next.length===0 || excluded.length+next.length>=total)setContinuousDone(true);
-    }catch(reason){setError(reason instanceof Error?reason.message:S.moreFailed);}
-    finally{setLoading(false);}
+    }catch(reason){if(!signal.aborted)setError(reason instanceof Error?reason.message:S.moreFailed);}
+    finally{if(!signal.aborted)setLoading(false);}
   }
 
   useEffect(()=>{
@@ -343,6 +352,8 @@ export function QuestionSolver() {
   }
 
   function reset() {
+    questionRequest.current?.abort();
+    setLoading(false);
     setSessionStarted(false);
     setRemovedIds([]);outcomes.current.clear();
     setSessionIds("");

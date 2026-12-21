@@ -97,12 +97,13 @@ export function MediaEditor({owner,id,initialImages,pending,onPendingChange,onCh
 
   async function move(index:number,direction:-1|1){
     if(!id)return;
-    const next=[...images];const target=index+direction;
+    const previous=images,next=[...images];const target=index+direction;
     if(target<0||target>=next.length)return;
     [next[index],next[target]]=[next[target],next[index]];
-    setBusy(true);setError("");
-    try{const response=await fetch("/api/media/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({owner,id,ids:next.map((image)=>image.id)})});if(!response.ok)throw new Error(M.orderFailed);await load();}
-    catch(reason){setError(reason instanceof Error?reason.message:M.orderFailedShort);}
+    // Optimistic: the new order shows at once and goes back if the server refuses.
+    setImages(next);setBusy(true);setError("");
+    try{const response=await fetch("/api/media/order",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({owner,id,ids:next.map((image)=>image.id)})});if(!response.ok)throw new Error(M.orderFailed);onChanged?.();onImagesChange?.(next);}
+    catch(reason){setImages(previous);setError(reason instanceof Error?reason.message:M.orderFailedShort);}
     finally{setBusy(false);}
   }
 

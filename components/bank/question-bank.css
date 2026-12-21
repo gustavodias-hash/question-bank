@@ -27,7 +27,9 @@
 .bank-selection-note { flex-basis: 100%; font-size: .75rem; color: var(--muted-foreground); }
 .bank-bulk-failures, .bank-error { border: 1px solid var(--error-border); background: var(--error-bg); color: var(--error); padding: 1rem; margin-block: 1rem; border-radius: var(--radius-sm); font-size: .8125rem; }
 .bank-bulk-failures li { overflow-wrap: anywhere; }
-.bank-loading { padding-block: 2rem; font-size: .875rem; color: var(--muted-foreground); }
+.bank-loading { padding-block: 1rem; font-size: .875rem; color: var(--muted-foreground); }
+/* 25 rows, the size of a full page. */
+.bank-skeleton { height: calc(25 * 5rem); margin-top: 1rem; }
 .bank-notice { color: var(--muted-foreground); font-size: .75rem; }
 .bank-list { border-block-start: 1px solid var(--border); }
 [data-question-bank] .bank-table { min-width: var(--table-min-width); width: 100%; table-layout: auto; font-size: .8125rem; }

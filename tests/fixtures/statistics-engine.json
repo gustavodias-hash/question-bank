@@ -20,7 +20,7 @@
     {
       "tag": "LineChart",
       "props": [
-        "data={data.timeline}",
+        "data={timeline}",
         "margin={{ left: 0, right: 36, top: 8, bottom: 0 }}"
       ]
     },

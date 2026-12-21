@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { SOURCE_TYPES } from "@/lib/canonical-values";
 import {
   ArrowRight,
@@ -15,6 +15,7 @@ import { getMeta } from "@/lib/client-meta";
 import { PageHeading } from "@/components/shell/page-heading";
 import { enumLabel, topicLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { ListPager, useListPage } from "@/components/shared/list-pager";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -40,6 +41,8 @@ import {
 import type { Discipline, ReviewItem, Topic } from "@/lib/types";
 
 type Meta = { disciplines: Discipline[]; topics: Topic[] };
+
+const PAGE_SIZE = 50;
 
 const initialFilters = {
   disciplineId: "all",
@@ -91,6 +94,10 @@ export function ErrorNotebook() {
   const [customQuantity, setCustomQuantity] = useState("15");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // Text filters wait for a pause in typing; selects are one choice and load at once.
+  const typing = useRef(false);
+
+  const { shown, pager } = useListPage(items, PAGE_SIZE, JSON.stringify(filters));
 
   const topics = useMemo(
     () => meta.topics.filter((topic) => filters.disciplineId === "all" || topic.disciplineId === Number(filters.disciplineId)),
@@ -103,11 +110,13 @@ export function ErrorNotebook() {
         setMeta(payload);
       })
       .catch((reason) => setError(reason instanceof Error ? reason.message : N.filtersFailed));
-  }, [N]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    const timeout = window.setTimeout(async () => {
+    let timeout = 0;
+    const load = async () => {
       setLoading(true);
       setError("");
       try {
@@ -135,14 +144,18 @@ export function ErrorNotebook() {
       } finally {
         if (!controller.signal.aborted) setLoading(false);
       }
-    }, 180);
+    };
+    if (typing.current) timeout = window.setTimeout(load, 300); else void load();
+    typing.current = false;
     return () => {
       controller.abort();
       window.clearTimeout(timeout);
     };
-  }, [filters, N]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
+  }, [filters]);
 
   function updateFilter(name: keyof typeof initialFilters, value: string) {
+    typing.current = name === "subtopic" || name === "board" || name === "contest";
     setFilters((current) => ({
       ...current,
       [name]: value,
@@ -151,18 +164,22 @@ export function ErrorNotebook() {
   }
 
   async function unmark(questionId: number) {
-    const response = await fetch("/api/review", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ questionId, marked: false }),
-    });
-    const payload = (await response.json()) as { error?: string };
-    if (!response.ok) {
-      toast.error(payload.error || N.unmarkFailed);
-      return;
+    // Optimistic: the mark leaves the screen at once and comes back if the server refuses.
+    const setMarked = (manualMarked: boolean) => setItems((current) => current.map((item) => item.id === questionId ? { ...item, manualMarked } : item));
+    setMarked(false);
+    try {
+      const response = await fetch("/api/review", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ questionId, marked: false }),
+      });
+      const payload = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(payload.error);
+      toast.success(N.unmarked);
+    } catch (reason) {
+      setMarked(true);
+      toast.error(reason instanceof Error && reason.message ? reason.message : N.unmarkFailed);
     }
-    toast.success(N.unmarked);
-    setItems((current) => current.map((item) => item.id === questionId ? { ...item, manualMarked: false } : item));
   }
 
   function reviewHref(recommendedOnly = false) {
@@ -239,7 +256,7 @@ export function ErrorNotebook() {
           <div className="overflow-x-auto">
             <Table className="responsive-table [--table-min-width:70rem]">
               <TableHeader><TableRow><TableHead className="min-w-16">ID</TableHead><TableHead className="w-[30%] min-w-[240px]">{N.colClassification}</TableHead><TableHead className="min-w-28">{N.colSource}</TableHead><TableHead className="min-w-40">{N.colLastAttempt}</TableHead><TableHead className="min-w-36">{N.colHistory}</TableHead><TableHead className="min-w-40">{N.colState}</TableHead><TableHead className="min-w-28 text-right">{N.colAction}</TableHead></TableRow></TableHeader>
-              <TableBody>{items.map((item) => (
+              <TableBody>{shown.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell data-col="id" data-label="ID" className="font-mono text-xs">#{item.id}</TableCell>
                   <TableCell data-col="classification" data-label={N.colClassification}><p className="font-medium">{item.disciplineName}</p><p className="text-xs text-muted-foreground">{item.topicName ? topicLabel(t, item.topicName) : N.noTopic}{item.subtopic ? ` · ${item.subtopic}` : ""}{item.board ? ` · ${item.board}` : ""}{item.year ? ` · ${item.year}` : ""}</p></TableCell>
@@ -252,6 +269,7 @@ export function ErrorNotebook() {
               ))}</TableBody>
             </Table>
           </div>
+          <div className="border-t px-4 empty:hidden"><ListPager {...pager} /></div>
         </Card>
       ) : (
         <Card><CardContent className="flex flex-col items-center py-14 text-center"><CalendarClock className="size-10 text-muted-foreground" /><h2 className="mt-4 font-semibold">{N.emptyTitle}</h2><p className="mt-2 text-sm text-muted-foreground">{N.emptyHint}</p></CardContent></Card>

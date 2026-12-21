@@ -21,15 +21,18 @@ export function RecommendedReview() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   useEffect(() => {
-    fetch("/api/review?limit=100", { cache: "no-store" })
+    const controller = new AbortController();
+    fetch("/api/review?limit=100", { cache: "no-store", signal: controller.signal })
       .then(async (response) => {
         const payload = (await response.json()) as { items?: ReviewItem[]; error?: string };
         if (!response.ok) throw new Error(payload.error);
         setItems(payload.items || []);
       })
-      .catch((reason) => setError(reason instanceof Error ? reason.message : R.unavailableError))
-      .finally(() => setLoading(false));
-  }, [R]);
+      .catch((reason) => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : R.unavailableError); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
+  }, []);
 
   const active = items.filter((item) => item.priorityLevel !== "Dominada" && item.status !== "Anulada");
   const subjects = useMemo(() => {

@@ -21,6 +21,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ListPager, useListPage } from "@/components/shared/list-pager";
 import { Skeleton } from "@/components/ui/skeleton";
 import { filterBySearch, searchTerms } from "@/lib/settings-search";
 import type { ManagedEntity } from "@/lib/types";
@@ -74,7 +75,8 @@ export function SettingsPanel() {
     const payload = await response.json() as SettingsPayload;
     if (!response.ok) throw new Error(payload.error || S.loadFailed);
     setData(payload);
-  }, [S]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
+  }, []);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -83,6 +85,7 @@ export function SettingsPanel() {
 
   const selected = useMemo(() => data?.entities.filter((entry) => entry.kind === kind) ?? [], [data, kind]);
   const visible = useMemo(() => filterBySearch(selected, query, (entry) => [entry.name, entry.parentName]), [selected, query]);
+  const { shown, pager } = useListPage(visible, 200, `${kind}:${query}`);
   const searching = searchTerms(query).length > 0;
   const isBaseTextTab = kind === BASE_TEXT_TAB;
   const tabKey = tabs.find(([value])=>value===kind)?.[1];
@@ -221,10 +224,10 @@ export function SettingsPanel() {
             <Button type="submit" disabled={busy || !name.trim() || ((kind==="topic"||kind==="subtopic")&&!parentId)}><Plus aria-hidden="true" /> {S.create}</Button>
           </form>
           {<SettingsSearch query={query} onQueryChange={setQuery} label={tabLabel} placeholder={kind==="topic"?S.searchTopics:kind==="subtopic"?S.searchSubtopics:S.searchName} summary={searching&&selected.length?S.searchSummary(visible.length, selected.length):undefined} />}
-          {visible.length?<div className="settings-selection"><label className="settings-checkbox-target" htmlFor="settings-select-all"><Checkbox id="settings-select-all" aria-label={S.selectAllVisibleLabel} checked={visible.every((item)=>selectedIds.includes(item.id))?true:visible.some((item)=>selectedIds.includes(item.id))?"indeterminate":false} onCheckedChange={(checked)=>setSelectedIds((ids)=>checked===true?[...new Set([...ids,...visible.map((item)=>item.id)])]:ids.filter((id)=>!visible.some((item)=>item.id===id)))}/>{S.selectAllVisible}</label>{selectedIds.length?<><strong>{S.selectedCount(selectedIds.length)}</strong><Button size="sm" variant="outline" disabled={busy} onClick={()=>setBulkOpen(true)}><Trash2 aria-hidden="true"/> {S.deleteSelected}</Button><Button size="sm" variant="ghost" onClick={()=>setSelectedIds([])}>{S.deselect}</Button></>:null}</div>:null}
+          {visible.length?<div className="settings-selection"><label className="settings-checkbox-target" htmlFor="settings-select-all"><Checkbox id="settings-select-all" aria-label={S.selectAllVisibleLabel} checked={shown.every((item)=>selectedIds.includes(item.id))?true:shown.some((item)=>selectedIds.includes(item.id))?"indeterminate":false} onCheckedChange={(checked)=>setSelectedIds((ids)=>checked===true?[...new Set([...ids,...shown.map((item)=>item.id)])]:ids.filter((id)=>!shown.some((item)=>item.id===id)))}/>{S.selectAllVisible}</label>{selectedIds.length?<><strong>{S.selectedCount(selectedIds.length)}</strong><Button size="sm" variant="outline" disabled={busy} onClick={()=>setBulkOpen(true)}><Trash2 aria-hidden="true"/> {S.deleteSelected}</Button><Button size="sm" variant="ghost" onClick={()=>setSelectedIds([])}>{S.deselect}</Button></>:null}</div>:null}
           {bulkFailures.length?<Alert variant="destructive" className="settings-error" role="alert"><AlertTitle>{S.preserved(bulkFailures.length)}</AlertTitle><AlertDescription><ul>{bulkFailures.map((item)=><li key={item.id}>{selected.find((entry)=>entry.id===item.id)?.name||`#${item.id}`}: {item.reason}</li>)}</ul></AlertDescription></Alert>:null}
           {!selected.length?<p className="settings-empty">{S.emptyCategory}</p>:!visible.length?<SettingsSearchEmpty query={query} onClear={()=>setQuery("")} />:null}
-          <div className="settings-entities">{visible.map((entity)=><article key={entity.id} className="settings-entity" data-entity-id={entity.id} data-entity-kind={entity.kind} aria-labelledby={`settings-entity-${kind}-${entity.id}`}>
+          <div className="settings-entities">{shown.map((entity)=><article key={entity.id} className="settings-entity" data-entity-id={entity.id} data-entity-kind={entity.kind} aria-labelledby={`settings-entity-${kind}-${entity.id}`}>
             <div className="settings-entity-heading"><label className="settings-checkbox-target" htmlFor={`settings-check-${kind}-${entity.id}`}><Checkbox id={`settings-check-${kind}-${entity.id}`} aria-label={S.selectEntry(entity.name)} checked={selectedIds.includes(entity.id)} onCheckedChange={(checked)=>setSelectedIds((ids)=>checked===true?[...new Set([...ids,entity.id])]:ids.filter((id)=>id!==entity.id))}/><span className="sr-only">{entity.name}</span></label><div className="settings-entity-identity"><h4 id={`settings-entity-${kind}-${entity.id}`}>{entity.name}</h4><span className="settings-entity-state">{entity.active?S.active:S.inactive}</span>{entity.parentName?<p>{entity.parentName}</p>:null}</div></div>
             <div className="settings-entity-actions">
               <Button size="sm" variant="outline" aria-label={S.editEntry(entity.name)} onClick={()=>openEdit(entity)} disabled={busy}><Pencil aria-hidden="true" /> {S.edit}</Button>
@@ -233,6 +236,7 @@ export function SettingsPanel() {
             </div>
             {selected.length>1 ? <details className="settings-merge"><summary>{S.mergeSummary}</summary><div><GitMerge className="size-4 text-muted-foreground" aria-hidden="true"/><SearchableSelect id={`settings-merge-${entity.id}`} label={S.mergeNoun} value={mergeTargets[entity.id]||""} items={selected.filter((entry)=>entry.id!==entity.id)} placeholder={S.mergeInto} fields={(entry)=>[entry.name,entry.parentName]} itemLabel={(entry)=>entry.parentName?`${entry.name} · ${entry.parentName}`:entry.name} searchPlaceholder={S.mergeSearch} triggerProps={{"aria-label":S.mergeTarget(entity.name)}} contentProps={{"data-settings-select":""}} onChange={(value)=>setMergeTargets((current)=>({...current,[entity.id]:value}))}/><Button size="sm" variant="secondary" onClick={()=>merge(entity)} disabled={busy||!mergeTargets[entity.id]}><Check aria-hidden="true" /> {S.confirmMergeButton}</Button></div></details>:null}
           </article>)}</div>
+          <ListPager {...pager} />
           </>}
           {/* Always mounted (hidden outside its tab) so drafts survive switching tabs. */}
           <div className="settings-base" hidden={!isBaseTextTab}><BaseTextSettings query={isBaseTextTab?query:""} onClearQuery={()=>setQuery("")} /></div>
