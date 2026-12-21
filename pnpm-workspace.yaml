@@ -17,3 +17,7 @@ packageImportMethod: clone-or-copy
 # Scripts do not check or install dependencies: run the install explicitly.
 verifyDepsBeforeRun: false
 optimisticRepeatInstall: false
+# Only for indirect dependencies whose parent still asks for a vulnerable version.
+overrides:
+  "@esbuild-kit/core-utils>esbuild": 0.25.12
+  "satori>fflate": 0.7.5

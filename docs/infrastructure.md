@@ -141,12 +141,11 @@ The CI fails when `pnpm audit --audit-level high` finds something. Dependabot re
 
 ## Dependency audit
 
-`pnpm audit --audit-level high` reports nothing (checked on 2026-12-21). Transitive packages are kept current through `pnpm-lock.yaml`; there are no overrides. Two packages stay below their newest major on purpose: `@cloudflare/vite-plugin` on 1.x, because 2.x no longer reads `wrangler.jsonc`, and `eslint` on 9.x, because the plugins of `eslint-config-next` do not accept 10 yet.
+`pnpm audit` reports no known vulnerability of any severity (checked on 2026-12-21). Two packages stay below their newest major on purpose: `@cloudflare/vite-plugin` on 1.x, because 2.x no longer reads `wrangler.jsonc`, and `eslint` on 9.x, because the plugins of `eslint-config-next` do not accept 10 yet.
 
-Known moderate advisories, to review by 2027-03-21:
+Transitive packages are kept current through `pnpm-lock.yaml`. `pnpm-workspace.yaml` has two overrides, for parents that still ask for a vulnerable version; remove each one when its parent moves on:
 
-| Package | Comes from | Why it does not reach production |
+| Override | Parent | Used for |
 | --- | --- | --- |
-| `esbuild` 0.18.20 | `drizzle-kit` → `@esbuild-kit/esm-loader` (abandoned) | Only runs on the developer's machine for `npm run db:generate`; its dev server is never started. |
-| `fflate` 0.7.3 | `vinext` → `@vercel/og` → `satori` (exact pin) | The app does not use `next/og`, so neither package is in `dist/`. |
-| `minimatch` 10.2.5 (2 advisories) | `eslint-config-next` → `@typescript-eslint` | Lint only, over this repository's own file names. |
+| `esbuild` 0.25.12 | `drizzle-kit` → `@esbuild-kit/core-utils` (abandoned) | `npm run db:generate` only. |
+| `fflate` 0.7.5 | `vinext` → `@vercel/og` → `satori` (exact pin on 0.7.3) | Nothing: the app does not use `next/og`, so it is not in `dist/`. |
