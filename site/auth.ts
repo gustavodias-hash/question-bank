@@ -162,7 +162,9 @@ export function safeReturnTo(value: string | null | undefined): string {
   if (!value || !value.startsWith("/") || value.startsWith("//") || value.includes("\\")) return "/";
   let url: URL;
   try { url = new URL(value, "https://app.local"); } catch { return "/"; }
-  if (url.origin !== "https://app.local" || url.pathname.startsWith("/auth/")) return "/";
+  // The URL parser removes dot segments, so "/.//evil.example" becomes "//evil.example",
+  // which a browser reads as another site.
+  if (url.origin !== "https://app.local" || url.pathname.startsWith("//") || url.pathname.startsWith("/auth/")) return "/";
   return `${canonicalPathFor(url.pathname) ?? url.pathname}${url.search}${url.hash}`;
 }
 

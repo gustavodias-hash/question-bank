@@ -234,7 +234,7 @@ test("Auth: login page with a pt-BR preference, incomplete configuration fails c
 
   assert.equal((await handleAuthRoute(new Request(`${SITE}/auth/google/start`), { ...env, GOOGLE_CLIENT_SECRET: "" }, deps))!.status, 503);
   for (const [input, expected] of [
-    ["/bank?x=1#y", "/bank?x=1#y"], ["/banco?x=1#y", "/bank?x=1#y"], ["/questoes/7/editar?a=1", "/questions/7/edit?a=1"], ["https://evil.example/", "/"], ["//evil.example", "/"], ["/\\evil.example", "/"],
+    ["/bank?x=1#y", "/bank?x=1#y"], ["/banco?x=1#y", "/bank?x=1#y"], ["/questoes/7/editar?a=1", "/questions/7/edit?a=1"], ["https://evil.example/", "/"], ["//evil.example", "/"], ["/\\evil.example", "/"], ["/.//evil.example", "/"], ["/%2e//evil.example", "/"], ["/x/..//evil.example/a", "/"],
     ["/auth/logout", "/"], ["", "/"], [null, "/"], ["banco", "/"],
   ] as const) assert.equal(safeReturnTo(input), expected, String(input));
 });
