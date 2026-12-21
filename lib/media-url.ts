@@ -1,4 +1,4 @@
-// Address of an image for <img src> and for the enlarge link.
+// Address of an image for <img src>, inline and enlarged.
 //
 // Outside the demo it is always /api/media/:id (the browser fetches it from the
 // server with the session cookie). In the demo, images live in the visitor's

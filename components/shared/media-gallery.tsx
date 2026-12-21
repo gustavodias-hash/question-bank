@@ -23,19 +23,15 @@ function GalleryImage({ image }: { image: MediaAsset }) {
   const src = useMediaSrc(image.id);
   const [enlarged, setEnlarged] = useState(false);
   const label = t.media.zoom(image.altText || t.media.noDescription);
-  const className = "block max-w-full rounded-lg border bg-card p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
+  const className = "block max-w-full cursor-zoom-in rounded-lg border bg-card p-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
   if (!src) return <span className={className} aria-label={label} role="img" style={{ minHeight: "5rem", minWidth: "5rem" }} aria-busy="true" />;
   return <>
-    {/* The file itself is served as a download, so a plain click enlarges it here instead of opening a tab. */}
-    <a href={src} target="_blank" rel="noopener noreferrer" className={className} aria-label={label} onClick={(event) => {
-      if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-      event.preventDefault();
-      setEnlarged(true);
-    }}>
+    {/* The file itself is served as a download, so the image is enlarged on this page instead of in a new tab. */}
+    <button type="button" className={className} aria-label={label} onClick={() => setEnlarged(true)}>
     {/* The remote image optimiser cannot fetch a private endpoint without the browser session. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
     <img data-figure-paper src={src} alt={image.altText} loading="lazy" className="block max-h-80 max-w-full rounded object-contain" style={{ minHeight: "5rem" }} />
-    </a>
+    </button>
     <Dialog open={enlarged} onOpenChange={setEnlarged}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] w-fit max-w-[calc(100%-2rem)] overflow-auto pt-14 sm:max-w-[calc(100%-2rem)]" data-media-dialog="">
         <DialogTitle className="sr-only">{image.altText || t.media.noDescription}</DialogTitle>

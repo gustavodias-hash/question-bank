@@ -92,9 +92,9 @@ test("Practice: literal text, passage and media preserve order and reference",as
   assert.equal(el('.study-base .study-prose').textContent,literalBase);assert.equal(el('.solver-question-content > .study-prose').textContent,literalStatement);
   assert.equal(el('.study-base h2').textContent,solverQuestion.baseTextTitle);
   assert.deepEqual([...d.querySelectorAll('.solver-question img')].map(i=>i.getAttribute("src")),["/api/media/902","/api/media/901"]);
-  assert.deepEqual([...d.querySelectorAll('.solver-question a[target="_blank"]')].map(i=>i.getAttribute("href")),["/api/media/902","/api/media/901"]);
-  // The media route answers with an attachment, so the click enlarges the image on the page.
-  await clickElement(el('.solver-question a[href="/api/media/902"]'));
+  // The media route answers with an attachment, so a click enlarges the image on the page instead of opening it.
+  assert.equal(d.querySelector('.solver-question a[href^="/api/media/"]'),null);
+  await clickElement(el('.solver-question button:has(img[src="/api/media/902"])'));
   assert.equal(el('[data-media-dialog] img').getAttribute("src"),"/api/media/902");
   assert.equal(el('[data-media-dialog] h2').textContent,el('.solver-question img[src="/api/media/902"]').getAttribute("alt"));
 });
