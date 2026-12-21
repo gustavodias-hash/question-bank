@@ -18,6 +18,12 @@ updates:
       # The plugins of eslint-config-next do not accept eslint 10 yet.
       - dependency-name: "eslint"
         update-types: ["version-update:semver-major"]
+      # The types follow the Node 22 the project runs on.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # 31.x needs Node 22.22; the project's minimum is 22.19.
+      - dependency-name: "jsdom"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
