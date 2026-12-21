@@ -47,6 +47,12 @@ test("429 allows one extra attempt; an ambiguous timeout is not retried",async()
     return calls===1?{status:429,payload:{error:"Limite temporário"}}:{status:200,payload:{results:chunk.map((row)=>({id:row.id,ok:true}))}};
   });
   assert.equal(calls,2);assert.equal(result.filter((row)=>row.ok).length,2);
+  const waits:number[]=[];calls=0;
+  const limited=await runImportBatches([{id:1}],async(chunk)=>{
+    calls++;
+    return calls===1?{status:429,retryAfter:"60",payload:{error:"Limite"}}:{status:200,payload:{results:chunk.map((row)=>({id:row.id,ok:true}))}};
+  },undefined,async(ms)=>{waits.push(ms);});
+  assert.deepEqual([calls,waits,limited[0].ok],[2,[60_000],true],"waits the Retry-After time before the only retry");
   calls=0;
   const ambiguous=await runImportBatches([{id:1}],async()=>{calls++;return {status:504,payload:{error:"Timeout; confira o estado salvo."}};});
   assert.equal(calls,1);assert.equal(ambiguous[0].ok,false);

@@ -3,11 +3,12 @@ import { DEFAULT_LOCALE } from "../lib/i18n/default-locale.ts";
 import { loginMessages } from "../lib/i18n/login.ts";
 import { canonicalPathFor, legacyRedirectTarget } from "../lib/routes.ts";
 import { CSP_HEADER, NONCE_HEADER, contentSecurityPolicy, createNonce, withSecurityHeaders } from "./security-headers.ts";
+import { RETRY_AFTER_SECONDS, clientIp, withinLimit, type RateLimitEnv } from "./rate-limit.ts";
 // Google OAuth 2.0 (Authorization Code + PKCE) and signed session cookies for
 // the Site Worker. Pure Web Crypto: no Cloudflare or Next imports, so the
 // module runs unchanged in the Worker and in node:test.
 
-export type AuthEnv = {
+export type AuthEnv = RateLimitEnv & {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   SESSION_SECRET?: string;
@@ -372,11 +373,19 @@ async function logout(request: Request, url: URL): Promise<Response> {
   return redirect("/auth/login?saiu=1", [serializeCookie(names.session, "", 0, names.secure)], 303);
 }
 
+/** 429 for a page navigation: the login page with the reason, and Retry-After. */
+function tooManyAttempts(request: Request, url: URL, env: AuthEnv): Response {
+  const page = loginPage(url, env, "limite", 429, [], requestLocale(request), requestTheme(request));
+  page.headers.set("retry-after", String(RETRY_AFTER_SECONDS));
+  return page;
+}
+
 /** POST /auth/demo (same origin only): starts a 2-hour read-only demo session. */
 async function startDemo(request: Request, url: URL, env: AuthEnv, nowMs: number): Promise<Response> {
   const locale = requestLocale(request);
   const text = loginMessages[locale];
   if (request.method !== "POST") return new Response(text.methodNotAllowed, { status: 405, headers: { allow: "POST" } });
+  if (!await withinLimit(env.DEMO_LIMITER, `demo:${clientIp(request)}`)) return tooManyAttempts(request, url, env);
   if (!sessionSecret(env)) return loginPage(url, env, "config", 503, [], locale, requestTheme(request));
   return redirect("/", [await createDemoSessionCookie(url, env, nowMs)], 303);
 }
@@ -411,7 +420,9 @@ export async function handleAuthRoute(request: Request, env: AuthEnv, deps: Auth
     case "/auth/google/start":
     case "/auth/google/callback":
       if (!isGet) return new Response(text.methodNotAllowed, { status: 405, headers: { allow: "GET" } });
-          return url.pathname === "/auth/google/start" ? startGoogle(url, env, resolved.now(), locale) : finishGoogle(request, url, env, resolved);
+      // Each route has its own counter, so one sign-in never spends two units of the same limit.
+      if (!await withinLimit(env.AUTH_LIMITER, `${url.pathname}:${clientIp(request)}`)) return tooManyAttempts(request, url, env);
+      return url.pathname === "/auth/google/start" ? startGoogle(url, env, resolved.now(), locale) : finishGoogle(request, url, env, resolved);
     case "/auth/logout":
       return logout(request, url);
     case "/auth/demo":
@@ -431,8 +442,13 @@ export function stripIdentityHeaders(headers: Headers): Headers {
   return clean;
 }
 
-function refuse(error: string, status: number, code: string): Response {
-  return Response.json({ error, code }, { status, headers: { "cache-control": "private, no-store" } });
+function refuse(error: string, status: number, code: string, headers: Record<string, string> = {}): Response {
+  return Response.json({ error, code }, { status, headers: { "cache-control": "private, no-store", ...headers } });
+}
+
+/** One counter per session. The key is a digest, so the cookie never leaves the gate. */
+async function sessionKey(request: Request, url: URL): Promise<string> {
+  return `session:${await sha256(readCookie(request, cookieNames(url).session) ?? "")}`;
 }
 
 type Next = (request: Request) => Promise<Response> | Response;
@@ -469,6 +485,9 @@ async function routeRequest(request: Request, env: AuthEnv, next: Next, deps: Au
       return Response.json({ error: loginMessages[requestLocale(request)].sessionExpired }, { status: 401, headers: { "cache-control": "private, no-store" } });
     }
     return redirect(loginPath(safeReturnTo(`${url.pathname}${url.search}`)));
+  }
+  if (apiWrite && !await withinLimit(env.WRITE_LIMITER, await sessionKey(request, url))) {
+    return refuse(loginMessages[requestLocale(request)].tooManyWrites, 429, "RATE_LIMITED", { "retry-after": String(RETRY_AFTER_SECONDS) });
   }
   const headers = stripIdentityHeaders(request.headers);
   headers.set(USER_EMAIL_HEADER, identity.email);

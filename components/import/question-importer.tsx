@@ -288,7 +288,7 @@ export function QuestionImporter() {
       let processed=0;
       const results=await runImportBatches(candidates,async(chunk)=>{
         const response=await fetch(`/api/imports/${selectedImport.id}/reviews`,{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({candidates:chunk})});
-        return {status:response.status,payload:await readJson<ApiError & {results?:Array<{id:number;ok:boolean;state?:string;reason?:string}>}>(response)};
+        return {status:response.status,retryAfter:response.headers?.get("retry-after"),payload:await readJson<ApiError & {results?:Array<{id:number;ok:boolean;state?:string;reason?:string}>}>(response)};
       },(chunk)=>{processed+=chunk.length;setBatchProgress(I.savingReviews(processed, ids.length));});
       setBatchResults(results);
       setDirtyIds((current)=>current.filter((id)=>!results.some((result)=>result.id===id&&result.ok)));
@@ -318,7 +318,7 @@ export function QuestionImporter() {
         const response=await fetch(`/api/imports/${selectedImport.id}`,{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({action:"confirm",candidateIds:chunk.map((item)=>item.id)})});
         const payload=await readJson<ImportPayload & {results?:Array<{id:number;state?:string;reason?:string}>}>(response);
         if(payload.import)latest=payload.import;
-        return {status:response.status,payload};
+        return {status:response.status,retryAfter:response.headers?.get("retry-after"),payload};
       },(chunk)=>{processed+=chunk.length;setBatchProgress(I.confirming(processed, ready.length));});
       // A broken connection can hide a commit. Reconcile once by ID before
       // reporting a failed confirmation; never blindly resend it.

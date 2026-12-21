@@ -37,8 +37,9 @@ export function groupBatchFailures(results:ImportBatchResult[]) {
  * failure into an individual validation error or retry a possibly committed write. */
 export async function runImportBatches<T extends {id:number}>(
   items:T[],
-  send:(chunk:T[])=>Promise<{status:number;payload:ImportBatchResponse}>,
+  send:(chunk:T[])=>Promise<{status:number;payload:ImportBatchResponse;retryAfter?:string|null}>,
   onChunk?:(results:ImportBatchResult[])=>void,
+  wait:(ms:number)=>Promise<void>=(ms)=>new Promise((resolve)=>setTimeout(resolve,ms)),
 ):Promise<ImportBatchResult[]> {
   const collected:ImportBatchResult[]=[];
   for(let index=0;index<items.length;index+=IMPORT_BATCH_SIZE){
@@ -46,8 +47,13 @@ export async function runImportBatches<T extends {id:number}>(
     let results:ImportBatchResult[];
     try {
       let response=await send(chunk);
-      // 429 is a definite rejection before the route ran. One bounded retry.
-      if(response.status===429)response=await send(chunk);
+      // 429 is a definite rejection before the route ran. One bounded retry, after the
+      // time the server asked for: a large import goes over the 120 writes per minute.
+      if(response.status===429){
+        const seconds=Number(response.retryAfter);
+        if(seconds>0)await wait(Math.min(seconds,60)*1000);
+        response=await send(chunk);
+      }
       const returned=new Map((response.payload.results??[]).map((row)=>[row.id,row]));
       results=chunk.map(({id})=>{
         const row=returned.get(id);
