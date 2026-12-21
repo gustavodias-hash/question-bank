@@ -31,7 +31,7 @@ async function mount(shell = false) {
   await act(async () => { root!.render(shell ? h(AppShell, null, h(Dashboard)) : h(Dashboard)); await pause(); });
 }
 
-test("Dashboard real: carrega uma única vez via GET no-store e usa os valores da API", async () => {
+test("Real Dashboard: loads once through a no-store GET and uses the API values", async () => {
   const requests: Array<{ url: string; init?: RequestInit }> = [];
   let complete: (value: Response) => void = () => {};
   globalThis.fetch = ((url: string, init?: RequestInit) => {
@@ -46,7 +46,7 @@ test("Dashboard real: carrega uma única vez via GET no-store e usa os valores d
   assert.equal(doc.querySelector('[aria-busy="true"]'), null);
 });
 
-test("Dashboard real: falha HTTP mostra mensagem da API sem métricas ou dados de exemplo", async () => {
+test("Real Dashboard: an HTTP failure shows the API message without metrics or sample data", async () => {
   globalThis.fetch = (async () => Response.json({ error: "Resumo temporariamente indisponível." }, { status: 503 })) as typeof fetch;
   await mount();
   assert.match(doc.querySelector('[role="alert"]')?.textContent ?? "", /Resumo temporariamente indisponível/);
@@ -54,14 +54,14 @@ test("Dashboard real: falha HTTP mostra mensagem da API sem métricas ou dados d
   assert.equal(doc.querySelectorAll(".dashboard-activity-list li").length, 0);
 });
 
-test("Dashboard real: falha de rede sem mensagem usa fallback e não fica em loading", async () => {
+test("Real Dashboard: a network failure without a message uses the fallback and does not stay loading", async () => {
   globalThis.fetch = (async () => { throw new Error(""); }) as typeof fetch;
   await mount();
   assert.match(doc.querySelector('[role="alert"]')?.textContent ?? "", /Não foi possível carregar o painel/);
   assert.equal(doc.querySelector('[aria-busy="true"]'), null);
 });
 
-test("Dashboard real: todos os cenários do contrato passam pelo mesmo componente", async () => {
+test("Real Dashboard: every contract scenario goes through the same component", async () => {
   for (const scenario of Object.values(dashboardScenarios).filter(x => x.data)) {
     globalThis.fetch = (async () => Response.json(scenario.data)) as typeof fetch;
     await mount();
@@ -72,7 +72,7 @@ test("Dashboard real: todos os cenários do contrato passam pelo mesmo component
   }
 });
 
-test("Dashboard com AppShell real mantém instância, dados e requisição ao recolher e redimensionar", async () => {
+test("Dashboard with the real AppShell keeps its instance, data and request when collapsing and resizing", async () => {
   let requests = 0;
   globalThis.fetch = (async () => { requests++; return Response.json(dashboardFixture); }) as typeof fetch;
   await mount(true);

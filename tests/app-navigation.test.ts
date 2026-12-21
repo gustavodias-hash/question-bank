@@ -16,13 +16,13 @@ const load = createUiLoader({
 const { navigationGroups, isNavigationActive, navigationContext } = load<typeof import("../components/shell/app-navigation.ts")>("components/shell/app-navigation.ts");
 const { AppShell } = load<typeof import("../components/shell/app-shell.tsx")>("components/shell/app-shell.tsx");
 
-test("navegação mantém exatamente os 12 destinos e três grupos da Etapa 1", () => {
+test("navigation keeps exactly the 12 destinations and three groups", () => {
   assert.deepEqual(navigationGroups.flatMap((group) => group.items.map((item) => item.href)), expected);
   assert.deepEqual(navigationGroups.map((group) => group.label), ["Estudar", "Acervo", "Acompanhar"]);
   for (const href of expected) assert.ok(existsSync(href === "/" ? "app/page.tsx" : `app${href}/page.tsx`), href);
 });
 
-test("rota ativa usa limites de segmento e inclui edição/histórico/execução existentes", () => {
+test("active route uses segment boundaries and includes the existing edit/history/run pages", () => {
   for (const href of expected) assert.equal(isNavigationActive(href, href), true, href);
   assert.equal(isNavigationActive("/", "/practice"), false);
   assert.equal(isNavigationActive("/mock-exams", "/mock-exams/history"), true);
@@ -33,7 +33,7 @@ test("rota ativa usa limites de segmento e inclui edição/histórico/execução
   assert.equal(isNavigationActive("/bank", "/questions/123"), false);
 });
 
-test("topbar deriva contexto real da rota, sem inventar métricas ou estado do simulado", () => {
+test("topbar derives real context from the route, without inventing metrics or mock exam state", () => {
   assert.deepEqual(navigationContext("/practice"), { section: "Estudar", detail: undefined });
   assert.deepEqual(navigationContext("/import"), { section: "Acervo", detail: undefined });
   assert.deepEqual(navigationContext("/questions/7/edit"), { section: "Acervo", detail: "Editar questão" });
@@ -42,7 +42,7 @@ test("topbar deriva contexto real da rota, sem inventar métricas ou estado do s
   assert.deepEqual(navigationContext("/history"), { section: "Acompanhar", detail: undefined });
 });
 
-test("SSR usa links nativos, um único trigger e destino acessível para o skip link", () => {
+test("SSR uses native links, a single trigger and an accessible target for the skip link", () => {
   const html = renderToStaticMarkup(h(AppShell, null, h("input", { name: "draft", defaultValue: "Rascunho" })));
   const nav = html.match(/<nav aria-label="Navegação principal">([\s\S]*?)<\/nav>/)?.[1] ?? "";
   assert.deepEqual([...nav.matchAll(/href="([^"]+)"/g)].map((match) => match[1]), expected);
@@ -57,7 +57,7 @@ test("SSR usa links nativos, um único trigger e destino acessível para o skip 
   assert.match(nav, /href="\/practice"[^>]*aria-label="Resolver questões"[^>]*aria-current="page"/);
 });
 
-test("todas as rotas renderizam só um item ativo, inclusive as subpáginas", () => {
+test("every route renders only one active item, including subpages", () => {
   for (const route of [...expected, "/questions/9/edit", "/mock-exams/9", "/mock-exams/history"]) {
     pathname = route;
     const html = renderToStaticMarkup(h(AppShell, null, "Conteúdo"));
@@ -66,7 +66,7 @@ test("todas as rotas renderizam só um item ativo, inclusive as subpáginas", ()
   pathname = "/practice";
 });
 
-test("navegação não instala listeners globais nem handlers de clique em links", () => {
+test("navigation installs no global listeners or click handlers on links", () => {
   const shell = readFileSync("components/shell/app-shell.tsx", "utf8");
   const sidebar = readFileSync("components/ui/sidebar.tsx", "utf8");
   assert.doesNotMatch(shell, /router\.|next\/link|addEventListener|onClick=/);
@@ -77,7 +77,7 @@ test("navegação não instala listeners globais nem handlers de clique em links
 });
 
 const cssResult = compiledDesignCss();
-test("CSS compilado preserva 216/68px, estados instantâneos e rolagem da sidebar recolhida", async () => {
+test("compiled CSS preserves 216/68px, instant states and scrolling in the collapsed sidebar", async () => {
   const tokens = themeTokens(false);
   assert.equal(tokens["navigation-width"], "13.5rem");
   assert.equal(tokens["navigation-width-collapsed"], "4.25rem");
@@ -91,7 +91,7 @@ test("CSS compilado preserva 216/68px, estados instantâneos e rolagem da sideba
   assert.doesNotMatch(source.slice(source.indexOf("function Sidebar("), source.indexOf("function SidebarRail")), /transition-\[width\]|duration-200/);
 });
 
-test("labels longos podem quebrar linha; mobile tem safe areas e menu limitado ao viewport", async () => {
+test("long labels can wrap; mobile has safe areas and a menu limited to the viewport", async () => {
   const css = (await cssResult).css;
   assert.match(css, /\.shell-nav-label[^}]*white-space: normal;[^}]*overflow-wrap: anywhere/);
   assert.match(css, /\.shell-mobile-panel[^}]*max-width: calc\(100vw - 1rem\)/);
@@ -102,7 +102,7 @@ test("labels longos podem quebrar linha; mobile tem safe areas e menu limitado a
 });
 
 for (const dark of [false, true]) {
-  test(`contraste de marca/grupos/links/ativo e foco da navegação ${dark ? "escuro" : "claro"}`, () => {
+  test(`contrast of brand/groups/links/active item and navigation focus: ${dark ? "dark" : "light"}`, () => {
     const t = themeTokens(dark);
     for (const [fg, bg, ratio] of [
       ["sidebar-foreground", "sidebar", 4.5], ["sidebar-muted", "sidebar", 4.5],

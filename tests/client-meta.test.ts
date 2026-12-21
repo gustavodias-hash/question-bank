@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
 
-test("catálogo compartilhado deduplica requisições, separa inativos e invalida após mutação",async()=>{
+test("the shared catalog deduplicates requests, separates inactive entries and invalidates after a mutation",async()=>{
   const listeners=new Map<string,()=>void>();
   const calls:string[]=[];
   const source=ts.transpileModule(readFileSync("lib/client-meta.ts","utf8"),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022}}).outputText;

@@ -9,7 +9,7 @@ function luminance(hex: string) {
   return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
 }
 for (const theme of [":root", ".dark"]) {
-  test(`contraste de leitura, estados e controles no tema ${theme}`, () => {
+  test(`contrast of reading text, states and controls in the ${theme} theme`, () => {
     const block = css.split(`${theme} {`)[1].split("}")[0];
     const colors = Object.fromEntries([...block.matchAll(/--([\w-]+): (#[a-f0-9]{6});/g)].map((match) => [match[1], match[2]]));
     const pairs: Array<[string, string, number]> = [

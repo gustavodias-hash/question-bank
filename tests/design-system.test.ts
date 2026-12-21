@@ -4,9 +4,9 @@ import { readFileSync } from "node:fs";
 import { compiledDesignCss, contrast, designCss, themeTokens } from "./helpers/design-theme.ts";
 
 for (const dark of [false, true]) {
-  const label = dark ? "escuro" : "claro";
+  const label = dark ? "dark" : "light";
   const tokens = themeTokens(dark);
-  test(`Papel/Carbono/Ardósia ${label}: paleta aprovada e aliases sem ciclos`, () => {
+  test(`Paper/Carbon/Slate ${label}: approved palette and aliases without cycles`, () => {
     const expected = dark
       ? ["#111211", "#181a18", "#f0efea", "#a0a098", "#2b2d29", "#ecebe4", "#151614", "#212320", "#88a8c4"]
       : ["#f7f6f2", "#ffffff", "#191a18", "#5c5c56", "#e2dfd7", "#1c1e1c", "#fafaf7", "#efece5", "#2b455c"];
@@ -20,7 +20,7 @@ for (const dark of [false, true]) {
     assert.notEqual(tokens.primary, tokens.success);
     assert.notEqual(tokens.secondary, tokens["success-bg"]);
   });
-  test(`Papel/Carbono/Ardósia ${label}: texto em superfícies, seleção, feedback e disabled ≥ 4,5:1`, (t) => {
+  test(`Paper/Carbon/Slate ${label}: text on surfaces, selection, feedback and disabled ≥ 4.5:1`, (t) => {
     const pairs: Array<[string, string]> = [];
     for (const surface of ["background", "card", "popover", "secondary", "accent"])
       for (const text of ["foreground", "muted-foreground"]) pairs.push([text, surface]);
@@ -36,7 +36,7 @@ for (const dark of [false, true]) {
     for (const { pair, ratio } of results) assert.ok(ratio >= 4.5, `${label}: ${pair} = ${ratio.toFixed(3)}`);
     t.diagnostic(`${pairs.length} pares de texto; mínimo ${Math.min(...results.map((r) => r.ratio)).toFixed(3)}:1`);
   });
-  test(`Papel/Carbono/Ardósia ${label}: bordas funcionais e foco em todas as superfícies ≥ 3:1`, (t) => {
+  test(`Paper/Carbon/Slate ${label}: functional borders and focus on every surface ≥ 3:1`, (t) => {
     const pairs: Array<[string, string]> = [];
     for (const bg of ["background", "card", "popover", "secondary", "accent", "sidebar", "sidebar-accent"])
       for (const fg of ["input", "ring"]) pairs.push([fg, bg]);
@@ -47,7 +47,7 @@ for (const dark of [false, true]) {
 }
 
 const compiled = compiledDesignCss();
-test("CSS realmente compilado contém foco sólido, disabled legível e overrides de hover", async () => {
+test("the actually compiled CSS contains solid focus, readable disabled and hover overrides", async () => {
   const { root } = await compiled;
   const focus = root.nodes.flatMap((node) => node.type === "atrule" && node.name === "layer" ? node.nodes ?? [] : [])
     .find((node) => node.type === "rule" && node.selector === ".control-focus");
@@ -62,7 +62,7 @@ test("CSS realmente compilado contém foco sólido, disabled legível e override
   assert.match(css, /\.control-feedback[\s\S]*?&:active, &:focus-visible\s*\{\s*transition-duration: 0ms/);
 });
 
-test("densidade compacta fica na tabela; leitura mantém geometria e crescimento natural", () => {
+test("compact density stays in the table; reading keeps its geometry and natural growth", () => {
   const tokens = themeTokens(false);
   assert.equal(tokens["table-cell-padding-y"], ".75rem");
   assert.equal(tokens["table-text-size"], ".8125rem");
@@ -73,14 +73,14 @@ test("densidade compacta fica na tabela; leitura mantém geometria e crescimento
   assert.doesNotMatch(designCss.match(/\.answer-option \{[^}]*\}/)?.[0] ?? "", /(?:max-)?height:/);
 });
 
-test("touch tablet e mobile mantêm campos de 16px, controles de 44px e zoom livre", () => {
+test("touch tablet and mobile keep 16px fields, 44px controls and free zoom", () => {
   assert.match(designCss, /@media \(pointer: coarse\)[\s\S]*?min-height: var\(--control-touch-height\)/);
   assert.equal(themeTokens(false)["control-touch-height"], "2.75rem");
   assert.match(designCss, /@media \(pointer: coarse\)[\s\S]*?\[data-slot="native-select"\] \{ font-size: 1rem; \}/);
   assert.doesNotMatch(readFileSync("app/layout.tsx", "utf8"), /userScalable:\s*false|maximumScale:\s*1/);
 });
 
-test("títulos usam escala editorial com fontes auto-hospedadas, sem CDN nem seletor global de h1", async () => {
+test("headings use the editorial scale with self-hosted fonts, without a CDN or a global h1 selector", async () => {
   const css = (await compiled).css;
   assert.match(css, /\.heading-editorial[\s\S]*?font-family: var\(--font-editorial\)/);
   assert.match(css, /\.heading-editorial[\s\S]*?@media \(max-width: 767px\)/);
@@ -105,7 +105,7 @@ test("títulos usam escala editorial com fontes auto-hospedadas, sem CDN nem sel
   assert.match(readFileSync("components/shell/page-heading.tsx", "utf8"), /<h1 className="heading-editorial"/);
 });
 
-test("primitives modificados não reintroduzem delays, transition-all ou animações por teclado", () => {
+test("modified primitives do not reintroduce delays, transition-all or keyboard animations", () => {
   for (const name of ["button", "input", "textarea", "select", "checkbox", "radio-group", "dialog", "alert-dialog", "sheet", "popover"]) {
     const source = readFileSync(`components/ui/${name}.tsx`, "utf8");
     assert.doesNotMatch(source, /transition-all|duration-500|data-\[state=.*?\]:animate|setTimeout/, name);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { classifyAttempt } from "../lib/attempt-result.ts";
 
-test("classifica todos os resultados exibidos após a resposta", () => {
+test("classifies every result shown after the answer", () => {
   assert.deepEqual(classifyAttempt("B", "B", "Seguro"), { result: "ACERTO", isCorrect: 1 });
   assert.deepEqual(classifyAttempt("A", "B", "Seguro"), { result: "ERRO", isCorrect: 0 });
   assert.deepEqual(classifyAttempt("B", "B", "Dúvida"), { result: "ACERTO COM DÚVIDA", isCorrect: 1 });

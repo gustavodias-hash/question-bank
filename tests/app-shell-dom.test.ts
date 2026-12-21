@@ -93,7 +93,7 @@ afterEach(async () => {
 });
 after(() => env.cleanup());
 
-test("DOM simulado: hidratação desktop/mobile mantém o conteúdo SSR e controles interativos", async () => {
+test("Simulated DOM: desktop/mobile hydration keeps the SSR content and interactive controls", async () => {
   for (const width of [1440, 390]) {
     const { errors, ssrField } = await mount(width, true);
     assert.deepEqual(errors, []);
@@ -108,7 +108,7 @@ test("DOM simulado: hidratação desktop/mobile mantém o conteúdo SSR e contro
   }
 });
 
-test("DOM simulado: recolher/expandir altera só a navegação, com nomes e aria corretos", async () => {
+test("Simulated DOM: collapse/expand changes only the navigation, with correct names and aria", async () => {
   await mount();
   const trigger = element<HTMLButtonElement>('[data-slot="sidebar-trigger"]');
   const content = element("#conteudo");
@@ -126,7 +126,7 @@ test("DOM simulado: recolher/expandir altera só a navegação, com nomes e aria
   assert.equal(mounts, 1); assert.equal(unmounts, 0);
 });
 
-test("DOM simulado: formulários, filtros, respostas e relógio permanecem ao mudar sidebar e viewport", async () => {
+test("Simulated DOM: forms, filters, answers and clock survive sidebar and viewport changes", async () => {
   await mount();
   const field = element<HTMLInputElement>('input[name="draft"]');
   await act(async () => {
@@ -150,7 +150,7 @@ test("DOM simulado: formulários, filtros, respostas e relógio permanecem ao mu
   assert.equal(mounts, 1); assert.equal(unmounts, 0);
 });
 
-test("DOM simulado: Tab/Enter e Ctrl/Cmd+B não são interceptados pelo AppShell", async () => {
+test("Simulated DOM: Tab/Enter and Ctrl/Cmd+B are not intercepted by AppShell", async () => {
   await mount();
   await click('[data-slot="sidebar-trigger"]');
   const link = element<HTMLAnchorElement>('nav a[href="/practice"]');
@@ -164,7 +164,7 @@ test("DOM simulado: Tab/Enter e Ctrl/Cmd+B não são interceptados pelo AppShell
   assert.equal(element('[data-slot="sidebar"]').getAttribute("data-state"), "collapsed");
 });
 
-test("DOM simulado: mobile abre com 12 destinos, foco ativo e Escape devolve foco ao trigger", async () => {
+test("Simulated DOM: mobile opens with 12 destinations, active focus, and Escape returns focus to the trigger", async () => {
   await mount(390);
   const trigger = element<HTMLButtonElement>('[data-slot="sidebar-trigger"]');
   await act(async () => { trigger.focus(); await pause(); });
@@ -184,7 +184,7 @@ test("DOM simulado: mobile abre com 12 destinos, foco ativo e Escape devolve foc
   assert.equal(trigger.getAttribute("aria-expanded"), "false");
 });
 
-test("DOM simulado: botão Fechar remove o portal, restaura scroll/pointer events e permite reabrir", async () => {
+test("Simulated DOM: the Close button removes the portal, restores scroll/pointer events and allows reopening", async () => {
   await mount(320);
   await click('[data-slot="sidebar-trigger"]');
   assert.equal(document.body.style.pointerEvents, "none");
@@ -198,7 +198,7 @@ test("DOM simulado: botão Fechar remove o portal, restaura scroll/pointer event
   await click('[data-slot="sheet-close"]');
 });
 
-test("DOM simulado: clique externo fecha o drawer e restaura foco/scroll sem handler global próprio", async () => {
+test("Simulated DOM: an outside click closes the drawer and restores focus/scroll without a custom global handler", async () => {
   await mount(390);
   const trigger = element<HTMLButtonElement>('[data-slot="sidebar-trigger"]');
   await click('[data-slot="sidebar-trigger"]');
@@ -221,7 +221,7 @@ test("DOM simulado: clique externo fecha o drawer e restaura foco/scroll sem han
   assert.equal(document.body.hasAttribute("data-scroll-locked"), false);
 });
 
-test("DOM simulado: bloqueio de cookie não impede recolher e expandir", async () => {
+test("Simulated DOM: a blocked cookie does not prevent collapsing and expanding", async () => {
   await mount();
   const original = Object.getOwnPropertyDescriptor(document, "cookie");
   Object.defineProperty(document, "cookie", { configurable: true, get() { throw new Error("Cookies bloqueados"); }, set() { throw new Error("Cookies bloqueados"); } });
@@ -236,7 +236,7 @@ test("DOM simulado: bloqueio de cookie não impede recolher e expandir", async (
   }
 });
 
-test("DOM simulado: foco fica no drawer nas bordas Tab/Shift+Tab pelo FocusScope Radix", async () => {
+test("Simulated DOM: Radix FocusScope keeps focus in the drawer at the Tab/Shift+Tab edges", async () => {
   await mount(390);
   await click('[data-slot="sidebar-trigger"]');
   const first = element<HTMLAnchorElement>('.shell-mobile-panel .shell-brand');
@@ -248,7 +248,7 @@ test("DOM simulado: foco fica no drawer nas bordas Tab/Shift+Tab pelo FocusScope
   assert.equal(document.activeElement, last);
 });
 
-test("DOM simulado: redimensionar fecha drawer e não deixa overlay ao voltar para mobile", async () => {
+test("Simulated DOM: resizing closes the drawer and leaves no overlay when returning to mobile", async () => {
   await mount(390);
   const field = element('input[name="draft"]');
   await click('[data-slot="sidebar-trigger"]');
@@ -263,7 +263,7 @@ test("DOM simulado: redimensionar fecha drawer e não deixa overlay ao voltar pa
   assert.equal(mounts, 1); assert.equal(unmounts, 0);
 });
 
-test("DOM simulado: tema e Ajustes de leitura preservam preferências sem remontar estudo", async () => {
+test("Simulated DOM: theme and Reading settings preserve preferences without remounting the study view", async () => {
   await mount();
   await click('[aria-label="Ajustes de leitura"]');
   await click('[aria-label="Aumentar tamanho do texto"]');

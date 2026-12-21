@@ -13,7 +13,7 @@ type Prepared = D1PreparedStatement & {actual:D1PreparedStatement;sql:string};
 const require=createRequire(import.meta.url);
 const {Miniflare}=createRequire(require.resolve("wrangler"))("miniflare");
 
-test("Histórico 13B.1: atomicidade no D1 descartável com schema real",async(t)=>{
+test("History 13B.1: atomicity on a throwaway D1 with the real schema",async(t)=>{
  const mf=new Miniflare({modules:true,compatibilityDate:"2026-05-22",cf:false,d1Databases:{DB:"history-atomic-disposable"},d1Persist:false,script:'export default {fetch(){return new Response("local only")}}'});
  const db:D1Database=await mf.getD1Database("DB");t.after(()=>mf.dispose());
  for(const name of readdirSync("drizzle").filter(n=>n.endsWith(".sql")).sort())for(const sql of readFileSync(`drizzle/${name}`,"utf8").split("--> statement-breakpoint").map(s=>s.trim()).filter(Boolean))await db.prepare(sql).run();
@@ -51,49 +51,49 @@ test("Histórico 13B.1: atomicidade no D1 descartável com schema real",async(t)
  const savedError=console.error;console.error=()=>{};t.after(()=>{console.error=savedError;});
  const scenario=(name:string,fn:()=>Promise<void>)=>t.test(name,async(s)=>{await seed();await fn();assert.deepEqual(await rows("PRAGMA foreign_key_check"),[]);s.diagnostic(JSON.stringify({scenario:name,finalIds:await ids()}));});
 
- await scenario("D05: inserção concorrente após a confirmação responde409 e preserva as2 tentativas",async()=>{
+ await scenario("D05: a concurrent insert after confirmation answers 409 and preserves the 2 attempts",async()=>{
   await seed(1);const preflight=await current.GET(request(undefined,"https://local.invalid/api/attempts?limit=1"));const confirmed=Number((await preflight.json()as{total:number}).total);assert.equal(confirmed,1);
   interleave=async()=>{await insert(2);};const response=await call({mode:"all",expectedCount:confirmed},current);
   assert.equal(response.status,409);assert.match(String(response.body.error),/Nenhuma tentativa foi excluída/);assert.equal(response.body.affected,undefined);assert.deepEqual(await ids(),[1,2]);
  });
- await scenario("Filtrada: inserção concorrente no recorte causa409 sem exclusão",async()=>{
+ await scenario("Filtered: a concurrent insert in the scope causes 409 without deletion",async()=>{
   await seed(1);interleave=async()=>{await insert(2);};const r=await call({mode:"filtered",disciplineId:1,result:"ACERTO",expectedCount:1});assert.equal(r.status,409);assert.deepEqual(await ids(),[1,2]);
  });
- await scenario("Filtrada: inserção fora do recorte permanece; quantidade excluída é exata",async()=>{
+ await scenario("Filtered: an insert outside the scope remains; the deleted count is exact",async()=>{
   await seed(1);interleave=async()=>{await insert(2,2);};const r=await call({mode:"filtered",disciplineId:1,expectedCount:1});assert.equal(r.status,200);assert.equal(r.body.affected,1);assert.deepEqual(await ids(),[2]);
  });
- await scenario("Selecionada: nova tentativa não pertence aos IDs confirmados",async()=>{
+ await scenario("Selected: a new attempt does not belong to the confirmed IDs",async()=>{
   await seed(1);interleave=async()=>{await insert(2);};const r=await call({mode:"selected",ids:[1],expectedCount:1});assert.equal(r.status,200);assert.equal(r.body.affected,1);assert.deepEqual(await ids(),[2]);
  });
- for(const mode of ["selected","filtered","all"]as const)await scenario(`${mode}: exclusão concorrente de um alvo causa409 sem excluir os restantes`,async()=>{
+ for(const mode of ["selected","filtered","all"]as const)await scenario(`${mode}: concurrent deletion of a target causes 409 without deleting the remaining ones`,async()=>{
   await seed(2);interleave=async()=>{await run("DELETE FROM attempts WHERE id=2");};const r=await call({mode,ids:[1,2],disciplineId:1,expectedCount:2});assert.equal(r.status,409);assert.deepEqual(await ids(),[1]);
  });
- await scenario("IDs já excluídos/inexistentes não autorizam apagar subconjunto restante",async()=>{
+ await scenario("Already deleted/nonexistent IDs do not authorize deleting the remaining subset",async()=>{
   for(const selection of [[1,999],[999]]){const before=await rows();assert.equal((await call({mode:"selected",ids:selection,expectedCount:selection.length})).status,409);assert.deepEqual(await rows(),before);}
  });
- await scenario("IDs duplicados mantêm dedup e quantidade única do contrato anterior",async()=>{
+ await scenario("Duplicate IDs keep the dedup and single count of the previous contract",async()=>{
   assert.equal((await call({mode:"selected",ids:[1,1,2],expectedCount:3})).status,400);assert.deepEqual(await ids(),[1,2,3]);const r=await call({mode:"selected",ids:[1,1,2],expectedCount:2});assert.equal(r.status,200);assert.equal(r.body.affected,2);assert.deepEqual(await ids(),[3]);
  });
- await scenario("Seleção vazia, IDs inválidos, modo/filtro/contagem inválidos mantêm400 sem escrita",async()=>{
+ await scenario("Empty selection, invalid IDs, invalid mode/filter/count keep 400 without a write",async()=>{
   const invalid=[{mode:"selected",ids:[],expectedCount:1},{mode:"selected",ids:[-1],expectedCount:1},{mode:"selected",ids:[Number.MAX_SAFE_INTEGER+1],expectedCount:1},{mode:"all",expectedCount:0},{mode:"all",expectedCount:1.5},{mode:"invalid",expectedCount:1},{mode:"filtered",expectedCount:1},{mode:"filtered",disciplineId:-1,expectedCount:1}];
   const before=await rows();for(const body of invalid){assert.equal((await call(body)).status,400,JSON.stringify(body));assert.deepEqual(await rows(),before);}
  });
- await scenario("Falha SQL no DELETE reverte todas as linhas da chamada",async()=>{
+ await scenario("An SQL failure on DELETE rolls back every row of the call",async()=>{
   await run("CREATE TRIGGER history_failure BEFORE DELETE ON attempts WHEN OLD.id=2 BEGIN SELECT RAISE(ABORT,'history failure'); END");const before=await rows();const r=await call({mode:"all",expectedCount:3});assert.equal(r.status,500);assert.match(String(r.body.error),/revertida/);assert.deepEqual(await rows(),before);
  });
- await scenario("Falha SQL após DELETE prova rollback da mesma unidade D1",async()=>{
+ await scenario("An SQL failure after DELETE proves the rollback of the same D1 unit",async()=>{
   const before=await rows();failFinal=true;const r=await call({mode:"all",expectedCount:3});assert.equal(r.status,500);assert.match(String(r.body.error),/revertida/);assert.deepEqual(await rows(),before);assert.equal(batches.length,1);assert.equal(batches[0].length,3);
  });
- await scenario("Asserção changes após DELETE parcial lança e restaura linhas já apagadas",async()=>{
+ await scenario("The changes assertion after a partial DELETE throws and restores rows already deleted",async()=>{
   await run("CREATE TRIGGER history_failure BEFORE DELETE ON attempts WHEN OLD.id=2 BEGIN SELECT RAISE(IGNORE); END");const before=await rows();const r=await call({mode:"all",expectedCount:3});assert.equal(r.status,409);assert.match(String(r.body.error),/Nenhuma tentativa/);assert.deepEqual(await rows(),before);
  });
- for(const when of ["before","after"]as const)await scenario(`Transporte ${when} entrega500 desconhecido sem anunciar rollback ou repetir`,async()=>{
+ for(const when of ["before","after"]as const)await scenario(`Transport ${when} returns an unknown 500 without announcing rollback or repeating`,async()=>{
   transport=when;const r=await call({mode:"selected",ids:[1],expectedCount:1});assert.equal(r.status,500);assert.match(String(r.body.error),/confirmar o resultado/);assert.doesNotMatch(String(r.body.error),/revertida|Nenhuma tentativa/);assert.deepEqual(await ids(),when==="before"?[1,2,3]:[2,3]);assert.equal(batches.length,1);
  });
- await scenario("Erro de resposta após commit informa persistência sem excluir outras tentativas",async()=>{
+ await scenario("A response error after commit reports persistence without deleting other attempts",async()=>{
   failResponse=true;const r=await call({mode:"selected",ids:[1],expectedCount:1});assert.equal(r.status,500);assert.match(String(r.body.error),/exclusão de 1 tentativa\(s\) foi gravada/);assert.deepEqual(await ids(),[2,3]);assert.equal(batches.length,1);
  });
- await scenario("Seleção acima500 é recusada; selected500 e all1203 usam um batch sem chunk",async()=>{
+ await scenario("A selection above 500 is refused; selected 500 and all 1203 use one batch without chunks",async()=>{
   await seed(0);await run("WITH RECURSIVE n(id) AS (SELECT 1 UNION ALL SELECT id+1 FROM n WHERE id<1203) INSERT INTO attempts(id,question_id,confidence,result,is_correct) SELECT id,1,'Seguro','ACERTO',1 FROM n");
   const tooMany=Array.from({length:501},(_,i)=>i+1);assert.equal((await call({mode:"selected",ids:tooMany,expectedCount:501})).status,400);assert.equal((await ids()).length,1203);
   const r=await call({mode:"selected",ids:tooMany.slice(0,500),expectedCount:500});assert.equal(r.status,200);assert.equal(r.body.affected,500);assert.equal((await ids()).length,703);assert.equal(batches.length,1);
@@ -102,7 +102,7 @@ test("Histórico 13B.1: atomicidade no D1 descartável com schema real",async(t)
   await seed(0);await run("WITH RECURSIVE n(id) AS (SELECT 1 UNION ALL SELECT id+1 FROM n WHERE id<1203) INSERT INTO attempts(id,question_id,confidence,result,is_correct) SELECT id,1,'Seguro','ACERTO',1 FROM n");
   const filtered=await call({mode:"filtered",disciplineId:1,expectedCount:1203});assert.equal(filtered.status,200);assert.equal(filtered.body.affected,1203);assert.deepEqual(await ids(),[]);assert.equal(batches.length,1);
  });
- await scenario("Estatísticas e Caderno refletem só a tentativa excluída; simulado/questões intactos",async()=>{
+ await scenario("Analytics and Notebook reflect only the deleted attempt; mock exam/questions intact",async()=>{
   await run("UPDATE attempts SET is_correct=0,result='ERRO' WHERE id IN (1,3)");
   await run("INSERT INTO simulations(id,title,total_questions,correct_count,error_count,gross_percent,mastery_percent,status) VALUES(1,'Resultado salvo',2,1,1,50,50,'Finalizado')");
   await run("INSERT INTO simulation_questions(simulation_id,question_id,position,selected_option,confidence,result,is_correct,answered_at) VALUES(1,1,0,'A','Seguro','ACERTO',1,'2026-10-19 12:00:00')");await run("UPDATE attempts SET simulation_id=1,session_type='Simulado' WHERE id=1");

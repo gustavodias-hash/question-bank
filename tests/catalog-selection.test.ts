@@ -2,19 +2,19 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { addMultiFilter, childrenForDiscipline, childrenForTopic, keepValidIds } from "../lib/catalog-selection.ts";
 
-test("trocar disciplinas conserva apenas assuntos pertencentes aos pais selecionados", () => {
+test("changing subjects keeps only topics that belong to the selected parents", () => {
   const topics = [{ id: 11, name: "Português", disciplineId: 1 }, { id: 12, name: "Matemática", disciplineId: 2 }];
   assert.deepEqual(keepValidIds([11, 12], childrenForDiscipline(topics, [2])), [12]);
   assert.deepEqual(childrenForDiscipline(topics, []), topics);
 });
 
-test("trocar assunto limpa subassuntos incompatíveis", () => {
+test("changing the topic clears incompatible subtopics", () => {
   const subtopics = [{ id: 21, name: "A", parentId: 11 }, { id: 22, name: "B", parentId: 12 }];
   assert.deepEqual(keepValidIds([21, 22], childrenForTopic(subtopics, [12])), [22]);
   assert.deepEqual(childrenForTopic(subtopics, []), []);
 });
 
-test("filtros múltiplos serializam seleção sem transformar vazio em restrição", () => {
+test("multiple filters serialize the selection without turning empty into a restriction", () => {
   const params = new URLSearchParams();
   addMultiFilter(params, "disciplineIds", [1, 2]);
   addMultiFilter(params, "years", [2025, 2026]);

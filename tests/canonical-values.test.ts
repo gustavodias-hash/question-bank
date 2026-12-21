@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import * as canonical from "../lib/canonical-values.ts";
 
 // Valores gravados no D1 e trocados com a API: mudar qualquer um exige migração de dados.
-test("Valores canônicos: listas exatas, em português e na ordem de exibição", () => {
+test("Canonical values: exact lists, in Portuguese and in display order", () => {
   assert.deepEqual(canonical.QUESTION_STATUSES, ["Ativa", "Anulada", "Desatualizada", "Sem gabarito", "Em revisão"]);
   assert.deepEqual(canonical.SOURCE_TYPES, ["Oficial", "Material externo", "Manual", "Gerada por IA"]);
   assert.deepEqual(canonical.COMMENT_ORIGINS, ["Material original", "Elaborado pelo professor", "ChatGPT", "Manual", "Não informada"]);
@@ -20,7 +20,7 @@ test("Valores canônicos: listas exatas, em português e na ordem de exibição"
   assert.deepEqual(canonical.WEAK_RESULTS, ["ERRO", "ACERTO COM DÚVIDA", "ACERTO POR CHUTE"]);
 });
 
-test("Valores canônicos: o módulo não exporta listas fora das fixadas acima", () => {
+test("Canonical values: the module exports no lists beyond the ones pinned above", () => {
   const lists = Object.entries(canonical).filter(([, value]) => Array.isArray(value)).map(([name]) => name).sort();
   assert.deepEqual(lists, [
     "ANSWER_CONFIDENCES", "ATTEMPT_CONFIDENCES", "CLASSIFICATION_CONFIDENCES", "CLASSIFICATION_METHODS",
@@ -29,7 +29,7 @@ test("Valores canônicos: o módulo não exporta listas fora das fixadas acima",
   ]);
 });
 
-test("Valores canônicos: isOneOf exige correspondência exata", () => {
+test("Canonical values: isOneOf requires an exact match", () => {
   assert.equal(canonical.isOneOf(canonical.QUESTION_STATUSES, "Em revisão"), true);
   assert.equal(canonical.isOneOf(canonical.QUESTION_STATUSES, "em revisão"), false);
   assert.equal(canonical.isOneOf(canonical.QUESTION_STATUSES, " Ativa"), false);
@@ -38,7 +38,7 @@ test("Valores canônicos: isOneOf exige correspondência exata", () => {
   assert.equal(canonical.isOneOf(canonical.ANSWER_CONFIDENCES, "Branco"), false);
 });
 
-test("Valores canônicos: o módulo não importa nada (carregado pelo Site, pelo Worker e pelo lib/demo)", () => {
+test("Canonical values: the module imports nothing (loaded by the Site, the Worker and lib/demo)", () => {
   const source = readFileSync(new URL("../lib/canonical-values.ts", import.meta.url), "utf8");
   assert.doesNotMatch(source, /^\s*import\s/m);
   assert.doesNotMatch(source, /\brequire\(/);

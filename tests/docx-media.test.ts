@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { docxStructuralOwner, extractFile } from "../lib/client-file-extract.ts";
 
-test("somente delimitadores estruturais explícitos permitem associação de figura DOCX",()=>{
+test("only explicit structural delimiters allow a DOCX figure association",()=>{
   assert.deepEqual(docxStructuralOwner("# QUESTÃO 25"),{kind:"question",number:"25"});
   assert.deepEqual(docxStructuralOwner("# QUESTAO 130"),{kind:"question",number:"130"});
   assert.deepEqual(docxStructuralOwner("# TEXTO-BASE 4"),{kind:"baseText",number:"4"});
@@ -12,6 +12,6 @@ test("somente delimitadores estruturais explícitos permitem associação de fig
   assert.equal(docxStructuralOwner("# TEXTO-BASE"),null);
 });
 
-test("TXT rejeita bytes fora de UTF-8 antes de substituir caracteres",async()=>{
+test("TXT rejects bytes outside UTF-8 before replacing characters",async()=>{
   await assert.rejects(()=>extractFile(new File([new Uint8Array([0x51,0xe7,0xe3,0x6f])],'latin1.txt',{type:'text/plain'})),/Salve o TXT em UTF-8/);
 });
