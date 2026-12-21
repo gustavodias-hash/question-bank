@@ -355,6 +355,10 @@ async function finishGoogle(request: Request, url: URL, env: AuthEnv, deps: Requ
   return redirect(returnTo, [clearOauth, await createSessionCookie(url, env, email, nowMs)]);
 }
 
+const WRITE_METHODS = new Set(["POST", "PUT", "PATCH", "DELETE"]);
+const isWrite = (request: Request) => WRITE_METHODS.has(request.method.toUpperCase());
+
+/** True when the browser says the request came from this Site. Neither header can be set by a page's script. */
 function sameOrigin(request: Request, url: URL): boolean {
   const origin = request.headers.get("origin");
   if (origin) return origin === url.origin;
@@ -364,7 +368,6 @@ function sameOrigin(request: Request, url: URL): boolean {
 async function logout(request: Request, url: URL): Promise<Response> {
   const text = loginMessages[requestLocale(request)];
   if (request.method !== "POST") return new Response(text.methodNotAllowed, { status: 405, headers: { allow: "POST" } });
-  if (!sameOrigin(request, url)) return new Response(text.originNotAllowed, { status: 403 });
   const names = cookieNames(url);
   return redirect("/auth/login?saiu=1", [serializeCookie(names.session, "", 0, names.secure)], 303);
 }
@@ -374,7 +377,6 @@ async function startDemo(request: Request, url: URL, env: AuthEnv, nowMs: number
   const locale = requestLocale(request);
   const text = loginMessages[locale];
   if (request.method !== "POST") return new Response(text.methodNotAllowed, { status: 405, headers: { allow: "POST" } });
-  if (!sameOrigin(request, url)) return new Response(text.originNotAllowed, { status: 403 });
   if (!sessionSecret(env)) return loginPage(url, env, "config", 503, [], locale, requestTheme(request));
   return redirect("/", [await createDemoSessionCookie(url, env, nowMs)], 303);
 }
@@ -394,6 +396,7 @@ export async function handleAuthRoute(request: Request, env: AuthEnv, deps: Auth
   const locale = requestLocale(request);
   const text = loginMessages[locale];
   if (!transportAllowed(url)) return new Response(text.httpsRequired, { status: 400 });
+  if (isWrite(request) && !sameOrigin(request, url)) return new Response(text.originNotAllowed, { status: 403 });
   const isGet = request.method === "GET" || request.method === "HEAD";
   switch (url.pathname) {
     case "/auth/login": {
@@ -406,9 +409,9 @@ export async function handleAuthRoute(request: Request, env: AuthEnv, deps: Auth
       return loginPage(url, env, url.searchParams.get("erro") ?? (url.searchParams.has("saiu") ? "saiu" : undefined), 200, chosen ? [localeCookie(chosen, url.protocol === "https:")] : [], pageLocale, requestTheme(request));
     }
     case "/auth/google/start":
-      return isGet ? startGoogle(url, env, resolved.now(), locale) : new Response(text.methodNotAllowed, { status: 405, headers: { allow: "GET" } });
     case "/auth/google/callback":
-      return isGet ? finishGoogle(request, url, env, resolved) : new Response(text.methodNotAllowed, { status: 405, headers: { allow: "GET" } });
+      if (!isGet) return new Response(text.methodNotAllowed, { status: 405, headers: { allow: "GET" } });
+          return url.pathname === "/auth/google/start" ? startGoogle(url, env, resolved.now(), locale) : finishGoogle(request, url, env, resolved);
     case "/auth/logout":
       return logout(request, url);
     case "/auth/demo":
@@ -426,6 +429,10 @@ export function stripIdentityHeaders(headers: Headers): Headers {
     if (IDENTITY_HEADER_PREFIXES.some((prefix) => name.toLowerCase().startsWith(prefix))) clean.delete(name);
   }
   return clean;
+}
+
+function refuse(error: string, status: number, code: string): Response {
+  return Response.json({ error, code }, { status, headers: { "cache-control": "private, no-store" } });
 }
 
 type Next = (request: Request) => Promise<Response> | Response;
@@ -447,6 +454,9 @@ async function routeRequest(request: Request, env: AuthEnv, next: Next, deps: Au
   if (authResponse) return authResponse;
 
   const url = new URL(request.url);
+  const apiWrite = url.pathname.startsWith("/api/") && isWrite(request);
+  // Before the session: a forged cross-site write learns nothing, not even whether someone is signed in.
+  if (apiWrite && !sameOrigin(request, url)) return refuse(loginMessages[requestLocale(request)].originNotAllowed, 403, "ORIGIN_NOT_ALLOWED");
   // Legacy Portuguese page routes move permanently to the English ones before
   // the session check, so saved links keep working (then hit the login if needed).
   if (request.method === "GET" || request.method === "HEAD") {
