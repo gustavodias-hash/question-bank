@@ -2,6 +2,7 @@ import { localeCookie, localeFromCookieHeader, resolveLocale, type Locale } from
 import { DEFAULT_LOCALE } from "../lib/i18n/default-locale.ts";
 import { loginMessages } from "../lib/i18n/login.ts";
 import { canonicalPathFor, legacyRedirectTarget } from "../lib/routes.ts";
+import { CSP_HEADER, NONCE_HEADER, contentSecurityPolicy, createNonce, withSecurityHeaders } from "./security-headers.ts";
 // Google OAuth 2.0 (Authorization Code + PKCE) and signed session cookies for
 // the Site Worker. Pure Web Crypto: no Cloudflare or Next imports, so the
 // module runs unchanged in the Worker and in node:test.
@@ -427,11 +428,21 @@ export function stripIdentityHeaders(headers: Headers): Headers {
   return clean;
 }
 
+type Next = (request: Request) => Promise<Response> | Response;
+
+/** Entry point of the Site Worker: the gate's answer plus the security headers, on every response. */
+export async function gateRequest(request: Request, env: AuthEnv, next: Next, deps: AuthDeps = {}): Promise<Response> {
+  const nonce = createNonce();
+  let reachedApp = false;
+  const response = await routeRequest(request, env, (gated) => { reachedApp = true; return next(gated); }, deps, nonce);
+  return withSecurityHeaders(response, reachedApp ? nonce : undefined);
+}
+
 /**
  * Gate for every non-/auth request: injects the verified e-mail for the app, or
  * answers 401 (API and non-GET) / redirects to the login page (pages).
  */
-export async function gateRequest(request: Request, env: AuthEnv, next: (request: Request) => Promise<Response> | Response, deps: AuthDeps = {}): Promise<Response> {
+async function routeRequest(request: Request, env: AuthEnv, next: Next, deps: AuthDeps, nonce: string): Promise<Response> {
   const authResponse = await handleAuthRoute(request, env, deps);
   if (authResponse) return authResponse;
 
@@ -452,6 +463,10 @@ export async function gateRequest(request: Request, env: AuthEnv, next: (request
   const headers = stripIdentityHeaders(request.headers);
   headers.set(USER_EMAIL_HEADER, identity.email);
   headers.set(USER_ROLE_HEADER, identity.role);
+  // vinext and the root layout take the nonce from these request headers.
+  headers.set(NONCE_HEADER, nonce);
+  headers.set(CSP_HEADER, contentSecurityPolicy(nonce));
+  headers.delete(`${CSP_HEADER}-report-only`);
   return next(new Request(request, { headers }));
 }
 

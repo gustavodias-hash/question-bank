@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { AppShell } from "@/components/shell/app-shell";
 import { I18nProvider } from "@/components/providers/i18n-provider";
 import { Toaster } from "@/components/ui/sonner";
@@ -6,6 +7,7 @@ import { ThemeProvider } from "@/components/providers/theme-provider";
 import { messagesFor } from "@/lib/i18n/messages";
 import { serverLocale } from "@/lib/i18n/server-locale";
 import { isDemoSession } from "@/lib/server/session-user";
+import { NONCE_HEADER } from "@/site/security-headers";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -38,11 +40,13 @@ export default async function RootLayout({
   const locale = await serverLocale();
   // Role header set by the Site gate from the verified session cookie.
   const demoMode = await isDemoSession();
+  // CSP nonce of this response (site/security-headers.ts), for the inline theme script.
+  const nonce = (await headers()).get(NONCE_HEADER) ?? undefined;
   return (
     <html lang={locale} suppressHydrationWarning>
       <body className="antialiased">
         <I18nProvider initialLocale={locale}>
-          <ThemeProvider>
+          <ThemeProvider nonce={nonce}>
             <AppShell demoMode={demoMode}>{children}</AppShell>
             <Toaster position="top-right" richColors />
           </ThemeProvider>

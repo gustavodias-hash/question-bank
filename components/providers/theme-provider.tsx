@@ -18,9 +18,9 @@ function ThemeCookieSync() {
   return null;
 }
 
-export function ThemeProvider({ children }: { children: React.ReactNode }) {
+export function ThemeProvider({ children, nonce }: { children: React.ReactNode; nonce?: string }) {
   return (
-    <NextThemesProvider attribute="class" defaultTheme="light" enableSystem={false}>
+    <NextThemesProvider attribute="class" defaultTheme="light" enableSystem={false} nonce={nonce}>
       <ThemeCookieSync />
       {children}
     </NextThemesProvider>

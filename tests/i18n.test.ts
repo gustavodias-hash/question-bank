@@ -64,7 +64,7 @@ test("i18n: English is the native locale when there is no saved preference", asy
   let cookie: string | undefined;
   const layoutLoader = createUiLoader({
     "./globals.css": {},
-    "next/headers": { cookies: async () => ({ get: (name: string) => (name === "locale" && cookie ? { value: cookie } : undefined) }) },
+    "next/headers": { headers: async () => new Headers(), cookies: async () => ({ get: (name: string) => (name === "locale" && cookie ? { value: cookie } : undefined) }) },
     "@/components/shell/app-shell": { AppShell: ({ children }: { children: React.ReactNode }) => h("main", null, children) },
     "@/components/ui/sonner": { Toaster: () => null },
     "@/components/providers/theme-provider": { ThemeProvider: ({ children }: { children: React.ReactNode }) => children },
