@@ -6,7 +6,7 @@ import {
   reviewStatus,
 } from "../lib/study-metrics.ts";
 
-test("calcula bruto e domínio com os pesos centralizados", () => {
+test("computes raw accuracy and mastery with the centralized weights", () => {
   const metrics = calculateMetrics([
     { isCorrect: 1, confidence: "Seguro", result: "ACERTO" },
     { isCorrect: 1, confidence: "Dúvida", result: "ACERTO COM DÚVIDA" },
@@ -25,7 +25,7 @@ test("calcula bruto e domínio com os pesos centralizados", () => {
   assert.equal(metrics.masteryPercent, 37);
 });
 
-test("prioriza problemas persistentes e reduz após acertos seguros", () => {
+test("prioritizes persistent problems and lowers after confident correct answers", () => {
   const repeatedErrors = calculateReviewPriority({
     errors: 5, doubts: 0, guesses: 0, daysSinceLastAttempt: 1,
     daysSinceLastSafeCorrect: null, attempts: 6, topicMasteryPercent: 30,
@@ -54,7 +54,7 @@ test("prioriza problemas persistentes e reduz após acertos seguros", () => {
   assert.equal(mastered.level, "Dominada");
 });
 
-test("evolução do caderno exige dois acertos seguros consecutivos", () => {
+test("notebook progress requires two consecutive confident correct answers", () => {
   assert.equal(reviewStatus(0), "Em revisão");
   assert.equal(reviewStatus(1), "Melhorando");
   assert.equal(reviewStatus(2), "Dominada");

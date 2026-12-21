@@ -56,7 +56,7 @@ async function googleRoundTrip(tokenResponse: Response | Error, authEnv = env, t
   return { start, location, callback, sent };
 }
 
-test("Auth: token assinado rejeita adulteração, expiração e troca de finalidade", async () => {
+test("Auth: a signed token rejects tampering, expiry and a purpose change", async () => {
   const secret = env.SESSION_SECRET!;
   const token = await signToken("session", { email: "a@b.c", exp: NOW / 1000 + 60 }, secret);
   assert.equal((await verifyToken("session", token, secret, NOW))?.email, "a@b.c");
@@ -69,7 +69,7 @@ test("Auth: token assinado rejeita adulteração, expiração e troca de finalid
   assert.equal(await verifyToken("session", `${body}.${signature}.extra`, secret, NOW), null);
 });
 
-test("Auth: claims do Google exigem emissor, aud, validade, email_verified true e e-mail permitido", () => {
+test("Auth: Google claims require issuer, aud, validity, email_verified true and an allowed e-mail", () => {
   assert.equal(authorizedEmailFromClaims(validClaims, env, NOW), "dono@example.com");
   assert.equal(authorizedEmailFromClaims({ ...validClaims, email: " DONO@example.com" }, env, NOW), "dono@example.com");
   for (const bad of [
@@ -79,7 +79,7 @@ test("Auth: claims do Google exigem emissor, aud, validade, email_verified true 
   assert.equal(authorizedEmailFromClaims(validClaims, { ...env, ALLOWED_GOOGLE_EMAIL: "" }, NOW), null);
 });
 
-test("Auth: start redireciona ao Google com PKCE S256, state e cookie OAuth __Host- de 10 minutos", async () => {
+test("Auth: start redirects to Google with PKCE S256, state and a 10-minute __Host- OAuth cookie", async () => {
   const { start, location } = await googleRoundTrip(Response.json({ id_token: idToken(validClaims) }));
   assert.equal(start.status, 302);
   assert.equal(`${location.origin}${location.pathname}`, "https://accounts.google.com/o/oauth2/v2/auth");
@@ -94,7 +94,7 @@ test("Auth: start redireciona ao Google com PKCE S256, state e cookie OAuth __Ho
   assert.match(cookie, /Path=\/; Max-Age=600; HttpOnly; SameSite=Lax; Secure$/);
 });
 
-test("Auth: callback válido troca o code com o verifier e cria sessão de 180 dias", async () => {
+test("Auth: a valid callback exchanges the code with the verifier and creates a 180-day session", async () => {
   const { callback, sent } = await googleRoundTrip(Response.json({ id_token: idToken(validClaims) }));
   assert.equal(callback.status, 302);
   assert.equal(callback.headers.get("location"), "/bank?page=2");
@@ -111,7 +111,7 @@ test("Auth: callback válido troca o code com o verifier e cria sessão de 180 d
   assert.equal(await sessionEmail(new Request(`${SITE}/`, { headers: { cookie } }), env, NOW), "dono@example.com");
 });
 
-test("Auth: callback usa o fetch global sem this estranho (workerd lança Illegal invocation)", async () => {
+test("Auth: the callback uses the global fetch without a foreign this (workerd throws Illegal invocation)", async () => {
   const start = await handleAuthRoute(new Request(`${SITE}/auth/google/start`), env, deps);
   const state = new URL(start!.headers.get("location")!).searchParams.get("state")!;
   const oauth = cookieValue(start!, "__Host-banco_oauth");
@@ -135,7 +135,7 @@ test("Auth: callback usa o fetch global sem this estranho (workerd lança Illega
   }
 });
 
-test("Auth: callback recusa conta não verificada, outra conta, state adulterado e falha do Google", async () => {
+test("Auth: the callback refuses an unverified account, another account, a tampered state and a Google failure", async () => {
   const cases: Array<[string, Response | Error, boolean, string]> = [
     ["não verificado", Response.json({ id_token: idToken({ ...validClaims, email_verified: false }) }), false, "negado"],
     ["outra conta", Response.json({ id_token: idToken({ ...validClaims, email: "outra@example.com" }) }), false, "negado"],
@@ -153,7 +153,7 @@ test("Auth: callback recusa conta não verificada, outra conta, state adulterado
   assert.match(noCookie!.headers.get("location")!, /erro=expirou/);
 });
 
-test("Auth: sessão deixa de valer quando ALLOWED_GOOGLE_EMAIL muda ou o cookie vem pelo nome errado", async () => {
+test("Auth: the session stops being valid when ALLOWED_GOOGLE_EMAIL changes or the cookie has the wrong name", async () => {
   const cookie = await signedIn();
   assert.equal(await sessionEmail(new Request(`${SITE}/`, { headers: { cookie } }), env, NOW), "dono@example.com");
   assert.equal(await sessionEmail(new Request(`${SITE}/`, { headers: { cookie } }), { ...env, ALLOWED_GOOGLE_EMAIL: "nova@example.com" }, NOW), null);
@@ -163,7 +163,7 @@ test("Auth: sessão deixa de valer quando ALLOWED_GOOGLE_EMAIL muda ou o cookie 
   assert.equal(await sessionEmail(new Request(`${SITE}/`, { headers: { cookie } }), env, NOW + (SESSION_MAX_AGE_SECONDS + 1) * 1000), null);
 });
 
-test("Auth: gate remove headers de identidade forjados e só injeta o e-mail verificado", async () => {
+test("Auth: gate removes forged identity headers and injects only the verified e-mail", async () => {
   const seen: Request[] = [];
   const next = (request: Request) => { seen.push(request); return new Response("ok"); };
   const forged = { [USER_EMAIL_HEADER]: "dono@example.com", "oai-authenticated-user-email": "dono@example.com", "X-Banco-User-Id": "1" };
@@ -184,7 +184,7 @@ test("Auth: gate remove headers de identidade forjados e só injeta o e-mail ver
   assert.equal(seen[0].headers.get("x-banco-user-id"), null);
 });
 
-test("Auth: login simulado só existe em http loopback com LOCAL_MOCK_AUTH=1", async () => {
+test("Auth: simulated sign-in exists only on http loopback with LOCAL_MOCK_AUTH=1", async () => {
   const local = await handleAuthRoute(new Request("http://localhost:5173/auth/dev-login?return_to=/analytics"), localEnv, deps);
   assert.equal(local!.status, 302);
   assert.equal(local!.headers.get("location"), "/analytics");
@@ -208,7 +208,7 @@ test("Auth: login simulado só existe em http loopback com LOCAL_MOCK_AUTH=1", a
   assert.equal((await handleAuthRoute(new Request("http://banco-questoes.example.workers.dev/auth/login"), env, deps))!.status, 400);
 });
 
-test("Auth: logout exige POST de mesma origem e apaga o cookie", async () => {
+test("Auth: logout requires a same-origin POST and deletes the cookie", async () => {
   assert.equal((await handleAuthRoute(new Request(`${SITE}/auth/logout`), env, deps))!.status, 405);
   assert.equal((await handleAuthRoute(new Request(`${SITE}/auth/logout`, { method: "POST", headers: { origin: "https://evil.example" } }), env, deps))!.status, 403);
   assert.equal((await handleAuthRoute(new Request(`${SITE}/auth/logout`, { method: "POST" }), env, deps))!.status, 403);
@@ -218,7 +218,7 @@ test("Auth: logout exige POST de mesma origem e apaga o cookie", async () => {
   assert.ok(setCookies(out!).some((value) => value.startsWith("__Host-banco_session=;") && value.includes("Max-Age=0")));
 });
 
-test("Auth: página de login com preferência pt-BR, configuração incompleta falha fechada e return_to é sempre relativo", async () => {
+test("Auth: login page with a pt-BR preference, incomplete configuration fails closed and return_to is always relative", async () => {
   const page = await handleAuthRoute(new Request(`${SITE}/auth/login?erro=negado&return_to=/notebook`, { headers: { cookie: "locale=pt-BR" } }), env, deps);
   const html = await page!.text();
   assert.equal(page!.status, 200);
@@ -239,7 +239,7 @@ test("Auth: página de login com preferência pt-BR, configuração incompleta f
   ] as const) assert.equal(safeReturnTo(input), expected, String(input));
 });
 
-test("Auth: inglês é o padrão do login e das respostas de /auth; ?lang troca o idioma e grava o cookie", async () => {
+test("Auth: English is the default for the login and /auth responses; ?lang changes the locale and writes the cookie", async () => {
   const page = await handleAuthRoute(new Request(`${SITE}/auth/login?erro=negado&return_to=/notebook`), env, deps);
   const html = await page!.text();
   assert.match(html, /<html lang="en">/);
@@ -275,7 +275,7 @@ async function startDemo(headers: Record<string, string> = { origin: SITE }, met
   return (await handleAuthRoute(new Request(`${SITE}/auth/demo`, { method, headers }), env, deps))!;
 }
 
-test("Demo: login mostra Try Demo (en) e Explorar modo demo (pt-BR) como POST /auth/demo", async () => {
+test("Demo: the login shows Try Demo (en) and Explorar modo demo (pt-BR) as POST /auth/demo", async () => {
   const page = (await handleAuthRoute(new Request(`${SITE}/auth/login`), env, deps))!;
   // "no-referrer" makes Chrome send Origin: null on same-origin form POSTs, which sameOrigin() rightly rejects.
   assert.equal(page.headers.get("referrer-policy"), "same-origin");
@@ -287,7 +287,7 @@ test("Demo: login mostra Try Demo (en) e Explorar modo demo (pt-BR) como POST /a
   assert.match(pt, /action="\/auth\/demo"[\s\S]*>Explorar modo demo<\/button>/);
 });
 
-test("Demo: POST /auth/demo cria sessão assinada role demo de 2 horas; GET e origem inválida são recusados", async () => {
+test("Demo: POST /auth/demo creates a signed 2-hour demo session; GET and an invalid origin are refused", async () => {
   const response = await startDemo();
   assert.equal(response.status, 303);
   assert.equal(response.headers.get("location"), "/");
@@ -310,7 +310,7 @@ test("Demo: POST /auth/demo cria sessão assinada role demo de 2 horas; GET e or
   assert.equal((await handleAuthRoute(new Request(`${SITE}/auth/demo`, { method: "POST", headers: { origin: SITE } }), { ...env, SESSION_SECRET: "" }, deps))!.status, 503);
 });
 
-test("Demo: só tokens demo legítimos valem; papel e e-mail nunca viram proprietário", async () => {
+test("Demo: only legitimate demo tokens are valid; role and e-mail never become the owner", async () => {
   const secret = env.SESSION_SECRET!, iat = NOW / 1000;
   const cookieFor = async (payload: Record<string, unknown>) => `__Host-banco_session=${await signToken("session", payload, secret)}`;
   const identity = async (payload: Record<string, unknown>) => sessionIdentity(new Request(`${SITE}/`, { headers: { cookie: await cookieFor(payload) } }), env, NOW);
@@ -325,7 +325,7 @@ test("Demo: só tokens demo legítimos valem; papel e e-mail nunca viram proprie
   assert.equal((await verifyToken("session", owner.split(";")[0].split("=")[1], secret, NOW))?.role, "owner");
 });
 
-test("Demo: gate remove papel/e-mail forjados e injeta role demo ou owner a partir do cookie", async () => {
+test("Demo: gate removes a forged role/e-mail and injects the demo or owner role from the cookie", async () => {
   const seen: Request[] = [];
   const next = (request: Request) => { seen.push(request); return new Response("ok"); };
   const forged = { [USER_EMAIL_HEADER]: "dono@example.com", [USER_ROLE_HEADER]: "owner", "x-banco-user-anything": "1" };
@@ -341,7 +341,7 @@ test("Demo: gate remove papel/e-mail forjados e injeta role demo ou owner a part
   assert.equal(seen.length, 2);
 });
 
-test("Demo: /auth/login não pula a tela para o visitante; logout encerra a sessão demo", async () => {
+test("Demo: /auth/login does not skip the page for the visitor; logout ends the demo session", async () => {
   const demoCookie = `__Host-banco_session=${cookieValue(await startDemo(), "__Host-banco_session")}`;
   const login = await handleAuthRoute(new Request(`${SITE}/auth/login`, { headers: { cookie: demoCookie } }), env, deps);
   assert.equal(login!.status, 200, "a demo visitor can still sign in with Google");
@@ -351,7 +351,7 @@ test("Demo: /auth/login não pula a tela para o visitante; logout encerra a sess
   assert.ok(setCookies(out!).some((value) => value.startsWith("__Host-banco_session=;") && value.includes("Max-Age=0")));
 });
 
-test("Auth: login segue o tema escolhido no app pelo cookie e, sem ele, prefers-color-scheme", async () => {
+test("Auth: the login follows the theme chosen in the app through the cookie and, without it, prefers-color-scheme", async () => {
   const render = async (cookie?: string) => (await handleAuthRoute(new Request(`${SITE}/auth/login`, cookie ? { headers: { cookie } } : {}), env, deps))!.text();
   const plain = await render();
   assert.match(plain, /<html lang="en">/);

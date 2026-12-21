@@ -5,7 +5,7 @@ import { defaultReadingPreferences, readingCssVars } from "../lib/reading-prefer
 
 const css=readFileSync("app/globals.css","utf8");
 
-test("Resolver e Simulados limitam texto-base, enunciado e alternativas a ~70 caracteres por linha",()=>{
+test("Practice and Mock exams limit passage, statement and options to ~70 characters per line",()=>{
   assert.match(css,/\.question-reading :is\(\.study-prose, \.answer-content\)\s*\{\s*max-width:\s*70ch;\s*\}/);
   assert.doesNotMatch(css,/\[data-solver-session\]\.study-page\s*\{[^}]*max-width:\s*100%/);
   for(const path of ["components/practice/question-solver.tsx","components/mock-exams/simulation-runner.tsx"]){
@@ -19,7 +19,7 @@ test("Resolver e Simulados limitam texto-base, enunciado e alternativas a ~70 ca
   }
 });
 
-test("alternativas mantêm a coluna de texto flexível, sem altura fixa, inclusive a 20 px",()=>{
+test("options keep a flexible text column, without a fixed height, even at 20 px",()=>{
   const option=css.match(/\.answer-option\s*\{([^}]*)\}/)?.[1]??"";
   assert.match(option,/grid-template-columns:\s*auto 1\.75rem minmax\(0,1fr\)/);
   assert.doesNotMatch(option,/(?:max-)?height:/);

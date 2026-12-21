@@ -44,7 +44,7 @@ function walk(en: unknown, pt: unknown, path: string, problems: string[]) {
   }
 }
 
-test("i18n: en e pt-BR têm exatamente as mesmas chaves, sem textos vazios", () => {
+test("i18n: en and pt-BR have exactly the same keys, without empty texts", () => {
   const problems: string[] = [];
   walk(catalogs.en, catalogs["pt-BR"], "messages", problems);
   assert.deepEqual(problems, []);
@@ -53,7 +53,7 @@ test("i18n: en e pt-BR têm exatamente as mesmas chaves, sem textos vazios", () 
   assert.notEqual(catalogs["pt-BR"].nav.bank, catalogs.en.nav.bank);
 });
 
-test("i18n: inglês é o idioma nativo quando não há preferência salva", async () => {
+test("i18n: English is the native locale when there is no saved preference", async () => {
   assert.equal(DEFAULT_LOCALE, "en");
   // Fora de um provider (sem preferência), o hook entrega inglês.
   const { useI18n } = native<typeof import("../components/providers/i18n-provider.tsx")>("components/providers/i18n-provider.tsx");
@@ -83,7 +83,7 @@ test("i18n: inglês é o idioma nativo quando não há preferência salva", asyn
   assert.match(await render(), /^<html lang="en">/);
 });
 
-test("i18n: cookie e cabeçalho aceitam só os idiomas suportados", () => {
+test("i18n: cookie and header accept only the supported locales", () => {
   assert.equal(config.resolveLocale("en-US"), "en");
   assert.equal(config.resolveLocale("pt-br"), "pt-BR");
   assert.equal(config.resolveLocale("fr"), null);
@@ -93,7 +93,7 @@ test("i18n: cookie e cabeçalho aceitam só os idiomas suportados", () => {
   assert.equal(config.localeCookie("pt-BR", false), "locale=pt-BR; Path=/; Max-Age=31536000; SameSite=Lax");
 });
 
-test("i18n: rótulos de valores canônicos traduzem só a exibição", () => {
+test("i18n: labels of canonical values translate only the display", () => {
   const en = catalogs.en, pt = catalogs["pt-BR"];
   const cases: Array<[Parameters<typeof enumLabel>[1], string, string]> = [
     ["questionStatus", "Ativa", "Active"], ["questionStatus", "Anulada", "Annulled"], ["questionStatus", "Em revisão", "Under Review"],
@@ -127,7 +127,7 @@ const sidebarButton = (short: string) => {
 const press = async (node: HTMLElement) => { await act(async () => { node.click(); await new Promise((resolve) => setTimeout(resolve, 25)); }); };
 const clearCookie = () => { d.cookie = "locale=; Path=/; Max-Age=0"; };
 
-test("i18n: Settings → Appearance troca o idioma na hora, grava cookie e localStorage", async () => {
+test("i18n: Settings → Appearance changes the locale immediately and writes the cookie and localStorage", async () => {
   clearCookie();
   const h = await mountSettings({ locale: "en", shell: true });
   assert.match(text(), /Appearance/);
@@ -147,7 +147,7 @@ test("i18n: Settings → Appearance troca o idioma na hora, grava cookie e local
   assert.equal(d.documentElement.lang, "en");
 });
 
-test("i18n: alternador EN / PT da sidebar troca o idioma de toda a tela", async () => {
+test("i18n: the sidebar EN / PT switch changes the locale of the whole screen", async () => {
   clearCookie();
   await mountSettings({ locale: "en", shell: true });
   assert.equal(sidebarButton("EN").getAttribute("aria-pressed"), "true");
@@ -161,7 +161,7 @@ test("i18n: alternador EN / PT da sidebar troca o idioma de toda a tela", async 
   assert.match(d.cookie, /(^|; )locale=pt-BR/);
 });
 
-test("i18n: localStorage bloqueado troca o idioma só na sessão e avisa", async () => {
+test("i18n: a blocked localStorage changes the locale only for the session and warns", async () => {
   clearCookie();
   const h = await mountSettings({ locale: "en", shell: true, storageWriteError: true });
   await press(languageButton("Português"));
@@ -172,7 +172,7 @@ test("i18n: localStorage bloqueado troca o idioma só na sessão e avisa", async
   assert.match(text(), /Appearance/);
 });
 
-test("i18n: preferência de outra aba chega pelo StorageEvent; preferência salva é adotada ao montar", async () => {
+test("i18n: a preference from another tab arrives through StorageEvent; a saved preference is adopted on mount", async () => {
   clearCookie();
   await mountSettings({ locale: "en", shell: true });
   await act(async () => {

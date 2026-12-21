@@ -60,7 +60,7 @@ function fixture(){
 const mediaRoute="app/api/media/route.ts",singleRoute="app/api/media/[id]/route.ts",orderRoute="app/api/media/order/route.ts";
 const file=()=>new File([png],"figura.png",{type:"image/png"});
 
-test("upload, mídia privada, descrição, ordem e exclusão funcionam sem chave arbitrária",async(t)=>{
+test("upload, private media, description, order and deletion work without an arbitrary key",async(t)=>{
   const f=fixture();t.after(f.close);const id=f.question();
   const first=await f.call(mediaRoute,"POST",{id,file:file()});
   assert.equal(first.status,201);const a=(await first.json() as {imageId:number}).imageId;
@@ -79,7 +79,7 @@ test("upload, mídia privada, descrição, ordem e exclusão funcionam sem chave
   assert.equal(f.files.size,1);
 });
 
-test("upload inválido ou falha no D1 não deixa objeto no R2",async(t)=>{
+test("an invalid upload or a D1 failure leaves no object in R2",async(t)=>{
   const f=fixture();t.after(f.close);const id=f.question();
   const bad=await f.call(mediaRoute,"POST",{id,file:new File([png],"figura.png",{type:"image/svg+xml"})});
   assert.equal(bad.status,400);assert.equal(f.files.size,0);
@@ -88,7 +88,7 @@ test("upload inválido ou falha no D1 não deixa objeto no R2",async(t)=>{
   assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM media_assets").get()?.n,0);
 });
 
-test("credencial do Site, owner e metadado são obrigatórios",async(t)=>{
+test("the Site credential, owner and metadata are required",async(t)=>{
   const f=fixture();t.after(f.close);const id=f.question();
   assert.equal((await f.call(mediaRoute,"POST",{id,file:file(),origin:"https://evil.example"})).status,403);
   assert.equal((await f.call(singleRoute,"GET",{mediaId:999})).status,404);
@@ -98,7 +98,7 @@ test("credencial do Site, owner e metadado são obrigatórios",async(t)=>{
   assert.equal((await f.call(mediaRoute,"POST",{id,file:file()})).status,401);
 });
 
-test("erro do provedor não cria metadado e objeto ausente é informado",async(t)=>{
+test("a provider error creates no metadata, and a missing object is reported",async(t)=>{
   const f=fixture();t.after(f.close);const id=f.question();
   const saved=await f.call(mediaRoute,"POST",{id,file:file()});const imageId=(await saved.json() as {imageId:number}).imageId;
   f.files.clear();assert.equal((await f.call(singleRoute,"GET",{mediaId:imageId})).status,404);

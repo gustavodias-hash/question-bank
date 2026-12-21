@@ -8,7 +8,7 @@ const text = () => d.querySelector("#test-root")!.textContent ?? "";
 
 // Em inglês, a tela mostra rótulos traduzidos, mas o filtro e a ação em lote continuam
 // enviando os valores canônicos gravados no D1 ("Anulada", "Em revisão").
-test("i18n Banco: rótulos em inglês enviam os valores canônicos à API", async () => {
+test("i18n Bank: English labels send the canonical values to the API", async () => {
   const h = await mountBank({ locale: "en" });
   assert.match(text(), /Annulled/);
   assert.doesNotMatch(text(), /Anulada|questão\(ões\)|Ações/);

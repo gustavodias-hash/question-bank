@@ -38,21 +38,21 @@ async function signedInCookie(): Promise<string> {
   return `__Host-banco_session=${token}`;
 }
 
-test("Rotas: cada rota legada aponta para a canônica em inglês (com e sem barra final)", () => {
+test("Routes: each legacy route points to the canonical English one (with and without a trailing slash)", () => {
   for (const [legacy, canonical] of mapping) {
     assert.equal(canonicalPathFor(legacy), canonical, legacy);
     assert.equal(canonicalPathFor(`${legacy}/`), canonical, `${legacy}/`);
   }
 });
 
-test("Rotas: canônicas, API, auth e caminhos parecidos não são redirecionados", () => {
+test("Routes: canonical, API, auth and similar paths are not redirected", () => {
   for (const path of ["/", ...mapping.map(([, canonical]) => canonical), "/api/questions", "/api/simulations/3", "/auth/login",
     "/bancox", "/simulados-extra", "/questoes/7", "/questoes/7/editar/x", "/simulados/1/2", "/resolver/extra"]) {
     assert.equal(canonicalPathFor(path), null, path);
   }
 });
 
-test("Rotas: toda rota canônica tem página em app/ e nenhuma pasta legada sobrou", () => {
+test("Routes: every canonical route has a page in app/ and no legacy folder is left", () => {
   for (const [legacy, canonical] of mapping) {
     const page = canonical.replace(/\/(42|7)(?=\/|$)/, "/[id]");
     assert.ok(existsSync(`app${page}/page.tsx`), page);
@@ -62,13 +62,13 @@ test("Rotas: toda rota canônica tem página em app/ e nenhuma pasta legada sobr
   assert.equal(routes.editQuestion(9), "/questions/9/edit");
 });
 
-test("Rotas: redirecionamento preserva querystring e hash", () => {
+test("Routes: the redirect preserves the query string and hash", () => {
   assert.equal(legacyRedirectTarget(new URL(`${SITE}/resolver?quantity=20&review=1`)), "/practice?quantity=20&review=1");
   assert.equal(legacyRedirectTarget(new URL(`${SITE}/banco?page=2#lista`)), "/bank?page=2#lista");
   assert.equal(legacyRedirectTarget(new URL(`${SITE}/practice?quantity=20`)), null);
 });
 
-test("Gate: rota legada redireciona (308) antes da sessão; depois o login recebe a rota nova", async () => {
+test("Gate: a legacy route redirects (308) before the session; then the login receives the new route", async () => {
   const seen: Request[] = [];
   const next = (request: Request) => { seen.push(request); return new Response("ok"); };
   for (const [legacy, canonical] of mapping) {
@@ -94,7 +94,7 @@ test("Gate: rota legada redireciona (308) antes da sessão; depois o login receb
   assert.equal(post.status, 401);
 });
 
-test("Login: return_to com rota legada vira a rota canônica (links de login salvos)", async () => {
+test("Login: return_to with a legacy route becomes the canonical one (saved login links)", async () => {
   const cookie = await signedInCookie();
   const signed = await handleAuthRoute(new Request(`${SITE}/auth/login?return_to=${encodeURIComponent("/resolver?quantity=20")}`, { headers: { cookie } }), env, deps);
   assert.equal(signed!.status, 302);

@@ -20,7 +20,7 @@ const bootstrap = `export default {async fetch(request,env){
   catch (error) { return new Response(String(error),{status:500}); }
 }}`;
 
-test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público", async (t) => {
+test("the private Worker integrates D1, domain rules, batch and R2 without public SQL", async (t) => {
   execFileSync(process.execPath, ["worker/build.mjs"], { cwd: root, stdio: "ignore" });
   const directory = mkdtempSync(join(tmpdir(), "banco-worker-qa-"));
   const common = {
@@ -153,7 +153,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
   const confirmed = await invoke(`imports/${importedResult.imports[0].id}`, "PATCH", {action:"confirm",candidateIds:[candidate.id]});
   assert.equal(confirmed.status, 200, await confirmed.clone().text());
   assert.equal((await (await invoke("questions?count=1")).json() as {total:number}).total, 2);
-  await t.test("exclusão de importação compartilhada remove cada objeto R2 somente após a última referência",async()=>{
+  await t.test("deleting a shared import removes each R2 object only after the last reference",async()=>{
     const text="# TEXTO-BASE 1\nTexto compartilhado para limpeza.\n# QUESTÃO 701\nDISCIPLINA: Matemática\nTEXTO-BASE: 1\nEnunciado de limpeza 701\nA) Sim\nB) Não\nGABARITO: A\n# QUESTÃO 702\nDISCIPLINA: Matemática\nTEXTO-BASE: 1\nEnunciado de limpeza 702\nA) Sim\nB) Não\nGABARITO: B";
     const staged=await invoke("imports","POST",{items:[{name:"limpeza.txt",type:"text/plain",text}]});
     assert.equal(staged.status,201,await staged.clone().text());
@@ -184,7 +184,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
     assert.equal((await (await invoke("media/audit")).json() as {ok:boolean}).ok,true);
   });
-  await t.test("descarte de importação temporária remove staging e mídia física",async()=>{
+  await t.test("discarding a temporary import removes staging and physical media",async()=>{
     const text="# TEXTO-BASE 1\nTexto de descarte.\n# QUESTÃO 777\nDISCIPLINA: Matemática\nTEXTO-BASE: 1\nEnunciado pendente\nA) Sim\nB) Não\nGABARITO: A";
     const response=await invoke("imports","POST",{items:[{name:"descarte.txt",type:"text/plain",text}]});
     assert.equal(response.status,201,await response.clone().text());
@@ -204,7 +204,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     for(const {key} of keys)assert.equal(await bucket.get(key),null);
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
   });
-  await t.test("lotes preservam histórico, vínculos e rascunhos com falhas por item",async()=>{
+  await t.test("batches preserve history, links and drafts with per-item failures",async()=>{
     const staged=await invoke("imports","POST",{items:[{name:"batch.txt",type:"text/plain",text:"# QUESTÃO 1\nDISCIPLINA: Matemática\nEnunciado lote A\nA) Sim\nB) Não\nGABARITO: A\n# QUESTÃO 2\nDISCIPLINA: Matemática\nEnunciado lote B\nA) Sim\nB) Não\nGABARITO: B"}]});
     assert.equal(staged.status,201,await staged.clone().text());
     const detail=(await staged.json() as {imports:Array<{id:number;candidates:Array<{id:number;year:number|null;comment:string|null}>}>}).imports[0];
@@ -301,7 +301,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
   assert.equal((await (await invoke("questions?count=1")).json() as {total:number}).total,3);
   const mathId=(await localDb.prepare("SELECT id FROM disciplines WHERE name='Matemática'").first() as {id:number}).id;
   const portugueseId=(await localDb.prepare("SELECT id FROM disciplines WHERE name='Língua Portuguesa'").first() as {id:number}).id;
-  await t.test("catálogo contextual valida pai, duplicata e separa nomes iguais por disciplina", async () => {
+  await t.test("the contextual catalog validates parent and duplicate and separates equal names by subject", async () => {
     const create = async (kind:string,name:string,parentId?:number) => invoke("settings/entities", "POST", {kind,name,parentId});
     assert.equal((await create("topic","Sem disciplina")).status,400);
     assert.equal((await create("subtopic","Sem assunto")).status,400);
@@ -352,7 +352,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.equal((await invoke("simulations","POST",{mode:"automatic",disciplineIds:[mathId],quantity:1,filters:{sourceMode:"all",boardIds:[board.id],years:[2025]}})).status,409);
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
   });
-  await t.test("importação vincula a hierarquia exata e exige confirmação da ausente", async () => {
+  await t.test("an import links the exact hierarchy and requires confirmation of a missing one", async () => {
     const other=await invoke("settings/entities","POST",{kind:"topic",name:"QA V22 Somente Português",parentId:portugueseId});
     assert.equal(other.status,201,await other.clone().text());
     const pre=await localDb.prepare("SELECT id,discipline_id,name,normalized_name FROM topics WHERE name='QA V22 Porcentagem'").all();
@@ -392,7 +392,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.equal((await localDb.prepare("SELECT COUNT(*) AS total FROM topics WHERE normalized_name='qa v22 tema novo'").first() as {total:number})?.total,1);
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
   });
-  await t.test("anos livres em criação, edição, importação, filtros, Resolver e Simulados", async () => {
+  await t.test("free years in creation, editing, import, filters, Practice and Mock exams", async () => {
     const options=[{label:"A",content:"Sim",position:0},{label:"B",content:"Não",position:1}];
     const payload={statement:"QA ano livre",disciplineId:mathId,year:"2029",options,answerKey:"A"};
     for(const invalid of ["29","20299","202a",2029.5,-2029])
@@ -445,7 +445,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.equal((await localDb.prepare("SELECT COUNT(*) AS total FROM catalog_entities WHERE kind='year'").first() as {total:number}).total,0);
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
   });
-  await t.test("exemplo oficial do formato percorre parser, staging, entidades, D1, R2 e consulta final", async()=>{
+  await t.test("the official format example goes through parser, staging, entities, D1, R2 and the final query", async()=>{
     const text=readFileSync(resolve(root,'docs/import-example.txt'),'utf8');
     const uploaded=await invoke('imports','POST',{items:[{name:'import-example.txt',type:'text/plain',text}]});
     assert.equal(uploaded.status,201,await uploaded.clone().text());
@@ -498,7 +498,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.equal((await (await invoke('media/audit')).json() as {ok:boolean}).ok,true);
     assert.deepEqual((await localDb.prepare('PRAGMA foreign_key_check').all()).results,[]);
   });
-  await t.test("rota autenticada renomeia texto-base sem tocar conteúdo, vínculos ou R2",async()=>{
+  await t.test("the authenticated route renames a passage without touching content, links or R2",async()=>{
     const payload={disciplineId:meta.disciplines[0].id,options:[{label:"A",content:"Sim",position:0},{label:"B",content:"Não",position:1}],answerKey:"A"};
     const first=await invoke("questions","POST",{...payload,statement:"Base para renomear um",baseTextTitle:"Original",baseTextContent:"Conteúdo intocado"});
     assert.equal(first.status,201,await first.clone().text());
@@ -535,7 +535,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.deepEqual(Buffer.from(await (await invoke(`media/${imageId}`)).arrayBuffer()),png);
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
   });
-  await t.test("Lote de status: anular e desanular recalculam tentativas e simulados finalizados, sem apagar nada",async()=>{
+  await t.test("Status batch: annulling and restoring regrade attempts and finished mock exams, without deleting anything",async()=>{
     const created=await invoke("settings/entities","POST",{kind:"discipline",name:"QA Lote Anulação"});const discipline=(await created.json() as {entity:{id:number}}).entity.id;
     const row=async(sql:string,...binds:unknown[])=>await localDb.prepare(sql).bind(...binds).first() as Record<string,unknown>;
     const all=async(sql:string,...binds:unknown[])=>((await localDb.prepare(sql).bind(...binds).all()).results??[]) as Array<Record<string,unknown>>;
@@ -575,7 +575,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.deepEqual(await row("SELECT correct_count AS c,gross_percent AS g FROM simulations WHERE id=?",simulationId),{c:2,g:100});
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
   });
-  await t.test("Filtros de cargo e dificuldade: isolados e combinados na listagem, contagem, sessão, lote, questão única e simulado",async()=>{
+  await t.test("Role and difficulty filters: alone and combined in listing, count, session, batch, single question and mock exam",async()=>{
     const entity=async(kind:string,name:string)=>{const r=await invoke("settings/entities","POST",{kind,name});assert.equal(r.status,201,await r.clone().text());return (await r.json() as {entity:{id:number}}).entity.id;};
     const discipline=await entity("discipline","QA Cargos e Dificuldades");
     const analista=await entity("role","QA Analista Judiciário"),tecnico=await entity("role","QA Técnico Judiciário");
@@ -617,7 +617,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.equal((await created({roleIds:[tecnico]})).status,400);
   });
 
-  await t.test("Histórico de tentativas: não respondidas e já respondidas na listagem, contagem, sessão, lote e simulado",async()=>{
+  await t.test("Attempt history: unanswered and already answered in listing, count, session, batch and mock exam",async()=>{
     const r=await invoke("settings/entities","POST",{kind:"discipline",name:"QA Histórico de Tentativas"});assert.equal(r.status,201);
     const discipline=(await r.json() as {entity:{id:number}}).entity.id;
     const options=[{label:"A",content:"Sim",position:0},{label:"B",content:"Não",position:1}];
@@ -647,7 +647,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     const both=await created({neverAnswered:true,answeredOnly:true});assert.equal(both.status,400);assert.equal(both.body.error,"Escolha apenas um filtro de histórico.");
   });
 
-  await t.test("Sessão de 100 questões: fila (ids) e vistas (exclude) passam do limite de 100 parâmetros do D1 sem erro",async()=>{
+  await t.test("100-question session: queue (ids) and seen (exclude) exceed the D1 limit of 100 parameters without an error",async()=>{
     const entity=async(body:Record<string,unknown>)=>{const r=await invoke("settings/entities","POST",body);assert.equal(r.status,201,await r.clone().text());return (await r.json() as {entity:{id:number}}).entity.id;};
     const discipline=await entity({kind:"discipline",name:"QA Sessão de 100"});
     const big=await entity({kind:"topic",name:"QA Bloco grande",parentId:discipline}),small=await entity({kind:"topic",name:"QA Bloco pequeno",parentId:discipline});
@@ -668,7 +668,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.deepEqual(detail.simulation.questions.map((x)=>x.id).sort((a,b)=>a-b),ids);
   });
 
-  await t.test("Staging de 40 questões: um batch por documento, textos-base e alternativas ligados, limite validado antes de gravar e rollback integral",async()=>{
+  await t.test("Staging 40 questions: one batch per document, linked passages and options, limit validated before saving and full rollback",async()=>{
     const question=(n:number,extra="")=>`# QUESTÃO ${n}\nDISCIPLINA: Matemática\nBANCA: QA Banca Staging\nANO: 2031\n${extra}ENUNCIADO:\nQA staging enunciado único número ${n} sobre conjuntos ${"xyz".repeat(n%7)}\nALTERNATIVAS:\nA) Opção ${n}-a\nB) Opção ${n}-b\nC) Opção ${n}-c\nD) Opção ${n}-d\nE) Opção ${n}-e\nGABARITO: C\n`;
     const passages="# TEXTO-BASE 1\nTÍTULO: QA Passagem 1\nTexto da primeira passagem.\n\n# TEXTO-BASE 2\nTÍTULO: QA Passagem 2\nTexto da segunda passagem.\n\n";
     const doc=(from:number,to:number,head="")=>head+Array.from({length:to-from+1},(_,i)=>question(from+i,from+i===1?"TEXTO-BASE: TEXTO-BASE 1\n":from+i===2?"TEXTO-BASE: TEXTO-BASE 2\n":"")).join("\n");
@@ -705,7 +705,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     }finally{await localDb.prepare("DROP TRIGGER qa_staging_abort").run();}
   });
 
-  await t.test("Busca de questões: ignora acentos e maiúsculas, procura no texto-base e por #ID, e vale para contagem, sessão e lote",async()=>{
+  await t.test("Question search: ignores accents and case, searches the passage and #ID, and applies to count, session and batch",async()=>{
     const created=await invoke("settings/entities","POST",{kind:"discipline",name:"QA Busca de Questões"});const discipline=(await created.json() as {entity:{id:number}}).entity.id;
     const options=[{label:"A",content:"Sim",position:0},{label:"B",content:"Não",position:1}];
     const make=async(body:Record<string,unknown>)=>{const r=await invoke("questions","POST",{disciplineId:discipline,options,answerKey:"A",...body});assert.equal(r.status,201,await r.clone().text());return (await r.json() as {question:{id:number}}).question.id;};
@@ -733,7 +733,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     const single=await json(`questions?random=1&ids=${b}&q=${encodeURIComponent("pôr do sol")}&${scope}`);assert.equal((single.body.question as {id:number}).id,b);
   });
 
-  await t.test("Questão definitiva: edição completa, texto-base, hierarquia, recálculo de gabarito e exclusão completa (D1 + R2)",async()=>{
+  await t.test("Final question: full editing, passage, hierarchy, answer key regrade and full deletion (D1 + R2)",async()=>{
     const create=async(kind:string,name:string,parentId?:number)=>{const r=await invoke("settings/entities","POST",{kind,name,parentId});assert.equal(r.status,201,await r.clone().text());return (await r.json() as {entity:{id:number}}).entity.id;};
     const row=async(sql:string,...binds:unknown[])=>await localDb.prepare(sql).bind(...binds).first() as Record<string,unknown>;
     const all=async(sql:string,...binds:unknown[])=>((await localDb.prepare(sql).bind(...binds).all()).results??[]) as Array<Record<string,unknown>>;
@@ -841,7 +841,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
     assert.equal((await (await invoke("media/audit")).json() as {ok:boolean}).ok,true);
   });
-  await t.test("Organização do banco: edição completa, duplicidade, desvinculação sem apagar questões e imagens de texto-base",async()=>{
+  await t.test("Bank organization: full editing, duplicates, unlinking without deleting questions, and passage images",async()=>{
     const create=async(kind:string,name:string,parentId?:number)=>{const r=await invoke("settings/entities","POST",{kind,name,parentId});assert.equal(r.status,201,await r.clone().text());return (await r.json() as {entity:{id:number}}).entity.id;};
     const row=async(sql:string,...binds:unknown[])=>await localDb.prepare(sql).bind(...binds).first() as Record<string,unknown>;
     const count=async(sql:string,...binds:unknown[])=>Number((await row(sql,...binds)).n);
@@ -947,7 +947,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
     assert.equal((await (await invoke("media/audit")).json() as {ok:boolean}).ok,true);
   });
-  await t.test("DELETE de texto-base desvincula questões e importação, remove só o texto e suas imagens",async()=>{
+  await t.test("DELETE of a passage unlinks questions and the import, and removes only the text and its images",async()=>{
     const text="# TEXTO-BASE 1\nTexto-base que será excluído.\n# QUESTÃO 801\nDISCIPLINA: Matemática\nTEXTO-BASE: 1\nEnunciado vinculado 801\nA) Sim\nB) Não\nGABARITO: A\n# QUESTÃO 802\nDISCIPLINA: Matemática\nTEXTO-BASE: 1\nEnunciado vinculado 802\nA) Sim\nB) Não\nGABARITO: B";
     const staged=await invoke("imports","POST",{items:[{name:"exclusao-texto-base.txt",type:"text/plain",text}]});
     assert.equal(staged.status,201,await staged.clone().text());
@@ -1010,7 +1010,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
     assert.equal((await (await invoke("media/audit")).json() as {ok:boolean}).ok,true);
   });
-  for(const total of [53,130])await t.test(`${total} revisões e confirmações atravessam sublotes reais sem duplicar`,async()=>{
+  for(const total of [53,130])await t.test(`${total} reviews and confirmations go through real sub-batches without duplicating`,async()=>{
     const text=Array.from({length:total},(_,i)=>`# QUESTÃO ${i+1}\nDISCIPLINA: Matemática\nEnunciado exclusivo do lote grande ${total}-${i+1}\nA) Certo\nB) Errado\nGABARITO: A`).join("\n\n");
     // One request stages at most MAX_STAGED_QUESTIONS (40): stage the parts through the real route,
     // then gather their candidates into the first import, as one large staging to review and confirm.
@@ -1051,7 +1051,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.equal((await localDb.prepare("SELECT COUNT(*) AS n FROM questions").first<{n:number}>())!.n,after);
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
   });
-  await t.test("TÍTULO do TXT atravessa staging e D1; vínculo local e imagens permanecem",async()=>{
+  await t.test("TÍTULO from the TXT goes through staging and D1; the local link and images remain",async()=>{
     const title="UniRV • Assistente Administrativo • 2024 • Texto 01";
     const firstText=`# TEXTO-BASE 1\n\nTÍTULO:   ${title}   \n\nConteúdo compartilhado.\n\nTÍTULO: linha literal no texto.\n# QUESTÃO 1\nDISCIPLINA: Língua Portuguesa\nTEXTO-BASE: TEXTO-BASE 1\nENUNCIADO:\nQuestão A do título\nALTERNATIVAS:\nA) Sim\nB) Não\nGABARITO: A\n# QUESTÃO 2\nDISCIPLINA: Língua Portuguesa\nTEXTO-BASE: TEXTO-BASE 1\nENUNCIADO:\nQuestão B do título\nALTERNATIVAS:\nA) Sim\nB) Não\nGABARITO: B\n# TEXTO-BASE 2\nTÍTULO:  \n\nSegundo conteúdo.\n# QUESTÃO 3\nDISCIPLINA: Língua Portuguesa\nTEXTO-BASE: TEXTO-BASE 2\nENUNCIADO:\nQuestão C do título\nALTERNATIVAS:\nA) Sim\nB) Não\nGABARITO: A`;
     const stage=await invoke("imports","POST",{items:[{name:"titulo-A.txt",type:"text/plain",text:firstText}]});
@@ -1095,7 +1095,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     assert.equal((await localDb.prepare("SELECT title FROM base_texts WHERE id=?").bind(otherId).first<{title:string}>())?.title,"Prova B • Texto 01");
     assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
   });
-  await t.test("Classificação 9C pelo Worker compilado: IDs, validação, rollback e editor",async()=>{
+  await t.test("Classification 9C through the compiled Worker: IDs, validation, rollback and editor",async()=>{
     const classificationDb: D1Database = localDb;
     const discipline=(await classificationDb.prepare("INSERT INTO disciplines(name,slug,normalized_name) VALUES('QA classificação 9C','qa-classification-9c','qa classificacao 9c') RETURNING id").first<{id:number}>())!;
     const createTopic=async(name:string)=>(await classificationDb.prepare("INSERT INTO topics(discipline_id,name,normalized_name) VALUES(?,?,?) RETURNING id").bind(discipline.id,name,name.toLowerCase()).first<{id:number}>())!.id;
@@ -1119,7 +1119,7 @@ test("Worker privado integra D1, regras de domínio, batch e R2 sem SQL público
     const edited=await invoke(`questions/${id}`,"PATCH",{...current,statement:"Questão editada após classificação 9C"});assert.equal(edited.status,200,await edited.clone().text());
     assert.equal((await classificationDb.prepare("SELECT subtopic_id AS id FROM questions WHERE id=?").bind(id).first<{id:number}>())?.id,subB);
   });
-  await t.test("Histórico 13B.1 pelo Worker compilado: contagem, conflito e rollback",async()=>{
+  await t.test("History 13B.1 through the compiled Worker: count, conflict and rollback",async()=>{
     const atomicDb:D1Database=localDb;
     const disciplineResponse=await invoke("settings/entities","POST",{kind:"discipline",name:"Histórico atômico 13B1"});
     assert.equal(disciplineResponse.status,201);

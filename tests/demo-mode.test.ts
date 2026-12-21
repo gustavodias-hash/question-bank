@@ -27,7 +27,7 @@ const keyText = (id: number) => seed(id).options.find(([label]) => label === see
 
 // ------------------------------------------------------------ dataset integrity
 
-test("Demo: 15 questões nas 4 disciplinas pedidas, com gabarito existente e alternativas A–E", () => {
+test("Demo: 15 questions in the 4 requested subjects, with an existing answer key and options A–E", () => {
   assert.equal(DEMO_QUESTION_SEEDS.length, 15);
   const perDiscipline = Object.fromEntries(DEMO_DISCIPLINES.map((d) => [d.name, DEMO_QUESTION_SEEDS.filter((q) => q.disciplineId === d.id).length]));
   assert.deepEqual(perDiscipline, { "Algorithms & Data Structures": 4, Calculus: 4, "Discrete Mathematics": 4, Physics: 3 });
@@ -42,7 +42,7 @@ test("Demo: 15 questões nas 4 disciplinas pedidas, com gabarito existente e alt
   assert.equal(new Set(DEMO_QUESTION_SEEDS.map((q) => q.id)).size, 15);
 });
 
-test("Demo: hierarquia, cadastros e anos consistentes", () => {
+test("Demo: consistent hierarchy, catalog entries and years", () => {
   for (const question of DEMO_QUESTION_SEEDS) {
     const topic = DEMO_TOPICS.find((t) => t.id === question.topicId)!;
     const subtopic = DEMO_SUBTOPICS.find((s) => s.id === question.subtopicId)!;
@@ -58,7 +58,7 @@ test("Demo: hierarquia, cadastros e anos consistentes", () => {
   assert.deepEqual(data.questions.filter((q) => q.status === "Em revisão").map((q) => q.id), [111]);
 });
 
-test("Demo: mídia existe, pertence a donos reais e cobre questões e textos-base", () => {
+test("Demo: media exist, belong to real owners and cover questions and passages", () => {
   for (const item of DEMO_MEDIA) {
     if (item.owner === "question") assert.ok(DEMO_QUESTION_SEEDS.some((q) => q.id === item.ownerId), `${item.id}`);
     else assert.ok(DEMO_BASE_TEXTS.some((text) => text.id === item.ownerId), `${item.id}`);
@@ -75,7 +75,7 @@ test("Demo: mídia existe, pertence a donos reais e cobre questões e textos-bas
 });
 
 // The dataset is read by STEM faculty: every key is recomputed here from first principles.
-test("Demo: exatidão — cada gabarito confere com o cálculo independente", () => {
+test("Demo: accuracy — each answer key matches the independent calculation", () => {
   // 101: recursion tree of T(n) = 2T(n/2) + n log2 n grows like n log² n.
   const T = (n: number): number => (n === 1 ? 1 : 2 * T(n / 2) + n * Math.log2(n));
   const ratio = (n: number) => T(n) / (n * Math.log2(n) ** 2);
@@ -152,7 +152,7 @@ test("Demo: exatidão — cada gabarito confere com o cálculo independente", ()
   assert.equal(keyText(115), "7.6 V");
 });
 
-test("Demo: figuras usam exatamente os números dos enunciados", () => {
+test("Demo: figures use exactly the numbers in the statements", () => {
   const svg = (id: number) => DEMO_MEDIA.find((item) => item.id === id)!.svg;
   const graph = new JSDOM(svg(9001), { contentType: "image/svg+xml" }).window.document;
   for (const [from, to, weight] of DEMO_GRAPH_EDGES) {
@@ -166,7 +166,7 @@ test("Demo: figuras usam exatamente os números dos enunciados", () => {
   for (const item of DEMO_MEDIA) assert.match(item.svg, /fill="#fbfaf6"/, "paper background for dark theme");
 });
 
-test("Demo: todo o acervo, figuras e cadastros estão em inglês (sem português)", () => {
+test("Demo: the whole bank, figures and catalog are in English (no Portuguese)", () => {
   const portuguese = /[ãõçÃÕÇáàâéêíóôúÁÀÂÉÊÍÓÔÚ]|\b(de|que|não|uma|para|com|questão|resposta|alternativa|correta|texto|assunto|disciplina|banca|cargo|órgão|concurso|fácil|médio|difícil|então|porque|pelo|pela|são|também|simulado|caderno)\b/i;
   const svgText = (svg: string) => new JSDOM(svg, { contentType: "image/svg+xml" }).window.document.documentElement.textContent ?? "";
   const fields: Array<[string, string]> = [
@@ -181,7 +181,7 @@ test("Demo: todo o acervo, figuras e cadastros estão em inglês (sem português
   for (const [where, text] of fields) assert.doesNotMatch(text.replace(/L'Hôpital/g, ""), portuguese, where);
 });
 
-test("Demo: placar do simulado e painel batem com as tentativas (calculateMetrics)", async () => {
+test("Demo: the mock exam score and dashboard match the attempts (calculateMetrics)", async () => {
   const sim = data.simulation;
   const expected = calculateMetrics(sim.questions.filter((q) => q.isCorrect !== null).map((q) => ({ isCorrect: q.isCorrect, confidence: q.confidence, result: q.result })));
   assert.deepEqual(sim.metrics, expected);
@@ -211,7 +211,7 @@ test("Demo: placar do simulado e painel batem com as tentativas (calculateMetric
 
 // ----------------------------------------------------------------- endpoints
 
-test("Demo: todos os endpoints de leitura respondem com os contratos da API", async () => {
+test("Demo: every read endpoint answers with the API contracts", async () => {
   const meta = (await call("/api/meta")).body!;
   assert.deepEqual(Object.keys(meta).sort(), ["boards", "contests", "difficulties", "disciplines", "organizations", "roles", "subtopics", "topics", "years"]);
   assert.deepEqual(meta.years, [2026, 2025, 2024, 2023]);
@@ -237,7 +237,7 @@ test("Demo: todos os endpoints de leitura respondem com os contratos da API", as
   assert.equal((await call("/api/media/audit")).body!.ok, true);
 });
 
-test("Demo: mídia por dono e binários SVG com headers seguros; 404 para IDs inexistentes", async () => {
+test("Demo: media by owner and SVG binaries with safe headers; 404 for unknown IDs", async () => {
   const listed = (await call("/api/media?owner=baseText&id=2")).body!;
   assert.deepEqual(listed.images.map((image: any) => image.id), [9002]);
   assert.deepEqual(Object.keys(listed.images[0]).sort(), ["altText", "id", "mimeType", "originalName", "sizeBytes", "sortOrder"]);
@@ -261,7 +261,7 @@ test("Demo: mídia por dono e binários SVG com headers seguros; 404 para IDs in
   assert.equal(missing.body!.error, "Image not found.");
 });
 
-test("Demo: filtros reais do Banco e da Prática (busca sem acento, #ID, cadastros, contagem, sessão e lote)", async () => {
+test("Demo: real Bank and Practice filters (accent-insensitive search, #ID, catalog, count, session and batch)", async () => {
   const ids = async (query: string) => ((await call(`/api/questions?${query}`)).body!.questions as Array<{ id: number }>).map((q) => q.id).sort((a, b) => a - b);
   assert.deepEqual(await ids("q=D%C3%8DJKSTRA%20negative"), [103, 104]);
   assert.deepEqual(await ids("q=%23110"), [110]);
@@ -291,7 +291,7 @@ test("Demo: filtros reais do Banco e da Prática (busca sem acento, #ID, cadastr
   assert.equal((await call("/api/questions?random=1&review=1&count=1&disciplineIds=")).body!.total > 0, true);
 });
 
-test("Demo: POST /api/attempts corrige na hora (resultado, gabarito, resolução) sem gravar", async () => {
+test("Demo: POST /api/attempts grades immediately (result, answer key, solution) without saving", async () => {
   const answer = async (body: Record<string, unknown>) => call("/api/attempts", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
   const right = await answer({ questionId: 115, selectedOption: "c", confidence: "Seguro" });
   assert.equal(right.response.status, 201);
@@ -308,7 +308,7 @@ test("Demo: POST /api/attempts corrige na hora (resultado, gabarito, resolução
   assert.equal((await call("/api/attempts?limit=250")).body!.total, data.attempts.length, "history unchanged");
 });
 
-test("Demo (servidor): escritas recebem 403 no idioma ativo; só o workspace do navegador grava", async () => {
+test("Demo (server): writes get 403 in the active locale; only the browser workspace saves", async () => {
   const writes: Array<[string, string]> = [
     ["POST", "/api/questions"], ["PATCH", "/api/questions/101"], ["DELETE", "/api/questions/101"], ["POST", "/api/questions/bulk"],
     ["POST", "/api/media"], ["PATCH", "/api/media/9001"], ["DELETE", "/api/media/9001"], ["POST", "/api/media/order"],
@@ -333,7 +333,7 @@ test("Demo (servidor): escritas recebem 403 no idioma ativo; só o workspace do 
 
 // ------------------------------------------------------------------- banner
 
-test("Demo: faixa no AppShell só aparece em sessão demo, com Reset demo e Exit demo (POST /auth/logout)", () => {
+test("Demo: the AppShell banner appears only in a demo session, with Reset demo and Exit demo (POST /auth/logout)", () => {
   const load = createUiLoader({
     "next/navigation": { usePathname: () => "/" },
     "next-themes": { useTheme: () => ({ theme: "light", setTheme: () => {} }) },

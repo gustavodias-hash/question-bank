@@ -35,7 +35,7 @@ function fixture() {
   return { request: fixtureModule.exports.proxyDomainRequest, calls, env, unauthorized: () => {user = false;}, failWorker: () => {workerStatus = 401;}, asRole: (value: string | undefined) => {role = value;} };
 }
 
-test("adapter encaminha pelo Service Binding sem repassar credenciais do navegador", async () => {
+test("adapter forwards through the Service Binding without passing on browser credentials", async () => {
   const f = fixture();
   const response = await f.request(new Request("https://banco-questoes.example.workers.dev/api/questions?page=2", {
     method:"POST", headers:{"content-type":"application/json",origin:"https://banco-questoes.example.workers.dev",authorization:"Bearer browser-token","x-browser-authorization":"browser-token"},
@@ -54,7 +54,7 @@ test("adapter encaminha pelo Service Binding sem repassar credenciais do navegad
   assert.doesNotMatch(payload, /secret-only-on-server/);
 });
 
-test("adapter bloqueia visitantes, configuração ausente e falha fechada do Worker", async () => {
+test("adapter blocks visitors and missing configuration, and a Worker failure is closed", async () => {
   const guest = fixture(); guest.unauthorized();
   assert.equal((await guest.request(new Request("https://site.qa/api/meta"))).status, 401);
   assert.equal(guest.calls.length, 0);
@@ -74,7 +74,7 @@ test("adapter bloqueia visitantes, configuração ausente e falha fechada do Wor
   assert.doesNotMatch(await response.text(), /secret-only-on-server/);
 });
 
-test("adapter usa Worker HTTP em loopback somente quando o próprio pedido chega por loopback", async () => {
+test("adapter uses the HTTP Worker on loopback only when the request itself arrives over loopback", async () => {
   const local = fixture();
   local.env.BANCO_QUESTOES_API_URL = "http://127.0.0.1:8787/";
   assert.equal((await local.request(new Request("http://localhost:5173/api/meta"))).status, 200);
@@ -95,7 +95,7 @@ test("adapter usa Worker HTTP em loopback somente quando o próprio pedido chega
   }
 });
 
-test("adapter: sessão demo nunca chega ao API Worker (zero chamadas) e responde pela camada demo", async () => {
+test("adapter: a demo session never reaches the API Worker (zero calls) and is answered by the demo layer", async () => {
   const demo = fixture(); demo.asRole("demo");
   // Even a fully configured Site (binding, secret and a loopback URL) must not be used.
   demo.env.BANCO_QUESTOES_API_URL = "http://127.0.0.1:8787/";
@@ -125,7 +125,7 @@ test("adapter: sessão demo nunca chega ao API Worker (zero chamadas) e responde
   assert.equal(demo.calls.length, 0);
 });
 
-test("adapter: o interceptador local do navegador só é montado em sessão demo (owner nunca)", async () => {
+test("adapter: the local browser interceptor is mounted only in a demo session (never for the owner)", async () => {
   const load = createUiLoader({
     "next/navigation": { usePathname: () => "/" },
     "next-themes": { useTheme: () => ({ theme: "light", setTheme: () => {} }) },
@@ -142,7 +142,7 @@ test("adapter: o interceptador local do navegador só é montado em sessão demo
   assert.match(renderToStaticMarkup(createElement(AppShell as (props: { demoMode?: boolean; children?: unknown }) => ReturnType<typeof AppShell>, { demoMode: true }, "Content")), /data-demo-reset/);
 });
 
-test("adapter: papel ausente ou inesperado falha fechado para a camada demo", async () => {
+test("adapter: a missing or unexpected role fails closed to the demo layer", async () => {
   for (const role of [undefined, "", "admin", "Owner"]) {
     const f = fixture(); f.asRole(role);
     const response = await f.request(new Request("https://site.qa/api/questions", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }));

@@ -44,7 +44,7 @@ async function newQuestion(call: ReturnType<typeof workspace>["call"], overrides
   });
 }
 
-test("Workspace local: primeira visita semeia o acervo inicial, igual ao do servidor", async () => {
+test("Local workspace: the first visit seeds the initial bank, the same as the server one", async () => {
   const { call, storage } = workspace();
   assert.equal(await storage.loadState(), null);
   const bank = (await call("/api/questions?page=1&pageSize=50")).body!;
@@ -54,7 +54,7 @@ test("Workspace local: primeira visita semeia o acervo inicial, igual ao do serv
   assert.equal(saved.attempts.length, createDemoState(NOW).attempts.length);
 });
 
-test("Workspace local: Prática grava a tentativa e atualiza Dashboard, Histórico, Estatísticas, Caderno e Revisão", async () => {
+test("Local workspace: Practice saves the attempt and updates Dashboard, History, Analytics, Notebook and Review", async () => {
   const { call } = workspace();
   const before = {
     dashboard: (await call("/api/dashboard")).body!,
@@ -81,7 +81,7 @@ test("Workspace local: Prática grava a tentativa e atualiza Dashboard, Históri
   assert.equal(detail.attemptCount, createDemoState(NOW).attempts.filter((attempt) => attempt.questionId === 103).length + 1);
 });
 
-test("Workspace local: CRUD de questões (criar, editar com regrade, duplicar, excluir com impacto)", async () => {
+test("Local workspace: question CRUD (create, edit with regrade, duplicate, delete with impact)", async () => {
   const { call } = workspace();
   const created = await newQuestion(call);
   assert.equal(created.status, 201);
@@ -124,7 +124,7 @@ test("Workspace local: CRUD de questões (criar, editar com regrade, duplicar, e
   assert.doesNotMatch(invalid.body!.error, PORTUGUESE, "server messages are translated in English");
 });
 
-test("Workspace local: Configurações (8 cadastros), textos-base, revisão e limpeza do histórico", async () => {
+test("Local workspace: Settings (8 catalogs), passages, review and history cleanup", async () => {
   const { call } = workspace();
   const settings = (await call("/api/settings/entities")).body!;
   const discipline = settings.entities.find((entry: any) => entry.kind === "discipline");
@@ -171,7 +171,7 @@ test("Workspace local: Configurações (8 cadastros), textos-base, revisão e li
   assert.equal((await call("/api/attempts?limit=250")).body!.total, 0);
 });
 
-test("Workspace local: imagens enviadas ficam no armazenamento local (upload, binário, descrição, ordem, exclusão)", async () => {
+test("Local workspace: uploaded images stay in local storage (upload, binary, description, order, deletion)", async () => {
   const { call, storage } = workspace();
   const upload = async (name: string) => {
     const form = new FormData();
@@ -205,7 +205,7 @@ test("Workspace local: imagens enviadas ficam no armazenamento local (upload, bi
   assert.equal(builtIn.response.headers.get("content-type"), "image/svg+xml");
 });
 
-test("Workspace local: simulado de ponta a ponta (criar, responder, finalizar com métricas, excluir)", async () => {
+test("Local workspace: mock exam end to end (create, answer, finish with metrics, delete)", async () => {
   const { call } = workspace();
   const historyBefore = (await call("/api/attempts?limit=250")).body!.total as number;
   const meta = (await call("/api/meta")).body!;
@@ -243,7 +243,7 @@ test("Workspace local: simulado de ponta a ponta (criar, responder, finalizar co
   assert.equal((await call(`/api/simulations/${id}`)).status, 404);
 });
 
-test("Workspace local: importação de texto vira candidatas e, revisadas, questões do workspace", async () => {
+test("Local workspace: a text import becomes candidates and, once reviewed, workspace questions", async () => {
   const { call } = workspace();
   const text = [
     "QUESTÃO 1",
@@ -277,7 +277,7 @@ test("Workspace local: importação de texto vira candidatas e, revisadas, quest
   assert.equal((await call("/api/questions?page=1&pageSize=50")).body!.total, 16);
 });
 
-test("Workspace local: persiste ao reabrir o armazenamento; outro navegador começa limpo; Reset restaura", async () => {
+test("Local workspace: persists when the storage is reopened; another browser starts clean; Reset restores", async () => {
   const shared = createMemoryStorage();
   const tabA = workspace(shared);
   const created = await newQuestion(tabA.call);
@@ -297,27 +297,27 @@ test("Workspace local: persiste ao reabrir o armazenamento; outro navegador come
   assert.equal((await tabA.call("/api/attempts?limit=250")).body!.total, createDemoState(NOW).attempts.length);
 });
 
-test("Workspace local: estado de versão desconhecida ou corrompido é ressemeado", async () => {
+test("Local workspace: a state with an unknown version or corrupted is reseeded", async () => {
   const storage = createMemoryStorage();
   await storage.saveState({ version: 999, questions: "broken" });
   const { call } = workspace(storage);
   assert.equal((await call("/api/questions?page=1&pageSize=50")).body!.total, 15);
 });
 
-test("Workspace local: escritas simultâneas na mesma aba são serializadas (nada se perde)", async () => {
+test("Local workspace: simultaneous writes in the same tab are serialized (nothing is lost)", async () => {
   const { call } = workspace();
   const before = (await call("/api/attempts?limit=250")).body!.total as number;
   await Promise.all(Array.from({ length: 6 }, () => call("/api/attempts", { method: "POST", json: { questionId: 102, selectedOption: "A", confidence: "Chute" } })));
   assert.equal((await call("/api/attempts?limit=250")).body!.total, before + 6);
 });
 
-test("Workspace local: mensagens em pt-BR quando o idioma ativo é português", async () => {
+test("Local workspace: messages in pt-BR when the active locale is Portuguese", async () => {
   const { call } = workspace(createMemoryStorage(), "pt-BR");
   const missing = await call("/api/questions/9999");
   assert.equal(missing.body!.error, "Questão não encontrada.");
 });
 
-test("Interceptador: só /api/* da própria origem; data:, blob:, outras origens e páginas passam direto", async () => {
+test("Interceptor: only same-origin /api/*; data:, blob:, other origins and pages pass through", async () => {
   const location = { href: `${SITE}/practice`, origin: SITE };
   assert.equal(isLocalApiRequest("/api/questions", location), true);
   assert.equal(isLocalApiRequest(`${SITE}/api/meta`, location), true);
@@ -343,13 +343,13 @@ test("Interceptador: só /api/* da própria origem; data:, blob:, outras origens
   assert.equal(network.at(-1), "/api/meta", "after uninstall everything goes to the network again");
 });
 
-test("Armazenamento: sem IndexedDB (ou se abrir falhar) cai para memória", async () => {
+test("Storage: without IndexedDB (or if opening fails) it falls back to memory", async () => {
   assert.equal((await openDemoStorage(undefined)).kind, "memory");
   const broken = { open: () => { throw new Error("blocked"); } } as unknown as IDBFactory;
   assert.equal((await openDemoStorage(broken)).kind, "memory");
 });
 
-test("Workspace local: histórico de tentativas separa não respondidas e já respondidas, como o Worker", async () => {
+test("Local workspace: attempt history separates unanswered and already answered, like the Worker", async () => {
   const { call } = workspace();
   const count = async (history: string) => (await call(`/api/questions?count=1${history ? `&history=${history}` : ""}`)).body!.total as number;
   const all = await count(""), unanswered = await count("unanswered"), answered = await count("answered");
@@ -370,7 +370,7 @@ test("Workspace local: histórico de tentativas separa não respondidas e já re
   assert.equal(invalid.body!.error, "Invalid attempt history filter.");
 });
 
-test("Workspace local: simulado com answeredOnly sorteia só questões já respondidas e recusa os dois filtros juntos", async () => {
+test("Local workspace: a mock exam with answeredOnly draws only answered questions and refuses both filters together", async () => {
   const { call } = workspace();
   const meta = (await call("/api/meta")).body!;
   const answeredIds = new Set(createDemoState(NOW).attempts.map((attempt) => attempt.questionId));
@@ -385,7 +385,7 @@ test("Workspace local: simulado com answeredOnly sorteia só questões já respo
   assert.ok(detail.questions.every((item: any) => answeredIds.has(item.id)));
 });
 
-test("Workspace local: fila longa (ids) e vistas (exclude) servem a última questão, como o Worker", async () => {
+test("Local workspace: a long queue (ids) and seen questions (exclude) serve the last question, like the Worker", async () => {
   const { call } = workspace();
   const all = ((await call("/api/questions?pageSize=100")).body!.questions as Array<{ id: number; status: string; answerKey: string | null }>)
     .filter((question) => question.status === "Ativa").map((question) => question.id);
@@ -396,7 +396,7 @@ test("Workspace local: fila longa (ids) e vistas (exclude) servem a última ques
   assert.equal(last.body!.question.id, all.at(-1));
 });
 
-test("Workspace local: importação recusa mais de 40 questões por requisição antes de gravar, como o Worker", async () => {
+test("Local workspace: an import refuses more than 40 questions per request before saving, like the Worker", async () => {
   const { call } = workspace(createMemoryStorage(), "pt-BR");
   const question = (n: number) => `# QUESTÃO ${n}\nDISCIPLINA: Algorithms\nEnunciado local ${n}\nA) Sim\nB) Não\nGABARITO: A`;
   const text = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => question(from + i)).join("\n\n");

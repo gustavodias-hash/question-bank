@@ -89,7 +89,7 @@ const questionRoute="app/api/questions/[id]/route.ts";
 const entityRoute="app/api/settings/entities/route.ts";
 const block=(n:number,extra="")=>`# QUESTÃO ${n}\nDISCIPLINA: QA\n${extra}\nEnunciado QA ${n}\nA) Certo\nB) Errado\nGABARITO: A`;
 
-test("renomear texto-base atualiza só o título e preserva ID, conteúdo, duas questões, histórico e imagens",async(t)=>{
+test("renaming a passage updates only the title and preserves the ID, content, two questions, history and images",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");
   const first=await f.question(d,{statement:"Questão um",baseTextTitle:"Título anterior",baseTextContent:"Conteúdo compartilhado — α"});
   const id=first.baseTextId!;
@@ -138,7 +138,7 @@ test("renomear texto-base atualiza só o título e preserva ID, conteúdo, duas 
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("importação confirmada mostra o título definitivo atual sem alterar o staging",async(t)=>{
+test("a confirmed import shows the current final title without changing staging",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity("discipline","QA");
   const imp=await f.imported("# TEXTO-BASE 1\nTexto compartilhado.\n"+block(1,"TEXTO-BASE: 1"));
   const candidate=imp.candidates[0];
@@ -153,7 +153,7 @@ test("importação confirmada mostra o título definitivo atual sem alterar o st
   assert.deepEqual(f.sqlite.prepare("SELECT title,content FROM import_base_texts WHERE import_id=?").get(imp.id),original);
 });
 
-test("revisão resolve nomes editados, remove IDs antigos e atualiza pendências",async(t)=>{
+test("review resolves edited names, removes old IDs and updates pending items",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity('discipline','QA');
   const oldBoard=await f.entity('board','Banca antiga'), newBoard=await f.entity('board','Banca nova');
   const imp=await f.imported(block(1,'BANCA: Banca antiga\nASSUNTO: Assunto ausente\nDIFICULDADE: Especial'));
@@ -175,7 +175,7 @@ test("revisão resolve nomes editados, remove IDs antigos e atualiza pendências
   assert.equal(f.sqlite.prepare('SELECT year FROM questions').get()?.year,2036);
 });
 
-test("alterar o pai salva nova pendência no pai correto e não duplica entidade existente",async(t)=>{
+test("changing the parent saves a new pending item in the right parent and does not duplicate an existing entity",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const first=await f.entity('discipline','QA'),second=await f.entity('discipline','Outro');
   await f.entity('topic','Tema',first);
   const imp=await f.imported(block(1,'ASSUNTO: Tema\nSUBASSUNTO: Parte'));
@@ -192,7 +192,7 @@ test("alterar o pai salva nova pendência no pai correto e não duplica entidade
   assert.deepEqual(f.sqlite.prepare('PRAGMA foreign_key_check').all(),[]);
 });
 
-test("validações de opções, origem, comentário, status e anuladas são uniformes",async(t)=>{
+test("validation of options, source, comment, status and annulled questions is uniform",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const disciplineId=await f.entity('discipline','QA');
   const q=await f.question(disciplineId);const imp=await f.imported(block(2)),c=imp.candidates[0];
   const routes=[['app/api/questions/route.ts','POST',undefined,{...q}], [questionRoute,'PATCH',q.id,{...q}], [candidateRoute,'PATCH',c.id,{...c}]] as const;
@@ -209,7 +209,7 @@ test("validações de opções, origem, comentário, status e anuladas são unif
   assert.equal(stored?.status,'Anulada');assert.equal(stored?.answer_key,null);
 });
 
-test("lote com ano inválido não grava staging e linhas de conteúdo não são anos",async(t)=>{
+test("a batch with an invalid year saves no staging, and content lines are not years",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity('discipline','QA');
   const result=await f.call('app/api/imports/route.ts','POST',{items:[{text:block(1)},{text:block(2,'**ANO: 20366**')}]});
   assert.equal(result.status,400);assert.match(result.body.error,/ano inválido/);
@@ -218,7 +218,7 @@ test("lote com ano inválido não grava staging e linhas de conteúdo não são 
   assert.equal(imp.candidates[0].year,null);assert.match(imp.candidates[0].statement,/ANO: campo/);
 });
 
-test("reimportação preparada antes da primeira confirmação exige decisão atualizada",async(t)=>{
+test("a reimport prepared before the first confirmation requires an updated decision",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity('discipline','QA');
   const a=await f.imported(block(1)),b=await f.imported(block(1));
   for(const imp of [a,b])assert.equal((await f.call(candidateRoute,'PATCH',imp.candidates[0],imp.candidates[0].id)).status,200);
@@ -231,7 +231,7 @@ test("reimportação preparada antes da primeira confirmação exige decisão at
   assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM questions').get()?.n,1);
 });
 
-test("mídia promovida continua visível na revisão de texto-base compartilhado",async(t)=>{
+test("promoted media stay visible in the review of a shared passage",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity('discipline','QA');
   const imp=await f.imported('# TEXTO-BASE 1\nTexto comum.\n'+block(1,'TEXTO-BASE: 1')+'\n'+block(2,'TEXTO-BASE: 1'));
   const c=imp.candidates[0],base=imp.baseTexts[0];
@@ -245,7 +245,7 @@ test("mídia promovida continua visível na revisão de texto-base compartilhado
   assert.equal(f.sqlite.prepare('SELECT COUNT(*) AS n FROM media_assets').get()?.n,2);
 });
 
-test("simulado em andamento expõe impacto e exclui respostas próprias sem apagar a questão",async(t)=>{
+test("a mock exam in progress exposes the impact and deletes its own answers without deleting the question",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");const question=await f.question(d);
   const created=await f.call("app/api/simulations/route.ts","POST",{allocations:[{disciplineId:d,quantity:1}],filters:{sourceMode:"all"},title:"QA_Simulado"});
   assert.equal(created.status,201,JSON.stringify(created.body));const id=created.body.simulationId,route="app/api/simulations/[id]/route.ts";
@@ -268,7 +268,7 @@ test("simulado em andamento expõe impacto e exclui respostas próprias sem apag
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("simulado finalizado remove só seu histórico e falha transacional não deixa estado parcial",async(t)=>{
+test("a finished mock exam removes only its own history, and a transaction failure leaves no partial state",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");const question=await f.question(d);
   const created=await f.call("app/api/simulations/route.ts","POST",{allocations:[{disciplineId:d,quantity:1}],filters:{sourceMode:"all"}});
   const id=created.body.simulationId,route="app/api/simulations/[id]/route.ts";
@@ -289,7 +289,7 @@ test("simulado finalizado remove só seu histórico e falha transacional não de
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("histórico de simulados pagina além de 100 sem repetir nem perder itens",async(t)=>{
+test("mock exam history paginates beyond 100 without repeating or losing items",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");await f.question(d);
   // Isolated fixture creates lightweight rows; production data is untouched.
   for(let i=0;i<105;i++)f.sqlite.prepare("INSERT INTO simulations(title) VALUES (?)").run(`QA_${i}`);
@@ -302,7 +302,7 @@ test("histórico de simulados pagina além de 100 sem repetir nem perder itens",
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("Histórico exclui seleção, filtro e todos sem afetar outras tentativas",async(t)=>{
+test("History deletes selection, filter and all without affecting other attempts",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const first=await f.entity("discipline","QA");const second=await f.entity("discipline","QA dois");
   const a=await f.question(first),b=await f.question(first),c=await f.question(second);
   const route="app/api/attempts/route.ts";
@@ -317,7 +317,7 @@ test("Histórico exclui seleção, filtro e todos sem afetar outras tentativas",
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("exclusão permanente da questão apresenta impacto e mantém outros itens do simulado",async(t)=>{
+test("permanent question deletion shows the impact and keeps the other mock exam items",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");const a=await f.question(d),b=await f.question(d);
   assert.equal((await f.call("app/api/attempts/route.ts","POST",{questionId:a.id,selectedOption:"A",confidence:"Seguro"})).status,201);
   const sim=await f.call("app/api/simulations/route.ts","POST",{allocations:[{disciplineId:d,quantity:2}],filters:{sourceMode:"all"}});
@@ -341,7 +341,7 @@ test("exclusão permanente da questão apresenta impacto e mantém outros itens 
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("exclusão física de questão manual remove opções e marcação sem afetar disciplinas",async(t)=>{
+test("physical deletion of a manual question removes options and mark without affecting subjects",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");const q=await f.question(d);
   f.sqlite.prepare("INSERT INTO question_review_marks(question_id) VALUES (?)").run(q.id);
   f.sqlite.prepare("INSERT INTO question_transcription_audits(question_id,field) VALUES (?,'statement')").run(q.id);
@@ -353,7 +353,7 @@ test("exclusão física de questão manual remove opções e marcação sem afet
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("questões importadas removem staging exclusivo e preservam texto-base e import compartilhados",async(t)=>{
+test("imported questions remove exclusive staging and preserve the shared passage and import",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity("discipline","QA");
   const imp=await f.imported("# TEXTO-BASE 1\nTexto compartilhado.\n"+block(1,"TEXTO-BASE: 1")+"\n"+block(2,"TEXTO-BASE: 1"));
   for(const c of imp.candidates)assert.equal((await f.call(candidateRoute,"PATCH",c,c.id)).status,200);
@@ -373,7 +373,7 @@ test("questões importadas removem staging exclusivo e preservam texto-base e im
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("lote misto remove somente questões permitidas e seu staging",async(t)=>{
+test("a mixed batch removes only allowed questions and their staging",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA"),manual=await f.question(d);
   const imp=await f.imported(block(3));const candidate=imp.candidates[0];
   assert.equal((await f.call(candidateRoute,"PATCH",candidate,candidate.id)).status,200);
@@ -388,7 +388,7 @@ test("lote misto remove somente questões permitidas e seu staging",async(t)=>{
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("falha transacional na exclusão mantém questão, candidata e texto-base para retry",async(t)=>{
+test("a transaction failure on deletion keeps the question, candidate and passage for a retry",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity("discipline","QA");
   const imp=await f.imported("# TEXTO-BASE 1\nTexto para rollback.\n"+block(9,"TEXTO-BASE: 1"));
   const c=imp.candidates[0];assert.equal((await f.call(candidateRoute,"PATCH",c,c.id)).status,200);
@@ -402,7 +402,7 @@ test("falha transacional na exclusão mantém questão, candidata e texto-base p
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("logs não bloqueiam Assunto e Subassunto e candidatos pendentes são preservados",async(t)=>{
+test("logs do not block Topic and Subtopic, and pending candidates are preserved",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");const topic=await f.entity("topic","Assunto QA",d);const sub=await f.entity("subtopic","Subassunto QA",topic);
   f.sqlite.prepare("INSERT INTO technical_logs(category,message,metadata) VALUES ('Configuração','QA',?)").run(JSON.stringify({kind:"subtopic",id:sub}));
   assert.equal((await f.call(entityRoute,"DELETE",undefined,undefined,`?kind=subtopic&id=${sub}`)).status,200);
@@ -419,7 +419,7 @@ test("logs não bloqueiam Assunto e Subassunto e candidatos pendentes são prese
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("Subassunto sem questão, mas vinculado a candidata, é excluído desvinculando a candidata sem apagar staging",async(t)=>{
+test("a Subtopic without questions but linked to a candidate is deleted by unlinking the candidate without deleting staging",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");const topic=await f.entity("topic","Assunto QA",d);const sub=await f.entity("subtopic","Sub QA",topic);
   const imp=await f.imported(block(1));
   f.sqlite.prepare("UPDATE import_candidates SET discipline_id=?,topic_id=?,subtopic_id=? WHERE id=?").run(d,topic,sub,imp.candidates[0].id);
@@ -432,7 +432,7 @@ test("Subassunto sem questão, mas vinculado a candidata, é excluído desvincul
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("exclusão de Subassunto com questão desvincula sem apagar e mesclagem/desativação continuam funcionais",async(t)=>{
+test("deleting a Subtopic with a question unlinks without deleting, and merge/deactivation still work",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");const topic=await f.entity("topic","Assunto QA",d);const a=await f.entity("subtopic","Sub A",topic);const b=await f.entity("subtopic","Sub B",topic);
   const q=await f.question(d,{topicId:topic,subtopicId:a});
   assert.equal((await f.call(entityRoute,"PATCH",{kind:"subtopic",id:b,action:"toggle",active:false})).status,200);
@@ -445,7 +445,7 @@ test("exclusão de Subassunto com questão desvincula sem apagar e mesclagem/des
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("falha na exclusão de Assunto reverte questão, histórico e estrutura juntos",async(t)=>{
+test("a failure deleting a Topic rolls back question, history and structure together",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");const topic=await f.entity("topic","Assunto QA",d);const q=await f.question(d,{topicId:topic});
   await f.call("app/api/attempts/route.ts","POST",{questionId:q.id,selectedOption:"A",confidence:"Seguro"});
   f.fail(/DELETE FROM topics WHERE id/);
@@ -456,7 +456,7 @@ test("falha na exclusão de Assunto reverte questão, histórico e estrutura jun
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("carregar configurações não recria categorias nem remove Trânsito",async(t)=>{
+test("loading settings neither recreates categories nor removes Trânsito",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());
   const id=await f.entity("discipline","Trânsito");
   const removed=await f.entity("discipline","Matemática");
@@ -471,7 +471,7 @@ test("carregar configurações não recria categorias nem remove Trânsito",asyn
   assert.equal(f.sqlite.prepare("SELECT active FROM disciplines WHERE id=?").get(id)?.active,0);
 });
 
-test("questão e alternativas sofrem rollback juntas em falha",async(t)=>{
+test("question and options roll back together on failure",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const discipline=await f.entity("discipline","QA");
   f.fail(/INSERT INTO question_options/);
   const result=await f.call("app/api/questions/route.ts","POST",{statement:"QA falha",disciplineId:discipline,options:f.options,answerKey:"A"});
@@ -479,7 +479,7 @@ test("questão e alternativas sofrem rollback juntas em falha",async(t)=>{
   assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM questions").get()?.n,0);
 });
 
-test("edição oficial preserva origem, auditoria e texto-base de outras questões",async(t)=>{
+test("an official edit preserves the source, audit and passage of other questions",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const discipline=await f.entity("discipline","QA");
   const first=await f.question(discipline,{sourceType:"Oficial",baseTextContent:"Texto original"});
   const second=await f.question(discipline,{baseTextId:first.baseTextId});
@@ -495,7 +495,7 @@ test("edição oficial preserva origem, auditoria e texto-base de outras questõ
   assert.equal((await f.call(questionRoute,"GET",undefined,first.id)).body.question.statement,"QA corrigida");
 });
 
-test("revisão de candidato faz rollback de texto e alternativas",async(t)=>{
+test("candidate review rolls back text and options",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity("discipline","QA");
   const imp=await f.imported(block(1));const candidate=imp.candidates[0];
   f.fail(/INSERT INTO import_candidate_options/);
@@ -506,7 +506,7 @@ test("revisão de candidato faz rollback de texto e alternativas",async(t)=>{
   assert.equal(refreshed.candidates[0].reviewState,"Pendente");
 });
 
-test("confirmação exige seleção explícita e revisão; repetição não duplica",async(t)=>{
+test("confirmation requires an explicit selection and review; repeating does not duplicate",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity("discipline","QA");
   const imp=await f.imported(block(1));const candidate=imp.candidates[0];
   assert.equal((await f.call(importRoute,"PATCH",{action:"confirm",candidateIds:[candidate.id]},imp.id)).status,409);
@@ -522,7 +522,7 @@ test("confirmação exige seleção explícita e revisão; repetição não dupl
   assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM questions").get()?.n,1);
 });
 
-test("uma revisão consulta D1 várias vezes; o limite por requisição rejeita três candidatas",async(t)=>{
+test("one review queries D1 several times; the per-request limit rejects three candidates",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity("discipline","QA");
   const imp=await f.imported([1,2,3].map((i)=>block(i)).join("\n"));
   const single=await f.call(candidateRoute,"PATCH",imp.candidates[0],imp.candidates[0].id);
@@ -535,7 +535,7 @@ test("uma revisão consulta D1 várias vezes; o limite por requisição rejeita 
   assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM questions").get()?.n,0);
 });
 
-test("falha ao confirmar não deixa questão incompleta; pendência pode ser retomada",async(t)=>{
+test("a confirmation failure leaves no incomplete question; the pending item can be resumed",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity("discipline","QA");
   const imp=await f.imported(block(1));const candidate=imp.candidates[0];
   await f.call(candidateRoute,"PATCH",candidate,candidate.id);
@@ -547,7 +547,7 @@ test("falha ao confirmar não deixa questão incompleta; pendência pode ser ret
   assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM questions").get()?.n,0);
 });
 
-test("texto-base compartilhado é criado uma única vez na confirmação",async(t)=>{
+test("a shared passage is created only once on confirmation",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity("discipline","QA");
   const imp=await f.imported("# TEXTO-BASE 1\nTexto comum.\n"+block(1,"TEXTO-BASE: TEXTO-BASE 1")+"\n"+block(2,"TEXTO-BASE: TEXTO-BASE 1"));
   for(const c of imp.candidates) assert.equal((await f.call(candidateRoute,"PATCH",c,c.id)).status,200);
@@ -557,7 +557,7 @@ test("texto-base compartilhado é criado uma única vez na confirmação",async(
   assert.equal(f.sqlite.prepare("SELECT count(DISTINCT base_text_id) AS n FROM questions").get()?.n,1);
 });
 
-test("imagens de candidata e texto-base passam ao registro definitivo sem duplicação",async(t)=>{
+test("candidate and passage images move to the final record without duplication",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity("discipline","QA");
   const imp=await f.imported("# TEXTO-BASE 1\nTexto comum.\n"+block(1,"TEXTO-BASE: TEXTO-BASE 1")+"\n"+block(2,"TEXTO-BASE: TEXTO-BASE 1"));
   const base=imp.baseTexts[0], candidate=imp.candidates[0];
@@ -582,7 +582,7 @@ test("imagens de candidata e texto-base passam ao registro definitivo sem duplic
   assert.equal(second.baseTextImages?.[0].id,first.baseTextImages?.[0].id);
 });
 
-test("falha na promoção de mídia preserva staging e não grava questão pela metade",async(t)=>{
+test("a media promotion failure preserves staging and does not save half a question",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity("discipline","QA");
   const imp=await f.imported(block(1));const candidate=imp.candidates[0];
   f.sqlite.prepare("INSERT INTO media_assets (candidate_id,object_key,original_name,mime_type,size_bytes) VALUES (?,?,?,?,?)")
@@ -594,7 +594,7 @@ test("falha na promoção de mídia preserva staging e não grava questão pela 
   assert.equal(f.sqlite.prepare("SELECT candidate_id,question_id FROM media_assets").get()?.candidate_id,candidate.id);
 });
 
-test("criar e vincular assunto em massa respeita a disciplina superior",async(t)=>{
+test("bulk create and link of a topic respects the parent subject",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity("discipline","QA");await f.entity("discipline","QA outra");
   const imp=await f.imported(block(1,"ASSUNTO: Mesmo nome")+"\n"+block(2,"ASSUNTO: Mesmo nome").replace("DISCIPLINA: QA","DISCIPLINA: QA outra"));
   const result=await f.call("app/api/import-candidates/[id]/entities/route.ts","POST",{kind:"topic",value:"Mesmo nome",applyAll:true},imp.candidates[0].id);
@@ -604,7 +604,7 @@ test("criar e vincular assunto em massa respeita a disciplina superior",async(t)
   assert.equal(next.candidates[1].missingEntities!.length,1);
 });
 
-test("candidata não cria assunto implicitamente e somente é confirmada após vínculo",async(t)=>{
+test("a candidate does not create a topic implicitly and is confirmed only after linking",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");
   const imp=await f.imported(block(1,"ASSUNTO: Inexistente"));const c=imp.candidates[0];
   assert.equal((await f.call(candidateRoute,"PATCH",c,c.id)).status,409);
@@ -619,7 +619,7 @@ test("candidata não cria assunto implicitamente e somente é confirmada após v
   assert.equal(f.sqlite.prepare("SELECT COUNT(*) AS n FROM topics").get()?.n,1);
 });
 
-test("contagem e lote de estudo respeitam disciplina, assunto e subassunto e ocultam correção",async(t)=>{
+test("study count and batch respect subject, topic and subtopic and hide the correction",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());
   const d=await f.entity("discipline","QA");const other=await f.entity("discipline","Outro");
   const topic=await f.entity("topic","Assunto",d);const sub=await f.entity("subtopic","Subassunto",topic);
@@ -638,7 +638,7 @@ test("contagem e lote de estudo respeitam disciplina, assunto e subassunto e ocu
   assert.equal(questions[0].options?.length,2);
 });
 
-test("simulado respeita a hierarquia e não repete questões entre recortes sobrepostos",async(t)=>{
+test("a mock exam respects the hierarchy and does not repeat questions across overlapping scopes",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());
   const d=await f.entity("discipline","QA");const other=await f.entity("discipline","Outra");
   const topic=await f.entity("topic","Assunto",d);const sub=await f.entity("subtopic","Subassunto",topic);
@@ -655,7 +655,7 @@ test("simulado respeita a hierarquia e não repete questões entre recortes sobr
   assert.ok(ids.every((id)=>[first.id,second.id].includes(Number(id))));
 });
 
-test("mesclagem entre assuntos de disciplinas distintas preserva a hierarquia",async(t)=>{
+test("merging topics from different subjects preserves the hierarchy",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d1=await f.entity("discipline","QA");const d2=await f.entity("discipline","QA dois");
   const a=await f.entity("topic","Assunto A",d1);const b=await f.entity("topic","Assunto B",d2);
   const sa=await f.entity("subtopic","Mesmo subassunto",a);const sb=await f.entity("subtopic","Mesmo subassunto",b);
@@ -666,7 +666,7 @@ test("mesclagem entre assuntos de disciplinas distintas preserva a hierarquia",a
   assert.equal(saved.disciplineId,d2);assert.equal(saved.topicId,b);assert.equal(saved.subtopicId,sb);
 });
 
-test("gabarito separado anulado altera status e exige nova revisão",async(t)=>{
+test("an annulled separate answer key changes the status and requires a new review",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity("discipline","QA");const imp=await f.imported(block(1));
   await f.call(candidateRoute,"PATCH",imp.candidates[0],imp.candidates[0].id);
   const result=await f.call(importRoute,"PATCH",{action:"apply-answer-key",text:"1 ANULADA\n999 A"},imp.id);
@@ -675,7 +675,7 @@ test("gabarito separado anulado altera status e exige nova revisão",async(t)=>{
   assert.equal(result.body.import.candidates[0].reviewState,"Pendente");
 });
 
-test("gabarito separado reverte registro e alterações dos candidatos em falha",async(t)=>{
+test("a separate answer key rolls back the record and candidate changes on failure",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());await f.entity("discipline","QA");
   const imp=await f.imported(block(1));
   const before=f.sqlite.prepare("SELECT count(*) AS n FROM imports").get()?.n;
@@ -688,7 +688,7 @@ test("gabarito separado reverte registro e alterações dos candidatos em falha"
   assert.equal(next.candidates[0].status,imp.candidates[0].status);
 });
 
-test("finalização de simulado reverte tudo em falha e é idempotente",async(t)=>{
+test("finishing a mock exam rolls everything back on failure and is idempotent",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");await f.question(d);
   const created=await f.call("app/api/simulations/route.ts","POST",{title:"QA",allocations:[{disciplineId:d,quantity:1}],filters:{sourceMode:"all"}});
   assert.equal(created.status,201,JSON.stringify(created.body));
@@ -707,7 +707,7 @@ test("finalização de simulado reverte tudo em falha e é idempotente",async(t)
   assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM attempts").get()?.n,1);
 });
 
-test("importação com 130 candidatas abre inteira e lote só altera IDs selecionados",async(t)=>{
+test("an import with 130 candidates opens in full, and the batch changes only the selected IDs",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");
   // One request stages at most 40 questions; stage 40+40+40+10 and gather them into one import.
   const parts:number[]=[];
@@ -725,7 +725,7 @@ test("importação com 130 candidatas abre inteira e lote só altera IDs selecio
   assert.equal((await f.call(questionRoute,"GET",undefined,b.id)).body.question.status,"Ativa");
 });
 
-test("simulado comum não inclui questões desatualizadas",async(t)=>{
+test("a regular mock exam does not include outdated questions",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");
   await f.question(d,{status:"Desatualizada"});
   const created=await f.call("app/api/simulations/route.ts","POST",{allocations:[{disciplineId:d,quantity:1}],filters:{sourceMode:"all"}});
@@ -733,7 +733,7 @@ test("simulado comum não inclui questões desatualizadas",async(t)=>{
   assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM simulations").get()?.n,0);
 });
 
-test("lote parcialmente concluído identifica sucessos e mantém a pendência",async(t)=>{
+test("a partially completed batch identifies successes and keeps the pending item",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");
   const old=await f.question(d,{sourceType:"Oficial",statement:"Questão que já possui conteúdo protegido"});
   const imp=await f.imported(block(1)+"\n"+block(2));
@@ -746,14 +746,14 @@ test("lote parcialmente concluído identifica sucessos e mantém a pendência",a
   assert.equal((await f.call(questionRoute,"GET",undefined,old.id)).body.question.statement,old.statement);
 });
 
-test("tentativa com alternativa inexistente não contamina o histórico",async(t)=>{
+test("an attempt with a nonexistent option does not contaminate the history",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");const q=await f.question(d);
   const result=await f.call("app/api/attempts/route.ts","POST",{questionId:q.id,selectedOption:"Z",confidence:"Seguro"});
   assert.equal(result.status,400);
   assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM attempts").get()?.n,0);
 });
 
-test("cadastro e edição aceitam questão sem gabarito",async(t)=>{
+test("creating and editing accept a question without an answer key",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");
   const q=await f.question(d,{answerKey:"",status:"Sem gabarito"});
   assert.equal(q.answerKey,null);
@@ -762,7 +762,7 @@ test("cadastro e edição aceitam questão sem gabarito",async(t)=>{
   assert.equal(saved.body.question.answerKey,null);
 });
 
-test("falha na criação não deixa simulado vazio",async(t)=>{
+test("a creation failure leaves no empty mock exam",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const d=await f.entity("discipline","QA");await f.question(d);
   f.fail(/INSERT INTO simulation_questions/);
   const result=await f.call("app/api/simulations/route.ts","POST",{allocations:[{disciplineId:d,quantity:1}],filters:{sourceMode:"all"}});
@@ -770,7 +770,7 @@ test("falha na criação não deixa simulado vazio",async(t)=>{
   assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM simulations").get()?.n,0);
 });
 
-test("Resolver distribui sessão aleatória entre disciplinas sem repetir questões",async(t)=>{
+test("Practice distributes a random session across subjects without repeating questions",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const a=await f.entity("discipline","QA A");const b=await f.entity("discipline","QA B");
   await f.question(a,{statement:"A1"});const bQuestions:Question[]=[];
   for(let n=1;n<=4;n++)bQuestions.push(await f.question(b,{statement:`B${n}`}));
@@ -787,7 +787,7 @@ test("Resolver distribui sessão aleatória entre disciplinas sem repetir quest�
   assert.equal(all.status,200,JSON.stringify(all.body));assert.ok(all.body.ids.every((id)=>bQuestions.some((q)=>q.id===id)));
 });
 
-test("Resolver aceita assuntos de pais diferentes e rejeita hierarquia inválida",async(t)=>{
+test("Practice accepts topics with different parents and rejects an invalid hierarchy",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const a=await f.entity("discipline","QA A");const b=await f.entity("discipline","QA B");
   const ta=await f.entity("topic","Assunto A",a);const tb=await f.entity("topic","Assunto B",b);
   const sa=await f.entity("subtopic","Parte A",ta);const sb=await f.entity("subtopic","Parte B",tb);
@@ -799,7 +799,7 @@ test("Resolver aceita assuntos de pais diferentes e rejeita hierarquia inválida
   assert.equal((await f.call(path,"GET",undefined,undefined,`?random=1&count=1&disciplineIds=${a},${b}&topicIds=${ta}&subtopicIds=${sb}`)).status,400);
 });
 
-test("Simulado automático compensa disciplina curta e relatório preserva disciplinas",async(t)=>{
+test("an automatic Mock exam compensates for a short subject and the report preserves subjects",async(t)=>{
   const f=fixture();t.after(()=>f.sqlite.close());const a=await f.entity("discipline","QA A");const b=await f.entity("discipline","QA B");
   await f.question(a);for(let n=0;n<3;n++)await f.question(b);
   const path="app/api/simulations/route.ts",body={mode:"automatic",disciplineIds:[a,b],quantity:4,filters:{sourceMode:"all"}};
@@ -813,7 +813,7 @@ test("Simulado automático compensa disciplina curta e relatório preserva disci
   assert.deepEqual(f.sqlite.prepare("PRAGMA foreign_key_check").all(),[]);
 });
 
-test("staging: 40 questões em um documento ou em 10 documentos cabem no orçamento de consultas do D1 Free",async(t)=>{
+test("staging: 40 questions in one document or in 10 documents fit the D1 Free query budget",async(t)=>{
   const { stagingQueryBudget, MAX_STAGED_QUESTIONS } = await import("../lib/import-batch.ts");
   const f=fixture();t.after(()=>f.sqlite.close());
   const text=(from:number,count:number)=>"# TEXTO-BASE 1\nTexto compartilhado.\n"+Array.from({length:count},(_,i)=>block(from+i,"TEXTO-BASE: 1")).join("\n");

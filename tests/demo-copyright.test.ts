@@ -15,7 +15,7 @@ function assertOriginal(text: string, label: string) {
   assert.doesNotMatch(text, THIRD_PARTY, label);
 }
 
-test("Modo demo: dataset, figuras e código do demo são originais e não citam material privado", () => {
+test("Demo mode: the demo dataset, figures and code are original and do not cite private material", () => {
   for (const file of readdirSync("lib/demo").filter((name) => name.endsWith(".ts"))) {
     assertOriginal(readFileSync(`lib/demo/${file}`, "utf8"), `lib/demo/${file}`);
   }
@@ -35,6 +35,6 @@ test("Modo demo: dataset, figuras e código do demo são originais e não citam 
   }
 });
 
-test("Modo demo: as pastas privadas ficam fora do Git", () => {
+test("Demo mode: the private folders stay out of Git", () => {
   assert.match(readFileSync(".gitignore", "utf8"), /^\/\*-private\/$/m);
 });

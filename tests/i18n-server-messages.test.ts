@@ -32,7 +32,7 @@ function sample(template: string) {
     .replace(/\$\{[^}]+\}/g, "3");
 }
 
-test("i18n servidor: toda mensagem em português da API tem tradução para inglês", () => {
+test("i18n server: every Portuguese API message has an English translation", () => {
   const missing: string[] = [];
   for (const file of SOURCES.flatMap(files)) {
     const lines = readFileSync(file, "utf8").split(/\r?\n/);
@@ -50,7 +50,7 @@ test("i18n servidor: toda mensagem em português da API tem tradução para ingl
   assert.deepEqual(missing, [], `Mensagens sem tradução em lib/i18n/server-messages.ts:\n${missing.join("\n")}`);
 });
 
-test("i18n servidor: traduz mensagens, templates e impacto só em inglês e só em campos de mensagem", () => {
+test("i18n server: translates messages, templates and impact only in English and only in message fields", () => {
   assert.equal(localizeMessage("Questão não encontrada.", "en"), "Question not found.");
   assert.equal(localizeMessage("Questão não encontrada.", "pt-BR"), "Questão não encontrada.");
   assert.equal(localizeMessage("Questão #42 excluída permanentemente.", "en"), "Question #42 permanently deleted.");
