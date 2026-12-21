@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useI18n } from "@/components/providers/i18n-provider";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Button } from "@/components/ui/button";
 import { REAUTH_EVENT, type ReauthDetail } from "@/lib/api-fetch";
 
 /** Explains why a destructive action was refused and goes to a new sign-in that returns to this same screen. */
@@ -26,7 +27,8 @@ export function ReauthDialog() {
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>{t.shell.reauthCancel}</AlertDialogCancel>
-          <AlertDialogAction asChild><a href={href}>{t.shell.reauthConfirm}</a></AlertDialogAction>
+          {/* Not AlertDialogAction: it closes the dialog on click, which removes the link before the browser follows it. */}
+          <Button asChild><a href={href}>{t.shell.reauthConfirm}</a></Button>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>
