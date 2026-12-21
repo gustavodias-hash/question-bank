@@ -14,6 +14,8 @@ const eslintConfig = defineConfig([
     "next-env.d.ts",
     // Private, git-ignored local scripts.
     "*-private/**",
+    // Bundles that `wrangler dev` writes next to each Wrangler config.
+    "**/.wrangler/**",
   ]),
   {
     files: ["components/ui/**/*.{ts,tsx}", "hooks/use-mobile.ts"],

@@ -24,7 +24,12 @@ export default defineConfig(async () => {
   return {
     server: {
       ...(managedLinux ? { host: "0.0.0.0", allowedHosts: ["terminal.local"] } : {}),
-      ...(isCodexSeatbeltSandbox ? { watch: { useFsEvents: false, usePolling: true } } : {}),
+      watch: {
+        // The pnpm store and local Worker state hold tens of thousands of files
+        // that never affect the Site; watching them stalls the dev server.
+        ignored: ["**/.sites-runtime/**", "**/.wrangler/**", "**/.next/**", "**/worker/dist/**"],
+        ...(isCodexSeatbeltSandbox ? { useFsEvents: false, usePolling: true } : {}),
+      },
     },
     plugins: [
       vinext(),
