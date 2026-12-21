@@ -69,6 +69,12 @@ test("the private Worker integrates D1, domain rules, batch and R2 without publi
   const meta = await (await invoke("meta")).json() as { disciplines: Array<{id:number}> };
   assert.equal(meta.disciplines.length, 5);
 
+  // Read routes with grouped or compound SQL: D1 is stricter than node:sqlite (5 terms per compound SELECT).
+  for (const path of ["settings/entities", "dashboard", "statistics?period=30d", "review?limit=250", "base-texts?summary=1", "simulations", "imports", "classifications", "questions?q=qa"]) {
+    const read = await invoke(path);
+    assert.equal(read.status, 200, `${path}: ${await read.clone().text()}`);
+  }
+
   const created = await invoke("questions", "POST", {
     statement: "QA descartável — Worker", disciplineId: meta.disciplines[0].id,
     options: [{ label: "A", content: "Certo", position: 0 }, { label: "B", content: "Errado", position: 1 }],

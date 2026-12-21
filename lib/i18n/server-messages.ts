@@ -261,7 +261,6 @@ const EXACT: Array<[string, string]> = [
   ["Um subassunto não pertence aos filtros selecionados.", "A subtopic does not belong to the selected filters."],
   ["Sessão inválida.", "Invalid session."],
   ["Há menos questões disponíveis que a quantidade solicitada.", "There are fewer questions available than requested."],
-  ["A disponibilidade mudou. Consulte novamente antes de iniciar.", "Availability changed. Check again before starting."],
   ["Não foi possível carregar o banco de questões.", "Could not load the question bank."],
   ["Informe disciplina, enunciado e pelo menos duas alternativas.", "Enter a subject, the question text and at least two options."],
   ["O gabarito deve corresponder a uma das alternativas.", "The answer key must match one of the options."],

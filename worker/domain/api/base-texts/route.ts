@@ -17,7 +17,7 @@ export async function GET(request:NextRequest){
       const page=Math.max(1,Math.floor(Number(request.nextUrl.searchParams.get("page"))||1));
       if(!Number.isSafeInteger(page))return NextResponse.json({error:"Página inválida."},{status:400});
       const total=Number((await db.prepare("SELECT COUNT(*) AS count FROM base_texts").first<{count:number}>())?.count??0);
-      const rows=await db.prepare("SELECT bt.id,bt.title,(SELECT COUNT(*) FROM questions q WHERE q.base_text_id=bt.id) AS questionCount,(SELECT COUNT(*) FROM media_assets m WHERE m.base_text_id=bt.id AND m.state='active') AS imageCount FROM base_texts bt ORDER BY bt.created_at DESC,bt.id DESC LIMIT 50 OFFSET ?").bind((page-1)*50).all();
+      const rows=await db.prepare("SELECT bt.id,bt.title,(SELECT COUNT(*) FROM questions q WHERE q.base_text_id=bt.id) AS questionCount,(SELECT COUNT(*) FROM media_assets m WHERE m.base_text_id=bt.id AND m.state='active') AS imageCount FROM (SELECT id,title,created_at FROM base_texts ORDER BY created_at DESC,id DESC LIMIT 50 OFFSET ?) bt ORDER BY bt.created_at DESC,bt.id DESC").bind((page-1)*50).all();
       return NextResponse.json({baseTexts:rows.results??[],total,page});
     }
     const rows=await db.prepare(`SELECT bt.id,bt.title,bt.content,(SELECT COUNT(*) FROM questions q WHERE q.base_text_id=bt.id) AS questionCount FROM base_texts bt ORDER BY bt.created_at DESC,bt.id DESC LIMIT 500`).all();return NextResponse.json({baseTexts:rows.results??[]});

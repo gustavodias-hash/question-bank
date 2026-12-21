@@ -22,7 +22,7 @@ export async function POST(request: NextRequest, context: RouteContext) {
       return NextResponse.json({ error:"Entidade inválida." }, { status:400 });
     }
     const db = getD1();
-    const candidate = await db.prepare("SELECT * FROM import_candidates WHERE id=?").bind(id).first<Record<string,unknown>>();
+    const candidate = await db.prepare("SELECT import_id,review_state,missing_entities_json,discipline_id,topic_id FROM import_candidates WHERE id=?").bind(id).first<Record<string,unknown>>();
     if (!candidate) return NextResponse.json({ error:"Candidato não encontrado." }, { status:404 });
     if (!["Pendente", "Revisada"].includes(String(candidate.review_state))) {
       return NextResponse.json({error:"Este candidato não está mais em revisão."},{status:409});

@@ -9,6 +9,15 @@ import type {
 
 type SimulationRow = Record<string, unknown>;
 
+const summaryColumns = `
+  s.id, s.title, s.status, s.timer_mode, s.time_limit_seconds, s.started_at, s.finished_at,
+  s.elapsed_seconds, s.current_position, s.total_questions, s.correct_count, s.error_count,
+  s.blank_count, s.safe_correct_count, s.doubt_correct_count, s.guess_correct_count,
+  s.gross_percent, s.mastery_percent,
+  (SELECT COUNT(*) FROM simulation_questions sq
+    WHERE sq.simulation_id = s.id AND sq.answered_at IS NOT NULL) AS answered_count
+`;
+
 function number(value: unknown) {
   return Number(value ?? 0);
 }
@@ -44,9 +53,7 @@ export function mapSimulationSummary(row: SimulationRow): SimulationSummary {
 export async function listSimulations(limit = 50, offset = 0) {
   const response = await getD1()
     .prepare(`
-      SELECT s.*,
-        (SELECT COUNT(*) FROM simulation_questions sq
-          WHERE sq.simulation_id = s.id AND sq.answered_at IS NOT NULL) AS answered_count
+      SELECT ${summaryColumns}
       FROM simulations s
       ORDER BY s.created_at DESC, s.id DESC
       LIMIT ? OFFSET ?
@@ -60,9 +67,7 @@ export async function getSimulationDetail(id: number, forceReveal = false) {
   const db = getD1();
   const simulation = await db
     .prepare(`
-      SELECT s.*,
-        (SELECT COUNT(*) FROM simulation_questions sq
-          WHERE sq.simulation_id = s.id AND sq.answered_at IS NOT NULL) AS answered_count
+      SELECT ${summaryColumns}, s.config_json
       FROM simulations s WHERE s.id = ? LIMIT 1
     `)
     .bind(id)

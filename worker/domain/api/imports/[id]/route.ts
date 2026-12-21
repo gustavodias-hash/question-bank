@@ -3,7 +3,7 @@ import { CLOSED_CANDIDATE_STATES, isOneOf } from "@/lib/canonical-values";
 import { getD1 } from "@/db";
 import { ensureDefaultDisciplines } from "@/db/defaults";
 import { parseStandaloneAnswerKey } from "@/lib/import-parser";
-import { getImportById, refreshImportStatus } from "@/lib/server/imports";
+import { candidateColumns, getImportById, refreshImportStatus } from "@/lib/server/imports";
 import { IMPORT_BATCH_SIZE } from "@/lib/import-batch";
 import { removeImportMedia } from "@/lib/server/media";
 import { questionHierarchyError } from "@/lib/server/questions";
@@ -22,7 +22,7 @@ async function confirmCandidate(candidateId: number) {
   const db = getD1();
   const candidate = await db
     .prepare(`
-      SELECT c.*, i.original_name
+      SELECT ${candidateColumns}, i.original_name
       FROM import_candidates c
       JOIN imports i ON i.id = c.import_id
       WHERE c.id = ? LIMIT 1

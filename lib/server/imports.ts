@@ -35,6 +35,29 @@ type ImportRow = {
   confirmed_count?: number;
 };
 
+// The list leaves out extracted_text and normalized_text: they hold the whole document.
+const summaryColumns = `
+  i.id, i.parent_import_id, i.original_name, i.file_type, i.source_kind, i.size, i.content_hash,
+  i.status, i.detected_question_count, i.notes, i.error_message, i.imported_at, i.updated_at,
+  i.progress_processed, i.progress_total, i.is_finalized, i.visual_review_required,
+  i.last_activity_at, i.finalized_at,
+  (SELECT COUNT(*) FROM import_candidates c WHERE c.import_id = i.id AND c.review_state = 'Pendente') AS pending_count,
+  (SELECT COUNT(*) FROM import_candidates c WHERE c.import_id = i.id AND c.review_state = 'Revisada') AS review_count,
+  (SELECT COUNT(*) FROM import_candidates c WHERE c.import_id = i.id AND c.review_state = 'Importada') AS confirmed_count
+`;
+
+/** What the import page, the review and the confirmation read of a candidate (alias c). */
+export const candidateColumns = `
+  c.id, c.import_id, c.base_text_candidate_id, c.detected_number, c.raw_text, c.statement, c.answer_key,
+  c.comment, c.comment_origin, c.comment_review_status, c.discipline_id, c.topic_name, c.topic_id,
+  c.subtopic, c.subtopic_id, c.classification_method, c.classification_confidence,
+  c.classification_review_required, c.board, c.board_id, c.organization, c.organization_id,
+  c.contest, c.contest_id, c.role, c.role_id, c.difficulty, c.difficulty_id, c.status, c.year,
+  c.confidence, c.warnings, c.metadata_json, c.conflicts_json, c.missing_entities_json,
+  c.visual_review_required, c.duplicate_question_ids, c.duplicate_decision, c.source_type,
+  c.review_state, c.transcription_corrected, c.confirmed_question_id
+`;
+
 function safeJsonArray<T>(value: string | null | undefined): T[] {
   try {
     const parsed = JSON.parse(value || "[]");
@@ -74,10 +97,7 @@ function mapSummary(row: ImportRow): ImportSummary {
 export async function listImports() {
   const response = await getD1()
     .prepare(`
-      SELECT i.*,
-        (SELECT COUNT(*) FROM import_candidates c WHERE c.import_id = i.id AND c.review_state = 'Pendente') AS pending_count,
-        (SELECT COUNT(*) FROM import_candidates c WHERE c.import_id = i.id AND c.review_state = 'Revisada') AS review_count,
-        (SELECT COUNT(*) FROM import_candidates c WHERE c.import_id = i.id AND c.review_state = 'Importada') AS confirmed_count
+      SELECT ${summaryColumns}
       FROM imports i
       ORDER BY i.imported_at DESC, i.id DESC
       LIMIT 100
@@ -90,10 +110,7 @@ export async function getImportById(id: number): Promise<ImportDetail | null> {
   const db = getD1();
   const row = await db
     .prepare(`
-      SELECT i.*,
-        (SELECT COUNT(*) FROM import_candidates c WHERE c.import_id = i.id AND c.review_state = 'Pendente') AS pending_count,
-        (SELECT COUNT(*) FROM import_candidates c WHERE c.import_id = i.id AND c.review_state = 'Revisada') AS review_count,
-        (SELECT COUNT(*) FROM import_candidates c WHERE c.import_id = i.id AND c.review_state = 'Importada') AS confirmed_count
+      SELECT ${summaryColumns}, i.extracted_text, i.normalized_text
       FROM imports i WHERE i.id = ? LIMIT 1
     `)
     .bind(id)
@@ -115,7 +132,7 @@ export async function getImportById(id: number): Promise<ImportDetail | null> {
       .bind(id),
     db
       .prepare(`
-        SELECT c.*, d.name AS discipline_name
+        SELECT ${candidateColumns}, d.name AS discipline_name
         FROM import_candidates c
         LEFT JOIN disciplines d ON d.id = c.discipline_id
         WHERE c.import_id = ? ORDER BY CAST(c.detected_number AS INTEGER), c.id

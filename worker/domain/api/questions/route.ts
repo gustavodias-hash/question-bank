@@ -8,6 +8,7 @@ import {
   questionHierarchyError,
   getQuestionById,
   mapQuestion,
+  questionPageSelect,
   questionSelect,
 } from "@/lib/server/questions";
 import type { NormalizedOption, QuestionOption } from "@/lib/types";
@@ -67,20 +68,20 @@ export async function GET(request: NextRequest) {
     if (!disciplineIds || !topicIds || !subtopicIds || (multi && (disciplineId || topicId || subtopicId)))
       return NextResponse.json({error:"Filtros de disciplinas inválidos."},{status:400});
     if (multi) {
-      for (const id of disciplineIds) {
-        if (!await db.prepare("SELECT id FROM disciplines WHERE id=? AND active=1").bind(id).first())
-          return NextResponse.json({error:"Uma disciplina selecionada está inativa ou não existe."},{status:400});
-      }
-      for (const id of topicIds) {
-        const parent = await db.prepare("SELECT discipline_id AS disciplineId FROM topics WHERE id=? AND active=1").bind(id).first<{disciplineId:number}>();
-        if (!parent || (disciplineIds.length && !disciplineIds.includes(Number(parent.disciplineId))))
-          return NextResponse.json({error:"Um assunto não pertence às disciplinas selecionadas."},{status:400});
-      }
-      for (const id of subtopicIds) {
-        const parent = await db.prepare("SELECT s.topic_id AS topicId,t.discipline_id AS disciplineId FROM subtopics s JOIN topics t ON t.id=s.topic_id WHERE s.id=? AND s.active=1 AND t.active=1").bind(id).first<{topicId:number;disciplineId:number}>();
-        if (!parent || (disciplineIds.length && !disciplineIds.includes(Number(parent.disciplineId))) || (topicIds.length && !topicIds.includes(Number(parent.topicId))))
-          return NextResponse.json({error:"Um subassunto não pertence aos filtros selecionados."},{status:400});
-      }
+      // One query per level, not per ID (D1 per-invocation query limit).
+      const lookup = async <T>(sql: string, ids: number[]) => ids.length ? (await db.prepare(sql).bind(JSON.stringify(ids)).all<T>()).results ?? [] : [];
+      const [disciplines, topics, subtopics] = await Promise.all([
+        lookup<{id:number}>("SELECT id FROM disciplines WHERE active=1 AND id IN (SELECT value FROM json_each(?))", disciplineIds),
+        lookup<{disciplineId:number}>("SELECT discipline_id AS disciplineId FROM topics WHERE active=1 AND id IN (SELECT value FROM json_each(?))", topicIds),
+        lookup<{topicId:number;disciplineId:number}>("SELECT s.topic_id AS topicId,t.discipline_id AS disciplineId FROM subtopics s JOIN topics t ON t.id=s.topic_id WHERE s.active=1 AND t.active=1 AND s.id IN (SELECT value FROM json_each(?))", subtopicIds),
+      ]);
+      const inSelection = (selection: number[], id: number) => !selection.length || selection.includes(Number(id));
+      if (disciplines.length !== disciplineIds.length)
+        return NextResponse.json({error:"Uma disciplina selecionada está inativa ou não existe."},{status:400});
+      if (topics.length !== topicIds.length || topics.some((topic) => !inSelection(disciplineIds, topic.disciplineId)))
+        return NextResponse.json({error:"Um assunto não pertence às disciplinas selecionadas."},{status:400});
+      if (subtopics.length !== subtopicIds.length || subtopics.some((entry) => !inSelection(disciplineIds, entry.disciplineId) || !inSelection(topicIds, entry.topicId)))
+        return NextResponse.json({error:"Um subassunto não pertence aos filtros selecionados."},{status:400});
     }
     const status = clean(params.get("status"));
     const sourceType = clean(params.get("sourceType"));
@@ -169,46 +170,39 @@ export async function GET(request: NextRequest) {
     if (params.get("session") === "1") {
       if (!multi || !random || includedIds.length || excludedIds.length) return NextResponse.json({error:"Sessão inválida."},{status:400});
       const requested = Number(params.get("quantity"));
-      const rows = await db.prepare(`SELECT q.discipline_id AS disciplineId,COUNT(*) AS available ${QUESTION_FROM}${where} GROUP BY q.discipline_id ORDER BY q.discipline_id`).bind(...bindings).all<{disciplineId:number;available:number}>();
-      const capacities = rows.results??[];
-      const distribution = balancedCounts(capacities.map((row)=>Number(row.available)),requested);
-      if (!distribution) return NextResponse.json({error:"Há menos questões disponíveis que a quantidade solicitada.",available:capacities.reduce((n,row)=>n+Number(row.available),0)},{status:409});
-      const buckets: number[][] = [];
-      for (let i=0;i<capacities.length;i++) {
-        if (!distribution[i]) { buckets.push([]); continue; }
-        const sampled = await db.prepare(`SELECT q.id ${QUESTION_FROM}${where} AND q.discipline_id=? ORDER BY RANDOM() LIMIT ?`).bind(...bindings,Number(capacities[i].disciplineId),distribution[i]).all<{id:number}>();
-        buckets.push((sampled.results??[]).map((row)=>Number(row.id)));
+      // One query for the whole draw: how many each subject has and up to 100 random questions of each.
+      const rows = await db.prepare(`SELECT id,disciplineId,available FROM (
+          SELECT q.id,q.discipline_id AS disciplineId,COUNT(*) OVER (PARTITION BY q.discipline_id) AS available,ROW_NUMBER() OVER (PARTITION BY q.discipline_id ORDER BY RANDOM()) AS draw
+          ${QUESTION_FROM}${where}
+        ) WHERE draw<=100 ORDER BY disciplineId,draw`).bind(...bindings).all<{id:number;disciplineId:number;available:number}>();
+      const drawn = new Map<number,{available:number;ids:number[]}>();
+      for (const row of rows.results??[]) {
+        const entry = drawn.get(Number(row.disciplineId)) ?? {available:Number(row.available),ids:[]};
+        entry.ids.push(Number(row.id));
+        drawn.set(Number(row.disciplineId),entry);
       }
+      const subjects = [...drawn];
+      const distribution = balancedCounts(subjects.map(([,entry])=>entry.available),requested);
+      if (!distribution) return NextResponse.json({error:"Há menos questões disponíveis que a quantidade solicitada.",available:subjects.reduce((n,[,entry])=>n+entry.available,0)},{status:409});
       const ids:number[]=[];
-      for (let index=0;index<requested && ids.length<requested;index++) for(const bucket of buckets) if(bucket[index]) ids.push(bucket[index]);
-      if (ids.length !== requested) return NextResponse.json({error:"A disponibilidade mudou. Consulte novamente antes de iniciar."},{status:409});
-      return NextResponse.json({ids,distribution:capacities.map((row,index)=>({disciplineId:Number(row.disciplineId),quantity:distribution[index]}))});
+      for (let index=0;ids.length<requested;index++) subjects.forEach(([,entry],subject)=>{ if(index<distribution[subject]) ids.push(entry.ids[index]); });
+      return NextResponse.json({ids,distribution:subjects.map(([disciplineId],index)=>({disciplineId,quantity:distribution[index]}))});
     }
-    const batchSize = random && params.get("batch") === "1" ? Math.min(pageSize,10) : 1;
-    const order = random && includedIds.length
+    if (!random) {
+      const response = await db.prepare(questionPageSelect(`${QUESTION_FROM}${where}`)).bind(...bindings, pageSize, (page-1)*pageSize)
+        .all<Parameters<typeof mapQuestion>[0] & {total:number}>();
+      const rows = response.results ?? [];
+      // Past the last page there is no row to carry the total.
+      const total = rows.length || page === 1 ? Number(rows[0]?.total ?? 0)
+        : Number((await db.prepare(`SELECT COUNT(*) AS total ${QUESTION_FROM}${where}`).bind(...bindings).first<{total:number}>())?.total ?? 0);
+      return NextResponse.json({ questions: await attachQuestionImages(rows.map(mapQuestion)), total, page, pageSize });
+    }
+    const order = includedIds.length
       ? ` ORDER BY CASE q.id ${includedIds.map((id, position) => `WHEN ${id} THEN ${position}`).join(" ")} ELSE ${includedIds.length} END`
-      : random
-        ? " ORDER BY RANDOM()"
-        : " ORDER BY q.created_at DESC, q.id DESC";
-    const query = `${questionSelect}${where}${order} LIMIT ?${random ? "" : " OFFSET ?"}`;
-    const response = await db
-      .prepare(query)
-      .bind(...bindings, random ? batchSize : pageSize, ...(random ? [] : [(page-1)*pageSize]))
-      .all<Parameters<typeof mapQuestion>[0]>();
-    const questions = await attachQuestionImages((response.results ?? []).map(mapQuestion));
-
-    if (random) {
-      if (params.get("batch") === "1") {
-        const ids = questions.map((entry)=>entry.id);
-        const options = ids.length ? await db.prepare(`SELECT question_id AS questionId,id,label,content,position FROM question_options WHERE question_id IN (${ids.map(()=>"?").join(",")}) ORDER BY question_id,position`).bind(...ids).all<{questionId:number;id:number;label:string;content:string;position:number}>() : {results:[]};
-        return NextResponse.json({questions:questions.map((entry)=>({
-          ...entry,answerKey:undefined,comment:undefined,commentOrigin:undefined,commentReviewStatus:undefined,
-          options:(options.results??[]).filter((option)=>Number(option.questionId)===entry.id).map(({id,label,content,position})=>({id,label,content,position})),
-        }))});
-      }
-      const question = questions[0]
-        ? await getQuestionById(questions[0].id)
-        : null;
+      : " ORDER BY RANDOM()";
+    if (params.get("batch") !== "1") {
+      const picked = await db.prepare(`SELECT q.id ${QUESTION_FROM}${where}${order} LIMIT 1`).bind(...bindings).first<{id:number}>();
+      const question = picked ? await getQuestionById(Number(picked.id)) : null;
       if (!question) return NextResponse.json({ question: null });
       const safeQuestion: Record<string, unknown> = { ...question };
       delete safeQuestion.answerKey;
@@ -217,9 +211,15 @@ export async function GET(request: NextRequest) {
       delete safeQuestion.commentReviewStatus;
       return NextResponse.json({ question: safeQuestion });
     }
-
-    const totalRow = await db.prepare(`SELECT COUNT(*) AS total ${QUESTION_FROM}${where}`).bind(...bindings).first<{total:number}>();
-    return NextResponse.json({ questions, total:Number(totalRow?.total||0), page, pageSize });
+    const response = await db.prepare(`${questionSelect}${where}${order} LIMIT ?`).bind(...bindings, Math.min(pageSize,10))
+      .all<Parameters<typeof mapQuestion>[0]>();
+    const questions = await attachQuestionImages((response.results ?? []).map(mapQuestion));
+    const ids = questions.map((entry)=>entry.id);
+    const options = ids.length ? await db.prepare(`SELECT question_id AS questionId,id,label,content,position FROM question_options WHERE question_id IN (${ids.map(()=>"?").join(",")}) ORDER BY question_id,position`).bind(...ids).all<{questionId:number;id:number;label:string;content:string;position:number}>() : {results:[]};
+    return NextResponse.json({questions:questions.map((entry)=>({
+      ...entry,answerKey:undefined,comment:undefined,commentOrigin:undefined,commentReviewStatus:undefined,
+      options:(options.results??[]).filter((option)=>Number(option.questionId)===entry.id).map(({id,label,content,position})=>({id,label,content,position})),
+    }))});
   } catch (error) {
     console.error("questions_load_failed", error);
     return NextResponse.json(

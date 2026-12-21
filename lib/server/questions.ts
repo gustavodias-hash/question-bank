@@ -44,8 +44,7 @@ type QuestionRow = {
   manual_review?: number;
 };
 
-export const questionSelect = `
-  SELECT
+const questionColumns = `
     q.id, q.statement, q.base_text_id, bt.title AS base_text_title,
     bt.content AS base_text_content, q.discipline_id, d.name AS discipline_name,
     q.topic_id, t.name AS topic_name, q.subtopic_id, q.subtopic, q.classification_method,
@@ -58,11 +57,28 @@ export const questionSelect = `
     (SELECT COUNT(*) FROM attempts a WHERE a.question_id = q.id) AS attempt_count,
     (SELECT COUNT(*) FROM attempts a WHERE a.question_id = q.id AND a.is_correct = 1) AS correct_count,
     EXISTS(SELECT 1 FROM question_review_marks m WHERE m.question_id = q.id) AS manual_review
-  FROM questions q
+`;
+
+const questionJoins = `
   JOIN disciplines d ON d.id = q.discipline_id
   LEFT JOIN topics t ON t.id = q.topic_id
   LEFT JOIN base_texts bt ON bt.id = q.base_text_id
 `;
+
+export const questionSelect = `SELECT ${questionColumns} FROM questions q ${questionJoins}`;
+
+/**
+ * One page of questions plus the total, in one statement. `page` picks the IDs and counts, so the
+ * filter (the text search is expensive) runs once and the wide columns are read only for the page.
+ */
+export function questionPageSelect(idsFrom: string) {
+  return `WITH page AS MATERIALIZED (
+      SELECT q.id, COUNT(*) OVER () AS total ${idsFrom}
+      ORDER BY q.created_at DESC, q.id DESC LIMIT ? OFFSET ?
+    )
+    SELECT page.total, ${questionColumns} FROM page JOIN questions q ON q.id = page.id ${questionJoins}
+    ORDER BY q.created_at DESC, q.id DESC`;
+}
 
 export function mapQuestion(row: QuestionRow): Question {
   return {

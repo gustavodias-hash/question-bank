@@ -5,7 +5,7 @@ import { resolve, dirname } from "node:path";
 import { createRequire } from "node:module";
 import { runInNewContext } from "node:vm";
 import ts from "typescript";
-import type { Question, ImportDetail, ImportCandidate, SimulationDetail, ManagedEntity } from "../../lib/types.ts";
+import type { Question, ImportDetail, SimulationDetail, ManagedEntity } from "../../lib/types.ts";
 
 export type ApiBody = {error:string;entity:{id:number};entities:ManagedEntity[];question:Question;imports:ImportDetail[];import:ImportDetail;simulation:SimulationDetail;simulations:Array<{id:number}>;simulationId:number;linked:number;matched:number;impact:{name:string;dependencies:Array<{label:string;count:number}>;requiresPermanent:boolean;preservesQuestions?:boolean};affected:number;total:number;ids:number[];distribution:Array<{disciplineId:number;quantity:number}>;results:Array<{id:number;reason?:string}>;baseText:{id:number;title:string;content:string};baseTexts:Array<{id:number;title:string;questionCount:number}>;title:string};
 

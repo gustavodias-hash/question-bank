@@ -102,12 +102,9 @@ export async function getReviewItems(filters: ReviewFilters = {}) {
 
   const rows = await getD1()
     .prepare(`
-      WITH stats AS (
-        SELECT
-          q.id, q.discipline_id, d.name AS discipline_name,
-          q.topic_id, t.name AS topic_name, q.subtopic, q.board, q.year,
-          q.contest, q.source_type, q.status AS question_status,
-          COUNT(a.id) AS attempt_count,
+      WITH per_question AS MATERIALIZED (
+        SELECT a.question_id,
+          COUNT(*) AS attempt_count,
           SUM(CASE WHEN a.result = 'ERRO' THEN 1 ELSE 0 END) AS error_count,
           SUM(CASE WHEN a.result = 'ACERTO COM DÚVIDA' THEN 1 ELSE 0 END) AS doubt_count,
           SUM(CASE WHEN a.result = 'ACERTO POR CHUTE' THEN 1 ELSE 0 END) AS guess_count,
@@ -115,49 +112,60 @@ export async function getReviewItems(filters: ReviewFilters = {}) {
           MAX(CASE WHEN a.is_correct = 1 AND a.confidence = 'Seguro' THEN a.answered_at END) AS last_safe_correct_at,
           MAX(CASE WHEN a.session_type IN ('Caderno', 'Revisão recomendada') THEN a.answered_at END) AS last_reviewed_at,
           MAX(CASE WHEN a.result IN ('ERRO', 'ACERTO COM DÚVIDA', 'ACERTO POR CHUTE') THEN a.id END) AS last_bad_id,
-          CASE WHEN m.id IS NULL THEN 0 ELSE 1 END AS manual_marked,
-          (
-            SELECT la.result FROM attempts la
-            WHERE la.question_id = q.id
-            ORDER BY la.id DESC LIMIT 1
-          ) AS last_result
+          MAX(a.id) AS last_id,
+          COUNT(a.is_correct) AS graded_count,
+          SUM(CASE WHEN a.is_correct IS NOT NULL THEN 100 * (${MASTERY_SQL}) END) AS mastery_points
+        FROM attempts a
+        GROUP BY a.question_id
+      ),
+      topic_stats AS (
+        SELECT q.topic_id, ROUND(SUM(p.mastery_points) / SUM(p.graded_count)) AS topic_mastery_percent
+        FROM per_question p
+        JOIN questions q ON q.id = p.question_id
+        WHERE q.status != 'Anulada' AND q.answer_key IS NOT NULL
+        GROUP BY q.topic_id
+      ),
+      s AS (
+        SELECT
+          q.id, q.discipline_id, d.name AS discipline_name,
+          q.topic_id, t.name AS topic_name, q.subtopic, q.board, q.year,
+          q.contest, q.source_type, q.status AS question_status,
+          COALESCE(p.attempt_count, 0) AS attempt_count,
+          COALESCE(p.error_count, 0) AS error_count,
+          COALESCE(p.doubt_count, 0) AS doubt_count,
+          COALESCE(p.guess_count, 0) AS guess_count,
+          p.last_attempt_at, p.last_safe_correct_at, p.last_reviewed_at,
+          COALESCE(p.last_bad_id, 0) AS last_bad_id, p.last_id,
+          m.id IS NOT NULL AS manual_marked
         FROM questions q
         JOIN disciplines d ON d.id = q.discipline_id
         LEFT JOIN topics t ON t.id = q.topic_id
-        LEFT JOIN attempts a ON a.question_id = q.id
+        LEFT JOIN per_question p ON p.question_id = q.id
         LEFT JOIN question_review_marks m ON m.question_id = q.id
-        GROUP BY q.id
-      ),
-      topic_stats AS (
-        SELECT q.topic_id,
-          ROUND(AVG(${MASTERY_SQL}) * 100) AS topic_mastery_percent
-        FROM attempts a
-        JOIN questions q ON q.id = a.question_id
-        WHERE a.is_correct IS NOT NULL
-          AND q.status != 'Anulada'
-          AND q.answer_key IS NOT NULL
-        GROUP BY q.topic_id
       )
-      SELECT s.*,
+      SELECT s.id, s.discipline_id, s.discipline_name, s.topic_id, s.topic_name, s.subtopic,
+        s.board, s.year, s.contest, s.source_type, s.question_status,
+        s.attempt_count, s.error_count, s.doubt_count, s.guess_count,
+        s.last_attempt_at, s.last_safe_correct_at, s.last_reviewed_at, s.manual_marked,
+        (SELECT la.result FROM attempts la WHERE la.id = s.last_id) AS last_result,
         COALESCE(ts.topic_mastery_percent, 0) AS topic_mastery_percent,
         CASE
           WHEN (
             SELECT COUNT(*) FROM (
               SELECT ax.is_correct, ax.confidence FROM attempts ax
-              WHERE ax.question_id = s.id AND ax.id > COALESCE(s.last_bad_id, 0)
+              WHERE ax.question_id = s.id AND ax.id > s.last_bad_id
               ORDER BY ax.id DESC LIMIT 2
             ) recent_two
             WHERE recent_two.is_correct = 1 AND recent_two.confidence = 'Seguro'
           ) = 2 THEN 2
           WHEN EXISTS (
             SELECT 1 FROM attempts ax
-            WHERE ax.question_id = s.id
-              AND ax.id > COALESCE(s.last_bad_id, 0)
+            WHERE ax.question_id = s.id AND ax.id > s.last_bad_id
               AND ax.is_correct = 1 AND ax.confidence = 'Seguro'
           ) THEN 1
           ELSE 0
         END AS secure_streak
-      FROM stats s
+      FROM s
       LEFT JOIN topic_stats ts ON ts.topic_id = s.topic_id
       WHERE ${conditions.join(" AND ")}
       ORDER BY s.last_attempt_at DESC, s.id ASC

@@ -5,6 +5,9 @@ import { cleanEntityName, normalizeEntityName, slugifyEntity } from "@/lib/entit
 
 export const dynamic = "force-dynamic";
 
+/** Ceiling of each catalog list; far above what a person registers by hand. */
+const MAX_LISTED = 5000;
+
 export async function GET(request: NextRequest) {
   try {
     await ensureDefaultDisciplines();
@@ -12,10 +15,10 @@ export async function GET(request: NextRequest) {
     const db = getD1();
     const active = includeInactive ? "" : " WHERE active = 1";
     const [disciplines, topics, subtopics, catalogs, years] = await db.batch<Record<string, unknown>>([
-      db.prepare(`SELECT id, name, slug, normalized_name AS normalizedName, active, sort_order AS sortOrder FROM disciplines${active} ORDER BY sort_order, name`),
-      db.prepare(`SELECT id, discipline_id AS disciplineId, name, normalized_name AS normalizedName, active, sort_order AS sortOrder FROM topics${active} ORDER BY sort_order, name`),
-      db.prepare(`SELECT id, topic_id AS parentId, name, normalized_name AS normalizedName, active, sort_order AS sortOrder FROM subtopics${active} ORDER BY sort_order, name`),
-      db.prepare(`SELECT id, kind, name, normalized_name AS normalizedName, active, sort_order AS sortOrder FROM catalog_entities${active} ORDER BY kind, sort_order, name`),
+      db.prepare(`SELECT id, name, slug, normalized_name AS normalizedName, active, sort_order AS sortOrder FROM disciplines${active} ORDER BY sort_order, name LIMIT ${MAX_LISTED}`),
+      db.prepare(`SELECT id, discipline_id AS disciplineId, name, normalized_name AS normalizedName, active, sort_order AS sortOrder FROM topics${active} ORDER BY sort_order, name LIMIT ${MAX_LISTED}`),
+      db.prepare(`SELECT id, topic_id AS parentId, name, normalized_name AS normalizedName, active, sort_order AS sortOrder FROM subtopics${active} ORDER BY sort_order, name LIMIT ${MAX_LISTED}`),
+      db.prepare(`SELECT id, kind, name, normalized_name AS normalizedName, active, sort_order AS sortOrder FROM catalog_entities${active} ORDER BY kind, sort_order, name LIMIT ${MAX_LISTED}`),
       db.prepare("SELECT DISTINCT year FROM questions WHERE year IS NOT NULL ORDER BY year DESC"),
     ]);
     const all = catalogs.results ?? [];

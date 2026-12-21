@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
       db.prepare(`
         SELECT COUNT(*) AS total
         FROM attempts a
-        JOIN questions q ON q.id = a.question_id
+        ${disciplineId ? "JOIN questions q ON q.id = a.question_id" : ""}
         ${where}
       `).bind(...bindings),
     ]);

@@ -737,6 +737,8 @@ test("staging: 40 questions in one document or in 10 documents fit the D1 Free q
   const { stagingQueryBudget, MAX_STAGED_QUESTIONS } = await import("../lib/import-batch.ts");
   const f=fixture();t.after(()=>f.sqlite.close());
   const text=(from:number,count:number)=>"# TEXTO-BASE 1\nTexto compartilhado.\n"+Array.from({length:count},(_,i)=>block(from+i,"TEXTO-BASE: 1")).join("\n");
+  // The first request of an isolate also checks legacy names; the comparison below starts after it.
+  await f.call("app/api/meta/route.ts","GET");
   const one=await f.call("app/api/imports/route.ts","POST",{items:[{name:"QA.txt",type:"text/plain",text:text(1,MAX_STAGED_QUESTIONS)}]});
   assert.equal(one.status,201,JSON.stringify(one.body));assert.equal(one.body.imports[0].candidates.length,40);
   assert.ok(one.d1Queries<=stagingQueryBudget(1),`1 documento: ${one.d1Queries} consultas`);

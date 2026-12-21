@@ -2,7 +2,7 @@ import { questionMetadataError, questionOptionsError } from "@/lib/question-vali
 import { CLASSIFICATION_CONFIDENCES, CLOSED_CANDIDATE_STATES, COMMENT_ORIGINS, COMMENT_REVIEW_STATUSES, DUPLICATE_DECISIONS, QUESTION_STATUSES, SOURCE_TYPES, isOneOf } from "@/lib/canonical-values";
 import { NextRequest, NextResponse } from "next/server";
 import { getD1 } from "@/db";
-import { refreshImportStatus } from "@/lib/server/imports";
+import { candidateColumns, refreshImportStatus } from "@/lib/server/imports";
 import { parseQuestionYear } from "@/lib/year";
 import { resolveImportEntities } from "@/lib/server/import-entities";
 import type { NormalizedOption } from "@/lib/types";
@@ -23,7 +23,7 @@ export async function PATCH(request: NextRequest, context: RouteContext, config:
     const db = getD1();
     const current = await db
       .prepare(`
-        SELECT c.*, i.status AS import_status
+        SELECT ${candidateColumns}, i.status AS import_status
         FROM import_candidates c
         JOIN imports i ON i.id = c.import_id
         WHERE c.id = ? LIMIT 1

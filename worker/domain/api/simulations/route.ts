@@ -40,13 +40,10 @@ function clean(value: unknown) {
   return typeof value === "string" && value.trim() ? value.trim() : null;
 }
 
-function eligibility(filters: SimulationFilters, allocation: Allocation, excluded: number[]) {
-  const conditions = ["q.discipline_id = ?", "q.answer_key IS NOT NULL", "q.status != 'Desatualizada'"];
-  const bindings: Array<string | number> = [allocation.disciplineId];
-  if(allocation.topicId){conditions.push("q.topic_id = ?");bindings.push(allocation.topicId);}
-  if(allocation.subtopicId){conditions.push("q.subtopic_id = ?");bindings.push(allocation.subtopicId);}
-  // One JSON parameter: questions already drawn for this mock exam can pass D1's 100-parameter limit.
-  if(excluded.length){conditions.push("q.id NOT IN (SELECT value FROM json_each(?))");bindings.push(JSON.stringify(excluded));}
+/** Conditions for the questions of the given subjects that the filters accept. */
+function eligibility(filters: SimulationFilters, disciplineIds: number[]) {
+  const conditions = ["q.discipline_id IN (SELECT value FROM json_each(?))", "q.answer_key IS NOT NULL", "q.status != 'Desatualizada'"];
+  const bindings: string[] = [JSON.stringify(disciplineIds)];
   if (filters.excludeAnnulled !== false) conditions.push("q.status != 'Anulada'");
   if (filters.sourceMode === "official") {
     conditions.push("q.source_type = 'Oficial'");
@@ -122,13 +119,10 @@ export async function POST(request: NextRequest) {
       const disciplines = (active.results??[]).filter((entry)=>!selected.length||selected.includes(Number(entry.id)));
       if (!disciplines.length || (selected.length && disciplines.length!==selected.length))
         return NextResponse.json({error:"Uma disciplina selecionada está inativa ou não existe."},{status:400});
-      const availability: number[] = [];
-      for (const discipline of disciplines) {
-        const allocation={disciplineId:Number(discipline.id),topicId:null,subtopicId:null,quantity:0};
-        const {conditions,bindings}=eligibility(filters,allocation,[]);
-        const counted=await db.prepare(`SELECT COUNT(*) AS total FROM questions q WHERE ${conditions.join(" AND ")}`).bind(...bindings).first<{total:number}>();
-        availability.push(Number(counted?.total||0));
-      }
+      const {conditions,bindings}=eligibility(filters,disciplines.map((entry)=>Number(entry.id)));
+      const counted=await db.prepare(`SELECT q.discipline_id AS disciplineId,COUNT(*) AS total FROM questions q WHERE ${conditions.join(" AND ")} GROUP BY q.discipline_id`).bind(...bindings).all<{disciplineId:number;total:number}>();
+      const totals=new Map((counted.results??[]).map((row)=>[Number(row.disciplineId),Number(row.total)]));
+      const availability=disciplines.map((entry)=>totals.get(Number(entry.id))??0);
       const desired=Number(body.quantity);
       const counts=balancedCounts(availability,desired);
       if (!counts) return NextResponse.json({error:"Há menos questões disponíveis que a quantidade solicitada.",insufficient:disciplines.map((entry,index)=>({disciplineId:Number(entry.id),disciplineName:entry.name,quantity:Math.ceil(desired/disciplines.length),available:availability[index]})).filter((entry)=>entry.available<entry.quantity),available:availability.reduce((n,v)=>n+v,0)},{status:409});
@@ -154,43 +148,43 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // A fixed number of queries however many scopes were asked for (D1 allows 50 per invocation): the
+    // catalog entries in one batch, then every eligible question once, already in the order of the draw.
+    const idList = (values: Array<number | null>) => JSON.stringify([...new Set(values.filter(Boolean))]);
+    const disciplineIds = [...new Set(allocations.map((entry) => entry.disciplineId))];
+    const { conditions, bindings } = eligibility(filters, disciplineIds);
+    const [disciplineRows, topicRows, subtopicRows, eligibleRows] = await db.batch<Record<string, unknown>>([
+      db.prepare("SELECT id,name FROM disciplines WHERE active=1 AND id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(disciplineIds)),
+      db.prepare("SELECT id,discipline_id AS disciplineId FROM topics WHERE active=1 AND id IN (SELECT value FROM json_each(?))").bind(idList(allocations.map((entry) => entry.topicId))),
+      db.prepare("SELECT s.id,t.discipline_id AS disciplineId,t.id AS topicId FROM subtopics s JOIN topics t ON t.id=s.topic_id WHERE s.active=1 AND t.active=1 AND s.id IN (SELECT value FROM json_each(?))").bind(idList(allocations.map((entry) => entry.subtopicId))),
+      db.prepare(`
+        SELECT q.id, q.discipline_id AS disciplineId, q.topic_id AS topicId, q.subtopic_id AS subtopicId
+        FROM questions q
+        WHERE ${conditions.join(" AND ")}
+        ORDER BY EXISTS (SELECT 1 FROM attempts a WHERE a.question_id = q.id), RANDOM()
+      `).bind(...bindings),
+    ]);
+    const byId = (result: D1Result<Record<string, unknown>>) => new Map((result.results ?? []).map((row) => [Number(row.id), row]));
+    const disciplinesById = byId(disciplineRows), topicsById = byId(topicRows), subtopicsById = byId(subtopicRows);
+
     const availability: Array<Allocation & { available: number; disciplineName: string }> = [];
     const selected: Array<{ questionId: number; disciplineId: number }> = [];
+    let eligible = eligibleRows.results ?? [];
     for (const allocation of allocations) {
-      const parent = allocation.subtopicId ? await db.prepare("SELECT t.discipline_id AS disciplineId,t.id AS topicId FROM subtopics s JOIN topics t ON t.id=s.topic_id WHERE s.id=? AND s.active=1 AND t.active=1").bind(allocation.subtopicId).first<{disciplineId:number;topicId:number}>() : null;
-      if (allocation.subtopicId && (!parent || parent.disciplineId!==allocation.disciplineId || parent.topicId!==allocation.topicId)) return NextResponse.json({error:"O subassunto não pertence ao assunto e à disciplina selecionados."},{status:400});
-      if (allocation.topicId && !await db.prepare("SELECT id FROM topics WHERE id=? AND discipline_id=? AND active=1").bind(allocation.topicId,allocation.disciplineId).first()) return NextResponse.json({error:"O assunto não pertence à disciplina selecionada ou está inativo."},{status:400});
-      const { conditions, bindings } = eligibility(filters, allocation, selected.map((item)=>item.questionId));
-      const discipline = await db
-        .prepare("SELECT name FROM disciplines WHERE id = ? AND active=1 LIMIT 1")
-        .bind(allocation.disciplineId)
-        .first<{ name: string }>();
+      const { disciplineId, topicId, subtopicId, quantity } = allocation;
+      const subtopic = subtopicId ? subtopicsById.get(subtopicId) : null;
+      if (subtopicId && (!subtopic || Number(subtopic.disciplineId) !== disciplineId || Number(subtopic.topicId) !== topicId)) return NextResponse.json({error:"O subassunto não pertence ao assunto e à disciplina selecionados."},{status:400});
+      if (topicId && Number(topicsById.get(topicId)?.disciplineId) !== disciplineId) return NextResponse.json({error:"O assunto não pertence à disciplina selecionada ou está inativo."},{status:400});
+      const discipline = disciplinesById.get(disciplineId);
       if (!discipline) {
         return NextResponse.json({ error: "Uma das disciplinas está inativa ou não existe." }, { status: 400 });
       }
-      const available = await db
-        .prepare(`SELECT COUNT(*) AS total FROM questions q WHERE ${conditions.join(" AND ")}`)
-        .bind(...bindings)
-        .first<{ total: number }>();
-      const total = Number(available?.total || 0);
-      availability.push({ ...allocation, available: total, disciplineName: discipline.name });
-      const candidates = await db
-        .prepare(`
-          SELECT q.id FROM questions q
-          WHERE ${conditions.join(" AND ")}
-          ORDER BY
-            CASE WHEN EXISTS (SELECT 1 FROM attempts a WHERE a.question_id = q.id) THEN 1 ELSE 0 END,
-            RANDOM()
-          LIMIT ?
-        `)
-        .bind(...bindings, Math.min(allocation.quantity, total))
-        .all<{ id: number }>();
-      selected.push(
-        ...(candidates.results ?? []).map((row) => ({
-          questionId: Number(row.id),
-          disciplineId: allocation.disciplineId,
-        })),
-      );
+      const inScope = eligible.filter((row) => Number(row.disciplineId) === disciplineId && (!topicId || Number(row.topicId) === topicId) && (!subtopicId || Number(row.subtopicId) === subtopicId));
+      availability.push({ ...allocation, available: inScope.length, disciplineName: String(discipline.name) });
+      // Overlapping scopes never draw the same question twice.
+      const drawn = new Set(inScope.slice(0, quantity));
+      eligible = eligible.filter((row) => !drawn.has(row));
+      selected.push(...[...drawn].map((row) => ({ questionId: Number(row.id), disciplineId })));
     }
 
     const insufficient = availability.filter((item) => item.available < item.quantity);

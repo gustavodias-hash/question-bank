@@ -34,6 +34,20 @@ async function entityExists(kind: EntityKind, id: number) {
 }
 
 const MAX_SORT_ORDER = 100_000;
+/** Ceiling of each catalog list; far above what a person registers by hand. */
+const MAX_LISTED = 5000;
+
+/** `id` and `related`: rows that point to each entry, added up once instead of once per entry. */
+function related(sources: string[]) {
+  return `(SELECT id, SUM(n) AS related FROM (${sources.map((source) => {
+    const [table, column] = source.split(".");
+    return `SELECT ${column} AS id, COUNT(*) AS n FROM ${table} WHERE ${column} IS NOT NULL GROUP BY ${column}`;
+  }).join(" UNION ALL ")}) GROUP BY id)`;
+}
+
+/** Rows of a table that point to each catalog entry. D1 accepts at most 5 terms in a compound SELECT. */
+const relatedCatalogs = (table: string) => `(${Object.entries(catalogColumns).map(([kind, [column]]) =>
+  `SELECT '${kind}' AS kind, ${column} AS id, COUNT(*) AS n FROM ${table} WHERE ${column} IS NOT NULL GROUP BY ${column}`).join(" UNION ALL ")})`;
 
 export async function GET(request: NextRequest) {
   try {
@@ -48,33 +62,29 @@ export async function GET(request: NextRequest) {
     const [disciplines, topics, subtopics, catalogs, imports, logCount] = await db.batch([
       db.prepare(`SELECT d.id, 'discipline' AS kind, d.name, d.normalized_name AS normalizedName,
         d.active, d.sort_order AS sortOrder, NULL AS parentId, NULL AS parentName,
-        ((SELECT COUNT(*) FROM questions q WHERE q.discipline_id=d.id) +
-         (SELECT COUNT(*) FROM import_candidates c WHERE c.discipline_id=d.id) +
-         (SELECT COUNT(*) FROM topics t WHERE t.discipline_id=d.id)) AS relatedCount
-        FROM disciplines d ORDER BY d.sort_order, d.name`),
+        COALESCE(r.related, 0) AS relatedCount
+        FROM disciplines d LEFT JOIN ${related(["questions.discipline_id", "import_candidates.discipline_id", "topics.discipline_id"])} r ON r.id=d.id
+        ORDER BY d.sort_order, d.name LIMIT ${MAX_LISTED}`),
       db.prepare(`SELECT t.id, 'topic' AS kind, t.name, t.normalized_name AS normalizedName,
         t.active, t.sort_order AS sortOrder, t.discipline_id AS parentId, d.name AS parentName,
-        ((SELECT COUNT(*) FROM questions q WHERE q.topic_id=t.id) +
-         (SELECT COUNT(*) FROM import_candidates c WHERE c.topic_id=t.id) +
-         (SELECT COUNT(*) FROM subtopics s WHERE s.topic_id=t.id)) AS relatedCount
-        FROM topics t JOIN disciplines d ON d.id=t.discipline_id ORDER BY d.name, t.sort_order, t.name`),
+        COALESCE(r.related, 0) AS relatedCount
+        FROM topics t JOIN disciplines d ON d.id=t.discipline_id
+        LEFT JOIN ${related(["questions.topic_id", "import_candidates.topic_id", "subtopics.topic_id"])} r ON r.id=t.id
+        ORDER BY d.name, t.sort_order, t.name LIMIT ${MAX_LISTED}`),
       db.prepare(`SELECT s.id, 'subtopic' AS kind, s.name, s.normalized_name AS normalizedName,
         s.active, s.sort_order AS sortOrder, s.topic_id AS parentId,
         d.name || ' → ' || t.name AS parentName,
-        ((SELECT COUNT(*) FROM questions q WHERE q.subtopic_id=s.id) +
-         (SELECT COUNT(*) FROM import_candidates c WHERE c.subtopic_id=s.id)) AS relatedCount
+        COALESCE(r.related, 0) AS relatedCount
         FROM subtopics s JOIN topics t ON t.id=s.topic_id JOIN disciplines d ON d.id=t.discipline_id
-        ORDER BY d.name, t.name, s.sort_order, s.name`),
+        LEFT JOIN ${related(["questions.subtopic_id", "import_candidates.subtopic_id"])} r ON r.id=s.id
+        ORDER BY d.name, t.name, s.sort_order, s.name LIMIT ${MAX_LISTED}`),
       db.prepare(`SELECT e.id, e.kind, e.name, e.normalized_name AS normalizedName,
         e.active, e.sort_order AS sortOrder, NULL AS parentId, NULL AS parentName,
-        (CASE e.kind
-          WHEN 'board' THEN (SELECT COUNT(*) FROM questions q WHERE q.board_id=e.id) + (SELECT COUNT(*) FROM import_candidates c WHERE c.board_id=e.id)
-          WHEN 'organization' THEN (SELECT COUNT(*) FROM questions q WHERE q.organization_id=e.id) + (SELECT COUNT(*) FROM import_candidates c WHERE c.organization_id=e.id)
-          WHEN 'contest' THEN (SELECT COUNT(*) FROM questions q WHERE q.contest_id=e.id) + (SELECT COUNT(*) FROM import_candidates c WHERE c.contest_id=e.id)
-          WHEN 'role' THEN (SELECT COUNT(*) FROM questions q WHERE q.role_id=e.id) + (SELECT COUNT(*) FROM import_candidates c WHERE c.role_id=e.id)
-          WHEN 'difficulty' THEN (SELECT COUNT(*) FROM questions q WHERE q.difficulty_id=e.id) + (SELECT COUNT(*) FROM import_candidates c WHERE c.difficulty_id=e.id)
-          ELSE 0 END) AS relatedCount
-        FROM catalog_entities e ORDER BY e.kind, e.sort_order, e.name`),
+        COALESCE(q.n, 0) + COALESCE(c.n, 0) AS relatedCount
+        FROM catalog_entities e
+        LEFT JOIN ${relatedCatalogs("questions")} q ON q.kind=e.kind AND q.id=e.id
+        LEFT JOIN ${relatedCatalogs("import_candidates")} c ON c.kind=e.kind AND c.id=e.id
+        ORDER BY e.kind, e.sort_order, e.name LIMIT ${MAX_LISTED}`),
       db.prepare(`SELECT id, original_name AS originalName, status, detected_question_count AS candidateCount,
         imported_at AS importedAt, updated_at AS updatedAt,
         COALESCE(NULLIF(last_activity_at,''), updated_at) AS lastActivityAt,
@@ -157,13 +167,17 @@ export async function PATCH(request: NextRequest) {
       if (!target) return NextResponse.json({ error: "Escolha uma entidade de destino válida." }, { status: 400 });
       const statements: D1PreparedStatement[] = [];
       if (kind === "discipline") {
-        const sourceTopics = await db.prepare("SELECT id,name,normalized_name FROM topics WHERE discipline_id=?").bind(id).all<{id:number;name:string;normalized_name:string}>();
-        for (const topic of sourceTopics.results ?? []) {
-          const equivalent = await db.prepare("SELECT id FROM topics WHERE discipline_id=? AND normalized_name=?").bind(targetId, topic.normalized_name).first<{id:number}>();
+        // Both trees in one batch, however many topics there are (D1 allows 50 queries per invocation).
+        const [topicRows, subtopicRows] = await db.batch<{id:number;parentId:number;normalized_name:string}>([
+          db.prepare("SELECT id,discipline_id AS parentId,normalized_name FROM topics WHERE discipline_id IN (?,?)").bind(id, targetId),
+          db.prepare("SELECT s.id,s.topic_id AS parentId,s.normalized_name FROM subtopics s JOIN topics t ON t.id=s.topic_id WHERE t.discipline_id IN (?,?)").bind(id, targetId),
+        ]);
+        const topics = topicRows.results ?? [], subtopics = subtopicRows.results ?? [];
+        for (const topic of topics.filter((entry) => Number(entry.parentId) === id)) {
+          const equivalent = topics.find((entry) => Number(entry.parentId) === targetId && entry.normalized_name === topic.normalized_name);
           if (equivalent) {
-            const children = await db.prepare("SELECT id,normalized_name FROM subtopics WHERE topic_id=?").bind(topic.id).all<{id:number;normalized_name:string}>();
-            for (const child of children.results ?? []) {
-              const targetChild = await db.prepare("SELECT id FROM subtopics WHERE topic_id=? AND normalized_name=?").bind(equivalent.id, child.normalized_name).first<{id:number}>();
+            for (const child of subtopics.filter((entry) => entry.parentId === topic.id)) {
+              const targetChild = subtopics.find((entry) => entry.parentId === equivalent.id && entry.normalized_name === child.normalized_name);
               if (targetChild) {
                 statements.push(db.prepare("UPDATE questions SET subtopic_id=? WHERE subtopic_id=?").bind(targetChild.id, child.id));
                 statements.push(db.prepare("UPDATE import_candidates SET subtopic_id=? WHERE subtopic_id=?").bind(targetChild.id, child.id));
@@ -180,9 +194,9 @@ export async function PATCH(request: NextRequest) {
         statements.push(db.prepare("DELETE FROM disciplines WHERE id=?").bind(id));
       } else if (kind === "topic") {
         const parent = await db.prepare("SELECT discipline_id FROM topics WHERE id=?").bind(targetId).first<{discipline_id:number}>();
-        const children = await db.prepare("SELECT id,normalized_name FROM subtopics WHERE topic_id=?").bind(id).all<{id:number;normalized_name:string}>();
-        for (const child of children.results ?? []) {
-          const equivalent = await db.prepare("SELECT id,name FROM subtopics WHERE topic_id=? AND normalized_name=?").bind(targetId,child.normalized_name).first<{id:number;name:string}>();
+        const children = (await db.prepare("SELECT id,name,topic_id AS parentId,normalized_name FROM subtopics WHERE topic_id IN (?,?)").bind(id, targetId).all<{id:number;name:string;parentId:number;normalized_name:string}>()).results ?? [];
+        for (const child of children.filter((entry) => Number(entry.parentId) === id)) {
+          const equivalent = children.find((entry) => Number(entry.parentId) === targetId && entry.normalized_name === child.normalized_name);
           if(equivalent) {
             statements.push(db.prepare("UPDATE questions SET subtopic_id=?,subtopic=? WHERE subtopic_id=?").bind(equivalent.id,equivalent.name,child.id));
             statements.push(db.prepare("UPDATE import_candidates SET subtopic_id=?,subtopic=? WHERE subtopic_id=?").bind(equivalent.id,equivalent.name,child.id));
