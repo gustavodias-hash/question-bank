@@ -362,3 +362,29 @@ test("Auth: the login follows the theme chosen in the app through the cookie and
   assert.match(await render("locale=pt-BR; theme=light"), /<html lang="pt-BR" data-theme="light">/);
   assert.match(await render("theme=%3Cscript%3E"), /<html lang="en">/, "valor desconhecido é ignorado");
 });
+
+test("Auth: outside /api/, a signed-in page request other than GET or HEAD gets 405 and never reaches the app", async () => {
+  const seen: Request[] = [];
+  const next = (request: Request) => { seen.push(request); return new Response("ok"); };
+  const owner = await signedIn();
+  const demo = `__Host-banco_session=${cookieValue(await startDemo(), "__Host-banco_session")}`;
+  // The app has no Server Actions: a page write is only ever an attack on the RSC decoder.
+  for (const cookie of [owner, demo]) {
+    for (const method of ["POST", "PUT", "PATCH", "DELETE", "OPTIONS"]) {
+      for (const path of ["/", "/practice", "/bank?page=2", "/_next/data"]) {
+        const headers = { cookie, origin: SITE, "next-action": "0123456789abcdef", "content-type": "text/plain;charset=UTF-8" };
+        const response = await gateRequest(new Request(`${SITE}${path}`, { method, headers, body: method === "OPTIONS" ? undefined : "[]" }), env, next, deps);
+        assert.equal(response.status, 405, `${method} ${path}`);
+        assert.equal(response.headers.get("allow"), "GET, HEAD");
+        assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+      }
+    }
+  }
+  assert.equal(seen.length, 0, "the app is never called");
+  const pt = await gateRequest(new Request(`${SITE}/`, { method: "POST", headers: { cookie: `${owner}; locale=pt-BR`, origin: SITE } }), env, next, deps);
+  assert.equal(await pt.text(), "Método não permitido.");
+  // Reads and API writes still go through.
+  for (const [method, path] of [["GET", "/practice"], ["HEAD", "/"], ["POST", "/api/attempts"], ["DELETE", "/api/questions/1"]] as const)
+    assert.equal((await gateRequest(new Request(`${SITE}${path}`, { method, headers: { cookie: demo, origin: SITE } }), env, next, deps)).status, 200, `${method} ${path}`);
+  assert.equal(seen.length, 4);
+});

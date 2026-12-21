@@ -503,6 +503,12 @@ async function routeRequest(request: Request, env: AuthEnv, next: Next, deps: Au
     }
     return redirect(loginPath(safeReturnTo(`${url.pathname}${url.search}`)));
   }
+  // The app has no Server Actions and every write goes to /api/*, so a page request other than
+  // GET or HEAD would only reach the React Server Components decoder, where the critical
+  // react-server-dom-webpack flaw was. Refuse it here.
+  if (!url.pathname.startsWith("/api/") && request.method !== "GET" && request.method !== "HEAD") {
+    return new Response(loginMessages[requestLocale(request)].methodNotAllowed, { status: 405, headers: { allow: "GET, HEAD", "cache-control": "private, no-store", "content-type": "text/plain; charset=utf-8" } });
+  }
   if (apiWrite && !await withinLimit(env.WRITE_LIMITER, await sessionKey(request, url))) {
     return refuse(loginMessages[requestLocale(request)].tooManyWrites, 429, "RATE_LIMITED", { "retry-after": String(RETRY_AFTER_SECONDS) });
   }

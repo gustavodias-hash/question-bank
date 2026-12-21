@@ -88,6 +88,8 @@ Only in the local `.dev.vars` (never in production):
 
 Every POST, PUT, PATCH and DELETE to `/api/*` and `/auth/*` must come from the Site itself (`Origin` equal to the Site's, or `Sec-Fetch-Site: same-origin` when there is no `Origin`). Anything else gets 403 before the session is read.
 
+Pages only accept GET and HEAD. Once the session is checked, any other method outside `/api/` gets 405 with `Allow: GET, HEAD`, for the owner and the demo alike, and never reaches vinext. The app has no Server Actions, and the React Server Components decoder, where the critical `react-server-dom-webpack` flaw was, is only reached this way. A new write goes in an `/api/*` route.
+
 | Limit | Key | Requests per minute |
 | --- | --- | --- |
 | `/auth/google/start`, `/auth/google/callback` | Route + IP | 10 each |
