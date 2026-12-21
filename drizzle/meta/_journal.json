@@ -57,6 +57,13 @@
       "when": 1790265528031,
       "tag": "0007_foamy_bastion",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "6",
+      "when": 1797884894396,
+      "tag": "0008_soft_wallop",
+      "breakpoints": true
     }
   ]
 }

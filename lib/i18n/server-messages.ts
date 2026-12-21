@@ -36,6 +36,8 @@ const EXACT: Array<[string, string]> = [
   ["O Worker demorou além do limite para responder. Confira o estado salvo antes de tentar novamente.", "The API Worker took too long to respond. Check the saved state before trying again."],
   ["A comunicação entre Site e Worker falhou. Confira o estado salvo antes de tentar novamente.", "Communication between the Site and the API Worker failed. Check the saved state before trying again."],
   ["Sessão expirada. Entre novamente.", "Your session expired. Please sign in again."],
+  ["Não foi possível carregar o histórico de acessos.", "Could not load the sign-in history."],
+  ["Registro de acesso inválido.", "Invalid sign-in record."],
   // Attempts and history
   ["Não foi possível carregar o histórico.", "Could not load your history."],
   ["Resposta inválida.", "Invalid answer."],

@@ -1,3 +1,4 @@
+import { GET as accessLogGet, POST as accessLogPost } from "./domain/api/access-log/route";
 import { GET as attemptsGet, POST as attemptsPost, DELETE as attemptsDelete } from "./domain/api/attempts/route";
 import { GET as baseTextsGet, PATCH as baseTextsPatch, DELETE as baseTextsDelete } from "./domain/api/base-texts/route";
 import { GET as classificationsGet, PATCH as classificationsPatch } from "./domain/api/classifications/route";
@@ -34,6 +35,7 @@ type Operations = Partial<Record<"GET" | "POST" | "PATCH" | "DELETE", Handler>>;
 // The route table is an allowlist of domain operations. A caller cannot submit
 // SQL, table names or object keys to an administrative gateway.
 const routes: Array<{ path: RegExp; operations: Operations }> = [
+  { path: /^\/v1\/access-log$/, operations: { GET: accessLogGet, POST: accessLogPost } },
   { path: /^\/v1\/attempts$/, operations: { GET: attemptsGet, POST: attemptsPost, DELETE: attemptsDelete } },
   { path: /^\/v1\/base-texts$/, operations: { GET: baseTextsGet, PATCH: baseTextsPatch, DELETE: baseTextsDelete } },
   { path: /^\/v1\/classifications$/, operations: { GET: classificationsGet, PATCH: classificationsPatch } },

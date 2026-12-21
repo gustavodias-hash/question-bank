@@ -1137,6 +1137,18 @@ test("the private Worker integrates D1, domain rules, batch and R2 without publi
     await atomicDb.prepare("DROP TRIGGER history_atomic_ignore").run();
     const removed=await invoke("attempts","DELETE",{mode:"selected",ids:[before[0]],expectedCount:1});assert.equal(removed.status,200);assert.equal((await removed.json()as{affected:number}).affected,1);assert.deepEqual(await ids(),[before[1]]);
   });
+  await t.test("Sign-in history: stores country and browser, returns the 20 latest and has no column for an IP",async()=>{
+    assert.deepEqual((await (await invoke("access-log")).json() as {entries:unknown[]}).entries,[]);
+    for(let i=1;i<=22;i++)assert.equal((await invoke("access-log","POST",{country:i===22?"br<script>":"BR",browser:i===22?"x".repeat(500):`Chrome ${i} · Windows`,ip:"203.0.113.7"})).status,201);
+    const {entries}=await (await invoke("access-log")).json() as {entries:Array<{id:number;accessedAt:string;country:string|null;browser:string|null}>};
+    assert.equal(entries.length,20);assert.equal(entries[0].country,null);assert.equal(entries[0].browser?.length,60);
+    assert.deepEqual([entries[1].country,entries[1].browser],["BR","Chrome 21 · Windows"]);assert.match(entries[1].accessedAt,/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+    const columns=(await localDb.prepare("PRAGMA table_info(access_log)").all<{name:string}>()).results.map((column)=>column.name);
+    assert.deepEqual(columns,["id","accessed_at","country","browser"]);
+    assert.equal((await invoke("access-log","POST")).status,400);
+    assert.equal((await invoke("access-log","POST",{country:"BR"},false)).status,401);
+    assert.equal((await invoke("access-log","DELETE")).status,404);
+  });
   assert.deepEqual((await localDb.prepare("PRAGMA foreign_key_check").all()).results,[]);
   // Database and bucket disappear with this local fixture. No remote binding is used.
 });

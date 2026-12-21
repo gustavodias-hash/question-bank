@@ -449,6 +449,17 @@ export const technicalLogs = sqliteTable(
   (table) => [index("idx_technical_logs_created").on(table.createdAt)],
 );
 
+/** Owner sign-ins through Google. Never an IP address: only the country and a short browser name. */
+export const accessLog = sqliteTable(
+  "access_log",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    accessedAt: text("accessed_at").notNull().default(sql`CURRENT_TIMESTAMP`),
+    country: text("country"),
+    browser: text("browser"),
+  },
+);
+
 export const importCandidateOptions = sqliteTable(
   "import_candidate_options",
   {
