@@ -1,57 +1,53 @@
-# Variáveis, bindings e dados
+# Variables, bindings and data
 
-Hospedagem na conta Cloudflare do dono, com dois Workers:
+Hosted on the owner's Cloudflare account, with two Workers:
 
 ```text
-Navegador → Site "banco-questoes" (https://banco-questoes.gustavoabreudias86.workers.dev)
-          → Service Binding API → Worker "banco-questoes-api-v2" (sem URL pública)
-          → D1 banco-questoes-db-v2 (DB) + R2 banco-questoes-midia-v2 (MEDIA)
+Browser → Site "banco-questoes" (https://banco-questoes.gustavoabreudias86.workers.dev)
+        → Service Binding API → Worker "banco-questoes-api-v2" (no public URL)
+        → D1 banco-questoes-db-v2 (DB) + R2 banco-questoes-midia-v2 (MEDIA)
 ```
 
-## Site (`wrangler.jsonc` na raiz)
+## Site (`wrangler.jsonc` in the root)
 
-Todos os valores abaixo são **secrets** (`wrangler secret put NOME`), nunca colocados em `wrangler.jsonc` nem no repositório.
+All the values below are **secrets** (`wrangler secret put NAME`). They never go in `wrangler.jsonc` or in the repository.
 
-| Nome | Finalidade |
+| Name | Purpose |
 | --- | --- |
-| `GOOGLE_CLIENT_ID` | Client ID do OAuth 2.0 (tipo "Web application") no Google Cloud Console. |
-| `GOOGLE_CLIENT_SECRET` | Client secret do mesmo cliente OAuth. |
-| `SESSION_SECRET` | Chave HMAC (mín. 32 caracteres) que assina o cookie de sessão. Trocar o valor derruba todas as sessões. |
-| `ALLOWED_GOOGLE_EMAIL` | Único e-mail Google com acesso. Exige `email_verified === true`. Trocar o valor derruba as sessões do e-mail antigo. |
-| `BANCO_QUESTOES_API_SECRET` | Segredo compartilhado com a API; deve ser igual a `API_SHARED_SECRET`. |
+| `GOOGLE_CLIENT_ID` | OAuth 2.0 client ID ("Web application" type) from the Google Cloud Console. |
+| `GOOGLE_CLIENT_SECRET` | Client secret of the same OAuth client. |
+| `SESSION_SECRET` | HMAC key (at least 32 characters) that signs the session cookie. Changing it ends every session. |
+| `ALLOWED_GOOGLE_EMAIL` | The only Google e-mail with access. Requires `email_verified === true`. Changing it ends the old e-mail's sessions. |
+| `BANCO_QUESTOES_API_SECRET` | Secret shared with the API; must equal `API_SHARED_SECRET`. |
 
-| Binding | Tipo | Destino |
+| Binding | Type | Target |
 | --- | --- | --- |
 | `API` | Service Binding | Worker `banco-questoes-api-v2` |
 
-Callback a cadastrar no Google Cloud Console (Authorized redirect URIs):
+Callback to register in the Google Cloud Console (Authorized redirect URIs):
 `https://banco-questoes.gustavoabreudias86.workers.dev/auth/google/callback`
 
-Somente no `.dev.vars` local (nunca em produção):
+Only in the local `.dev.vars` (never in production):
 
-| Nome | Finalidade |
+| Name | Purpose |
 | --- | --- |
-| `BANCO_QUESTOES_API_URL` | `http://127.0.0.1:8787/`: o proxy usa o Worker local por HTTP em vez do Service Binding. Só é aceito quando o próprio pedido chega por loopback. |
-| `LOCAL_MOCK_AUTH` | `"1"` habilita `/auth/dev-login` (login simulado para o Playwright), apenas em `http://localhost` / `127.0.0.1`. |
+| `BANCO_QUESTOES_API_URL` | `http://127.0.0.1:8787/`: the proxy calls the local Worker over HTTP instead of the Service Binding. Accepted only when the incoming request itself arrives over loopback. |
+| `LOCAL_MOCK_AUTH` | `"1"` enables `/auth/dev-login` (simulated sign-in for Playwright), only on `http://localhost` / `127.0.0.1`. |
 
-## Worker de API (`worker/wrangler.jsonc`)
+## API Worker (`worker/wrangler.jsonc`)
 
-| Nome | Tipo | Recurso |
+| Name | Type | Resource |
 | --- | --- | --- |
-| `API_SHARED_SECRET` | Secret | Igual a `BANCO_QUESTOES_API_SECRET` do Site. |
-| `DB` | Binding D1 | `banco-questoes-db-v2`, UUID `020852a6-a2e0-4f25-ac6d-d32a6bdf8bf3`, região ENAM (criado em 04/12/2026). |
-| `MEDIA` | Binding R2 | Bucket privado `banco-questoes-midia-v2`, location hint ENAM (criado em 04/12/2026). |
+| `API_SHARED_SECRET` | Secret | Same value as the Site's `BANCO_QUESTOES_API_SECRET`. |
+| `DB` | D1 binding | `banco-questoes-db-v2`, UUID `020852a6-a2e0-4f25-ac6d-d32a6bdf8bf3`, ENAM region (created on 2026-12-04). |
+| `MEDIA` | R2 binding | Private bucket `banco-questoes-midia-v2`, ENAM location hint (created on 2026-12-04). |
 
-`workers_dev: false`: a API não tem URL pública e só responde a quem tem o binding e o Bearer correto.
+`workers_dev: false`: the API has no public URL and answers only callers that have the binding and the correct Bearer token.
 
-## Recursos antigos (ChatGPT Sites): apagados em 04/12/2026
+## Data outside the repository
 
-Worker `banco-questoes-db-api`, D1 `banco-questoes-db` (`f134e9ca-a9b6-4dc4-a3e2-d8e58c179b5a`) e R2 `banco-questoes-imagens` (21 imagens) foram apagados a pedido do dono; a nova instalação começa com dados zerados. Resta apenas o backup local do D1 antigo em `backups/d1-antigo-20261204.sql` (ignorado pelo Git); as imagens antigas não têm cópia.
+- D1 records and R2 objects.
+- Secrets and access configuration.
+- Preferences saved in each device's browser.
 
-## Dados fora do repositório
-
-- Registros do D1 e objetos do R2.
-- Secrets e configuração de acesso.
-- Preferências salvas no navegador de cada dispositivo.
-
-`db/schema.ts` e `drizzle/` definem a estrutura do banco; não são backup dos registros.
+`db/schema.ts` and `drizzle/` define the database structure; they are not a backup of the records.
