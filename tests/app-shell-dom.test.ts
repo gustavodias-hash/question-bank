@@ -5,6 +5,7 @@ import { act, createContext, createElement as h, useContext, useEffect, useState
 import type { Root } from "react-dom/client";
 import { renderToString } from "react-dom/server";
 import { installShellDom } from "./helpers/shell-dom.ts";
+import { focusReturnsTo } from "./helpers/settle.ts";
 import { createUiLoader } from "./helpers/ui-module.ts";
 
 const env = installShellDom();
@@ -180,6 +181,7 @@ test("Simulated DOM: mobile opens with 12 destinations, active focus, and Escape
   await key(document.activeElement!, "Escape");
   assert.equal(document.querySelector('[role="dialog"]'), null);
   assert.equal(document.querySelector('[data-slot="sheet-overlay"]'), null);
+  await focusReturnsTo(trigger);
   assert.equal(document.activeElement, trigger);
   assert.equal(trigger.getAttribute("aria-expanded"), "false");
 });
@@ -216,6 +218,7 @@ test("Simulated DOM: an outside click closes the drawer and restores focus/scrol
   await act(async () => { await pause(); });
   assert.equal(document.querySelectorAll('[role="dialog"]').length, 0);
   assert.equal(document.querySelectorAll('[data-slot="sheet-overlay"]').length, 0);
+  await focusReturnsTo(trigger);
   assert.equal(document.activeElement, trigger);
   assert.equal(document.body.style.pointerEvents, "");
   assert.equal(document.body.hasAttribute("data-scroll-locked"), false);

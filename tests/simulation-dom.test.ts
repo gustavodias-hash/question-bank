@@ -4,6 +4,7 @@ import {act} from 'react';
 import {simulationFixture,finalSimulation,longSimulation} from './fixtures/simulations.ts';
 import {literalBase,literalStatement,literalComment} from './fixtures/solver.ts';
 import {simEnv,simDocument as d,el,mountSimulation,closeSimulation,click,button,key,select,input,check,answer,advance,readingPreferencesStore} from './helpers/simulation-dom.ts';
+import {focusReturnsTo,settle} from './helpers/settle.ts';
 afterEach(closeSimulation);after(()=>simEnv.cleanup());
 const text=()=>d.querySelector('#test-root')!.textContent??'';
 const actions=(h:Awaited<ReturnType<typeof mountSimulation>>,action:string)=>h.requests.filter(r=>r.body?.action===action);
@@ -81,7 +82,7 @@ test('Mock exams: expiry during a save waits for it, without a parallel engine',
  const h=await mountSimulation({simulation:{...simulationFixture,timeLimitSeconds:125},holdAnswer:true});await answer('A');await button('Salvar resposta');await advance(5);assert.equal(actions(h,'finish').length,0);await h.release('answer');assert.equal(actions(h,'finish').length,1);assert.deepEqual(h.requests.filter(r=>r.body).map(r=>r.body?.action),['answer','finish']);
 });
 test('Mock exams: the confirmation keeps cancel, Escape and focus return',async()=>{
- const h=await mountSimulation();const trigger=el<HTMLButtonElement>('.sim-run-toolbar > button:last-child');trigger.focus();await click(trigger);assert.ok(d.querySelector('[role=alertdialog]'));await button('Continuar respondendo');assert.equal(actions(h,'finish').length,0);assert.ok(d.activeElement===trigger);await click(trigger);await key(el('[role=alertdialog]'),'Escape');assert.equal(d.querySelector('[role=alertdialog]'),null);assert.equal(d.querySelector('[data-slot=alert-dialog-overlay]'),null);assert.ok(d.activeElement===trigger);
+ const h=await mountSimulation();const trigger=el<HTMLButtonElement>('.sim-run-toolbar > button:last-child');trigger.focus();await click(trigger);assert.ok(d.querySelector('[role=alertdialog]'));await button('Continuar respondendo');assert.equal(actions(h,'finish').length,0);await focusReturnsTo(trigger);assert.ok(d.activeElement===trigger);await click(trigger);await key(el('[role=alertdialog]'),'Escape');assert.equal(d.querySelector('[role=alertdialog]'),null);assert.equal(d.querySelector('[data-slot=alert-dialog-overlay]'),null);await focusReturnsTo(trigger);assert.ok(d.activeElement===trigger);
 });
 test('Mock exams: a manual finish saves the selection before finishing, without early success',async()=>{
  const h=await mountSimulation({holdFinish:true});await answer('B');await button('Finalizar simulado');assert.match(el('[role=alertdialog]').textContent??'',/A resposta atual será salva/);await button('Finalizar e corrigir');assert.deepEqual(h.requests.filter(r=>r.body).map(r=>r.body?.action),['answer','finish']);assert.equal(d.querySelector('.sim-correction'),null);assert.equal(h.notices.some(s=>s.includes('correção completa')),false);await h.release('finish');assert.match(text(),/Resultado e correção/);assert.match(h.notices.join(),/correção completa/);
@@ -126,7 +127,7 @@ test('Mock exams: empty history, failure and loading do not invent metrics',asyn
 });
 
 test('Mock exams: the Radix keyboard keeps the selection, and the map offers named targets without global shortcuts',async()=>{
- const h=await mountSimulation();const first=el('[aria-label="Alternativas do simulado"] [value="A"]');await act(async()=>{first.focus();});await key(first,'ArrowDown');assert.equal(el('[value="B"][role=radio]').getAttribute('aria-checked'),'true');assert.equal(actions(h,'answer').length,0);
+ const h=await mountSimulation();const first=el('[aria-label="Alternativas do simulado"] [value="A"]');await act(async()=>{first.focus();});await key(first,'ArrowDown');await settle(()=>el('[value="B"][role=radio]').getAttribute('aria-checked')==='true');assert.equal(el('[value="B"][role=radio]').getAttribute('aria-checked'),'true');assert.equal(actions(h,'answer').length,0);
  const next=el('.sim-map-item:nth-child(2)');next.focus();assert.ok(d.activeElement===next);assert.equal(next.getAttribute('aria-label'),'Ir para questão 2, não respondida');await click(next);assert.equal(next.getAttribute('aria-current'),'step');assert.match(text(),/Questão 2 de 2/);
 });
 test('Mock exams: an insufficient block uses the existing reduction without losing taxonomy',async()=>{

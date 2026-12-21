@@ -3,6 +3,7 @@ import test,{after,afterEach} from "node:test";
 import {act} from "react";
 import {historyRows,manyHistoryRows,worstHistoryRows,worstHistoryDisciplines} from "./fixtures/history.ts";
 import {historyEnv,historyDocument as d,mountHistory,closeHistory,el,click,button,key,select} from "./helpers/history-dom.ts";
+import {focusReturnsTo} from "./helpers/settle.ts";
 afterEach(closeHistory);after(()=>historyEnv.cleanup());
 const row=(id=601)=>el(`[data-attempt-id="${id}"]`);
 const count=()=>d.querySelectorAll(".history-entry").length;
@@ -108,7 +109,7 @@ test("History: one record uses the received count, and the total is semantically
  await mountHistory({rows:[historyRows[0]]});assert.match(el(".history-count").textContent!,/1 tentativa encontrada/);assert.match(el(".history-page-selection").textContent!,/1 registro recebido/);assert.equal(count(),1);
 });
 test("History: labels, focus and Escape on the Select work in the simulated DOM",async()=>{
- const api=await mountHistory();for(const label of d.querySelectorAll<HTMLLabelElement>('[data-history] label[for]'))assert.ok(d.getElementById(label.htmlFor));const trigger=el("#history-discipline");trigger.focus();await key(trigger,"ArrowDown");await key(el('[role="listbox"]'),"Escape");assert.equal(d.querySelector('[role="listbox"]'),null);assert.ok(d.activeElement===trigger);assert.equal(api.mutations().length,0);
+ const api=await mountHistory();for(const label of d.querySelectorAll<HTMLLabelElement>('[data-history] label[for]'))assert.ok(d.getElementById(label.htmlFor));const trigger=el("#history-discipline");trigger.focus();await key(trigger,"ArrowDown");await key(el('[role="listbox"]'),"Escape");assert.equal(d.querySelector('[role="listbox"]'),null);await focusReturnsTo(trigger);assert.ok(d.activeElement===trigger);assert.equal(api.mutations().length,0);
 });
 test("History: Escape in the dialog cancels without DELETE and removes the overlay",async()=>{
  const api=await mountHistory();await button("Excluir",row());await key(el('[role="alertdialog"]'),"Escape");assert.equal(d.querySelector('[role="alertdialog"]'),null);assert.equal(d.querySelector('[data-slot="alert-dialog-overlay"]'),null);assert.notEqual(d.body.style.pointerEvents,"none");assert.equal(api.mutations().length,0);
