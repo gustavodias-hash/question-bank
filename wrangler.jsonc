@@ -9,6 +9,14 @@
   "compatibility_flags": ["nodejs_compat"],
   "workers_dev": true,
   "preview_urls": false,
+  // Free plan: 0.5 GB per day, kept 7 days. Invocation logs stay off because they store the
+  // visitor's IP and headers; lib/request-log.ts writes one line per request instead.
+  // Traces are off here: they would store the visitor's city and browser.
+  "observability": {
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": false },
+    "traces": { "enabled": false }
+  },
   "services": [
     { "binding": "API", "service": "banco-questoes-api-v2" }
   ],

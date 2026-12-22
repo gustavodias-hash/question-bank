@@ -26,6 +26,7 @@ import { GET as statisticsGet } from "./domain/api/statistics/route";
 import type { NextRequest } from "next/server";
 import { LOCALE_HEADER, resolveLocale, type Locale } from "@/lib/i18n/config";
 import { DEFAULT_LOCALE } from "@/lib/i18n/default-locale";
+import { logRequest } from "@/lib/request-log";
 import { localizePayload } from "@/lib/i18n/server-messages";
 
 type Context = { params: Promise<{ id: string }> };
@@ -105,30 +106,38 @@ function timingSafeMatch(supplied: string, expected: string): boolean {
   return diff === 0;
 }
 
+async function handle(request: Request, env: WorkerEnv): Promise<Response> {
+  if (!authorized(request, env.API_SHARED_SECRET)) return Response.json({ error: "Unauthorized" }, { status: 401 });
+  const url = new URL(request.url);
+  const route = routes.find((entry) => entry.path.test(url.pathname));
+  const method = request.method as keyof Operations;
+  const match = route?.path.exec(url.pathname);
+  const handler = route?.operations[method];
+  const locale = responseLocale(request);
+  if (!match || !handler) return localizeResponse(Response.json({ error: "Operação não encontrada." }, { status: 404 }), locale);
+
+  // Origin is used only to preserve same-origin checks in the media handlers.
+  // It does not affect routing, authentication, D1 or R2 access.
+  const siteOrigin = request.headers.get("x-banco-site-origin");
+  // Plain http is accepted only for a loopback Site (local development).
+  const originalOrigin = siteOrigin && /^(?:https:\/\/[^/]+|http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?)$/.test(siteOrigin) ? siteOrigin : url.origin;
+  const originalUrl = new URL(url.pathname.replace(/^\/v1/, "/api") + url.search, originalOrigin);
+  const domainRequest = new Request(originalUrl, request);
+  Object.defineProperty(domainRequest, "nextUrl", { value: originalUrl });
+  try {
+    return await localizeResponse(await handler(domainRequest as NextRequest, { params: Promise.resolve({ id: match[1] ?? "" }) }), locale);
+  } catch (error) {
+    console.error("api_unhandled", { route: url.pathname.replace(/\d+/g, ":id"), error: error instanceof Error ? error.name : "unknown" });
+    return localizeResponse(Response.json({ error: "A operação não pôde ser concluída. Tente novamente." }, { status: 503 }), locale);
+  }
+}
+
 const worker = {
   async fetch(request: Request, env: WorkerEnv): Promise<Response> {
-    if (!authorized(request, env.API_SHARED_SECRET)) return Response.json({ error: "Unauthorized" }, { status: 401 });
-    const url = new URL(request.url);
-    const route = routes.find((entry) => entry.path.test(url.pathname));
-    const method = request.method as keyof Operations;
-    const match = route?.path.exec(url.pathname);
-    const handler = route?.operations[method];
-    const locale = responseLocale(request);
-    if (!match || !handler) return localizeResponse(Response.json({ error: "Operação não encontrada." }, { status: 404 }), locale);
-
-    // Origin is used only to preserve same-origin checks in the media handlers.
-    // It does not affect routing, authentication, D1 or R2 access.
-    const siteOrigin = request.headers.get("x-banco-site-origin");
-    // Plain http is accepted only for a loopback Site (local development).
-    const originalOrigin = siteOrigin && /^(?:https:\/\/[^/]+|http:\/\/(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?)$/.test(siteOrigin) ? siteOrigin : url.origin;
-    const originalUrl = new URL(url.pathname.replace(/^\/v1/, "/api") + url.search, originalOrigin);
-    const domainRequest = new Request(originalUrl, request);
-    Object.defineProperty(domainRequest, "nextUrl", { value: originalUrl });
-    try {
-      return await localizeResponse(await handler(domainRequest as NextRequest, { params: Promise.resolve({ id: match[1] ?? "" }) }), locale);
-    } catch {
-      return localizeResponse(Response.json({ error: "A operação não pôde ser concluída. Tente novamente." }, { status: 503 }), locale);
-    }
+    const startedAt = Date.now();
+    const response = await handle(request, env);
+    logRequest({ worker: "api", id: request.headers.get("x-banco-request-id") ?? "none", method: request.method, pathname: new URL(request.url).pathname, status: response.status, startedAt });
+    return response;
   },
 };
 

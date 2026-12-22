@@ -70,7 +70,8 @@ export async function proxyDomainRequest(request: Request): Promise<Response> {
     const loginUrl = mockAuthAllowed(new URL(request.url), env) ? "/auth/dev-login" : "/auth/google/start";
     return Response.json({ error: text.reauth, code: "REAUTH_REQUIRED", loginUrl }, { status: 401, headers: { "cache-control": "private, no-store" } });
   }
-  const requestId = crypto.randomUUID();
+  // Cloudflare's own id when there is one, so the Site's and the API's log lines match.
+  const requestId = request.headers.get("cf-ray") ?? crypto.randomUUID();
   const started = Date.now();
   try {
     const { url, secret, origin, send } = upstreamFor(request);
