@@ -37,7 +37,7 @@ async function signedIn(base = SITE, authEnv = env, email = "dono@example.com"):
 }
 
 /** Runs /auth/google/start, then the callback with Google's mocked token response. */
-async function googleRoundTrip(tokenResponse: Response | Error, authEnv = env, tamperState = false) {
+async function googleRoundTrip(tokenResponse: Response | Error | ((signal: AbortSignal | null | undefined) => Promise<Response>), authEnv = env, tamperState = false) {
   const start = await handleAuthRoute(new Request(`${SITE}/auth/google/start?return_to=/bank%3Fpage%3D2`), authEnv, deps);
   assert.ok(start);
   const location = new URL(start.headers.get("location")!);
@@ -47,6 +47,7 @@ async function googleRoundTrip(tokenResponse: Response | Error, authEnv = env, t
   const fetchMock = (async (url: string, init: RequestInit) => {
     sent.push({ url, body: new URLSearchParams(String(init.body)) });
     if (tokenResponse instanceof Error) throw tokenResponse;
+    if (typeof tokenResponse === "function") return tokenResponse(init.signal);
     return tokenResponse;
   }) as typeof fetch;
   const callback = await handleAuthRoute(new Request(`${SITE}/auth/google/callback?code=abc&state=${tamperState ? "outro" : state}`, {
@@ -93,6 +94,35 @@ test("Auth: start redirects to Google with PKCE S256, state and a 10-minute __Ho
   const cookie = setCookies(start).find((value) => value.startsWith("__Host-banco_oauth="))!;
   assert.match(cookie, /Path=\/; Max-Age=600; HttpOnly; SameSite=Lax; Secure$/);
 });
+
+/** What fetch does with a signal: the promise, or the body being read, rejects with its reason. */
+const untilAborted = (signal: AbortSignal | null | undefined) => new Promise<never>((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)));
+
+for (const [scenario, answer] of [
+  ["never answers", (signal: AbortSignal | null | undefined) => untilAborted(signal)],
+  ["answers and never ends the body", async (signal: AbortSignal | null | undefined) => new Response(new ReadableStream({ start: (body) => { untilAborted(signal).catch((reason) => body.error(reason)); } }))],
+] as const) {
+  // The timeout is only for the failure: without a deadline in the code, the callback would wait forever.
+  test(`Auth: when Google ${scenario}, the sign-in gives up after 10 seconds with the ordinary error`, { timeout: 5_000 }, async (t) => {
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    const deadlines: number[] = [];
+    t.mock.method(AbortSignal, "timeout", (ms: number) => { deadlines.push(ms); return realTimeout(20); });
+    const logged = t.mock.method(console, "error", () => {});
+    const { callback, sent } = await googleRoundTrip(answer);
+    assert.deepEqual(deadlines, [10_000]);
+    assert.equal(callback.status, 302);
+    const login = new URL(callback.headers.get("location")!, SITE);
+    assert.equal(login.pathname, "/auth/login");
+    assert.equal(login.searchParams.get("erro"), "falhou");
+    assert.equal(login.searchParams.get("return_to"), "/bank?page=2");
+    assert.equal(sent.length, 1, "the code works only once: no second try");
+    assert.ok(!setCookies(callback).some((value) => value.startsWith("__Host-banco_session=")));
+    assert.ok(setCookies(callback).some((value) => value.startsWith("__Host-banco_oauth=;") && value.includes("Max-Age=0")));
+    const log = JSON.stringify(logged.mock.calls.map((call) => call.arguments));
+    assert.match(log, /google_token_exchange_failed.*TimeoutError/);
+    assert.ok(!log.includes(env.GOOGLE_CLIENT_SECRET!));
+  });
+}
 
 test("Auth: a valid callback exchanges the code with the verifier and creates a 30-day session", async () => {
   const { callback, sent } = await googleRoundTrip(Response.json({ id_token: idToken(validClaims) }));
