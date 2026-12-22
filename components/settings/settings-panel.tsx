@@ -2,7 +2,7 @@
 
 import "./settings.css";
 
-import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Check, CirclePower, GitMerge, Languages, Loader2, Moon, Pencil, Plus, Sun, Trash2 } from "lucide-react";
 import { useTheme } from "next-themes";
 import { toast } from "sonner";
@@ -53,6 +53,9 @@ export function SettingsPanel() {
   const S = t.settings;
   const C = t.catalog;
   const { resolvedTheme, setTheme } = useTheme();
+  // The server does not know the theme: mark the current one only after hydration, as ThemeToggle does.
+  const hydrated = useSyncExternalStore(() => () => undefined, () => true, () => false);
+  const currentTheme = hydrated ? resolvedTheme : undefined;
   const [data, setData] = useState<SettingsPayload | null>(null);
   const [kind, setKind] = useState<string>("discipline");
   const [name, setName] = useState("");
@@ -185,19 +188,19 @@ export function SettingsPanel() {
     finally { setBusy(false); }
   }
 
-  if (!data && error) return <div data-settings=""><SettingsPageHeading /><Alert variant="destructive" role="alert"><AlertTitle>{S.unavailable}</AlertTitle><AlertDescription>{error}</AlertDescription><Button className="mt-3" variant="outline" onClick={()=>void load().catch((reason)=>setError(reason.message))}>{S.retry}</Button></Alert></div>;
-  if (!data) return <div data-settings=""><SettingsPageHeading /><div className="settings-loading"><p role="status">{S.loading}</p><Skeleton className="settings-skeleton" aria-hidden="true" /></div></div>;
+  // Only the lists wait for the API: everything else is drawn at once, already in the server's HTML.
+  const loading = !data && !error;
 
   return <div data-settings="">
     <SettingsPageHeading />
-    {error ? <Alert variant="destructive" className="settings-error" role="alert"><AlertTitle>{S.actionFailed.replace(/\.$/, "")}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
+    {error ? <Alert variant="destructive" className="settings-error" role="alert"><AlertTitle>{data ? S.actionFailed.replace(/\.$/, "") : S.unavailable}</AlertTitle><AlertDescription>{error}</AlertDescription>{data ? null : <Button className="mt-3" variant="outline" onClick={()=>{setError("");void load().catch((reason)=>setError(reason.message));}}>{S.retry}</Button>}</Alert> : null}
     {busy ? <div className="settings-status" role="status"><Loader2 aria-hidden="true" className="size-4 animate-spin"/> {S.processing}</div>:null}
 
     <section className="settings-appearance" aria-labelledby="settings-appearance-title">
       <header className="settings-heading"><h2 id="settings-appearance-title">{S.appearance}</h2><p id="settings-theme-description">{S.themeHint}</p></header>
       <div className="settings-theme-controls" role="group" aria-label={S.themeGroup} aria-describedby="settings-theme-description">
-        <Button type="button" aria-pressed={resolvedTheme === "light"} variant={resolvedTheme === "light" ? "secondary" : "outline"} onClick={() => setTheme("light")}><Sun aria-hidden="true" /> {S.light}</Button>
-        <Button type="button" aria-pressed={resolvedTheme === "dark"} variant={resolvedTheme === "dark" ? "secondary" : "outline"} onClick={() => setTheme("dark")}><Moon aria-hidden="true" /> {S.dark}</Button>
+        <Button type="button" aria-pressed={currentTheme === "light"} variant={currentTheme === "light" ? "secondary" : "outline"} onClick={() => setTheme("light")}><Sun aria-hidden="true" /> {S.light}</Button>
+        <Button type="button" aria-pressed={currentTheme === "dark"} variant={currentTheme === "dark" ? "secondary" : "outline"} onClick={() => setTheme("dark")}><Moon aria-hidden="true" /> {S.dark}</Button>
       </div>
       <div className="settings-language">
         <h3 id="settings-language-title">{S.languageTitle}</h3><p id="settings-language-description">{S.languageHint}</p>
@@ -221,12 +224,12 @@ export function SettingsPanel() {
             <div><Label htmlFor="entity-name">{S.name}</Label><Input id="entity-name" value={name} onChange={(e)=>setName(e.target.value)} placeholder={S.namePlaceholder} /></div>
             {kind==="subtopic"?<div><Label htmlFor="settings-parent-discipline">{S.subject}</Label><SearchableSelect id="settings-parent-discipline" label={C.subjectNoun} value={parentDisciplineId} items={activeDisciplines} placeholder={S.selectSubject} triggerProps={{"aria-label":S.subtopicSubject}} contentProps={{"data-settings-select":""}} onChange={(value)=>{setParentDisciplineId(value);setParentId("");}}/></div>:null}
             {(kind==="topic"||kind==="subtopic") ? <div><Label htmlFor="settings-parent">{kind==="topic"?S.subject:S.topic}</Label><SearchableSelect key={`${kind}-${parentDisciplineId}`} id="settings-parent" label={kind==="topic"?C.subjectNoun:C.topicNoun} value={parentId} items={parents} disabled={kind==="subtopic"&&!parentDisciplineId} triggerProps={{"aria-label":kind==="topic"?S.topicSubject:S.subtopicTopic}} contentProps={{"data-settings-select":""}} onChange={setParentId}/></div> : <div className="settings-parent-placeholder" />}
-            <Button type="submit" disabled={busy || !name.trim() || ((kind==="topic"||kind==="subtopic")&&!parentId)}><Plus aria-hidden="true" /> {S.create}</Button>
+            <Button type="submit" disabled={busy || !data || !name.trim() || ((kind==="topic"||kind==="subtopic")&&!parentId)}><Plus aria-hidden="true" /> {S.create}</Button>
           </form>
           {<SettingsSearch query={query} onQueryChange={setQuery} label={tabLabel} placeholder={kind==="topic"?S.searchTopics:kind==="subtopic"?S.searchSubtopics:S.searchName} summary={searching&&selected.length?S.searchSummary(visible.length, selected.length):undefined} />}
           {visible.length?<div className="settings-selection"><label className="settings-checkbox-target" htmlFor="settings-select-all"><Checkbox id="settings-select-all" aria-label={S.selectAllVisibleLabel} checked={shown.every((item)=>selectedIds.includes(item.id))?true:shown.some((item)=>selectedIds.includes(item.id))?"indeterminate":false} onCheckedChange={(checked)=>setSelectedIds((ids)=>checked===true?[...new Set([...ids,...shown.map((item)=>item.id)])]:ids.filter((id)=>!shown.some((item)=>item.id===id)))}/>{S.selectAllVisible}</label>{selectedIds.length?<><strong>{S.selectedCount(selectedIds.length)}</strong><Button size="sm" variant="outline" disabled={busy} onClick={()=>setBulkOpen(true)}><Trash2 aria-hidden="true"/> {S.deleteSelected}</Button><Button size="sm" variant="ghost" onClick={()=>setSelectedIds([])}>{S.deselect}</Button></>:null}</div>:null}
           {bulkFailures.length?<Alert variant="destructive" className="settings-error" role="alert"><AlertTitle>{S.preserved(bulkFailures.length)}</AlertTitle><AlertDescription><ul>{bulkFailures.map((item)=><li key={item.id}>{selected.find((entry)=>entry.id===item.id)?.name||`#${item.id}`}: {item.reason}</li>)}</ul></AlertDescription></Alert>:null}
-          {!selected.length?<p className="settings-empty">{S.emptyCategory}</p>:!visible.length?<SettingsSearchEmpty query={query} onClear={()=>setQuery("")} />:null}
+          {loading?<><p role="status" className="sr-only">{S.loading}</p><EntityListSkeleton /></>:!data?null:!selected.length?<p className="settings-empty">{S.emptyCategory}</p>:!visible.length?<SettingsSearchEmpty query={query} onClear={()=>setQuery("")} />:null}
           <div className="settings-entities">{shown.map((entity)=><article key={entity.id} className="settings-entity" data-entity-id={entity.id} data-entity-kind={entity.kind} aria-labelledby={`settings-entity-${kind}-${entity.id}`}>
             <div className="settings-entity-heading"><label className="settings-checkbox-target" htmlFor={`settings-check-${kind}-${entity.id}`}><Checkbox id={`settings-check-${kind}-${entity.id}`} aria-label={S.selectEntry(entity.name)} checked={selectedIds.includes(entity.id)} onCheckedChange={(checked)=>setSelectedIds((ids)=>checked===true?[...new Set([...ids,entity.id])]:ids.filter((id)=>id!==entity.id))}/><span className="sr-only">{entity.name}</span></label><div className="settings-entity-identity"><h4 id={`settings-entity-${kind}-${entity.id}`}>{entity.name}</h4><span className="settings-entity-state">{entity.active?S.active:S.inactive}</span>{entity.parentName?<p>{entity.parentName}</p>:null}</div></div>
             <div className="settings-entity-actions">
@@ -246,9 +249,9 @@ export function SettingsPanel() {
 
     <section className="settings-temporary" aria-labelledby="settings-temporary-title">
       <header className="settings-heading"><h2 id="settings-temporary-title">{S.temporary}</h2><p>{S.temporaryHint}</p></header>
-      <div>{data.temporaryImports.length ? data.temporaryImports.map((item)=><article key={item.id} className="settings-import"><div><h3>{item.originalName}</h3><p>{S.importDetail(enumLabel(t, "importStatus", item.status), item.candidateCount, formatDateTime(item.lastActivityAt || item.updatedAt))}</p></div><Button variant="outline" onClick={()=>cleanupImport(item.id)} disabled={busy}><Trash2 aria-hidden="true" /> {S.cleanupImport}</Button></article>) : <p className="settings-empty">{S.noTemporary}</p>}</div>
+      <div>{!data ? loading ? <div className="settings-empty settings-list-skeleton" aria-hidden="true"><Skeleton>{S.noTemporary}</Skeleton></div> : null : data.temporaryImports.length ? data.temporaryImports.map((item)=><article key={item.id} className="settings-import"><div><h3>{item.originalName}</h3><p>{S.importDetail(enumLabel(t, "importStatus", item.status), item.candidateCount, formatDateTime(item.lastActivityAt || item.updatedAt))}</p></div><Button variant="outline" onClick={()=>cleanupImport(item.id)} disabled={busy}><Trash2 aria-hidden="true" /> {S.cleanupImport}</Button></article>) : <p className="settings-empty">{S.noTemporary}</p>}</div>
     </section>
-    <section className="settings-maintenance" aria-labelledby="settings-maintenance-title"><header className="settings-heading"><h2 id="settings-maintenance-title">{S.maintenance}</h2><p>{S.maintenanceHint(data.technicalLogCount)}</p></header><Button variant="outline" onClick={()=>{if(window.confirm(S.confirmLogs)) void apiFetch("/api/maintenance",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"clear-logs"})}).then(async(r)=>{const p=await r.json() as { error?: string; message?: string };if(!r.ok)throw new Error(p.error);await load();toast.success(p.message);}).catch((e)=>setError(e.message));}}><Trash2 aria-hidden="true" /> {S.clearLogs}</Button></section>
+    <section className="settings-maintenance" aria-labelledby="settings-maintenance-title"><header className="settings-heading"><h2 id="settings-maintenance-title">{S.maintenance}</h2><p>{S.maintenanceHint}</p><p>{data ? S.technicalLogs(data.technicalLogCount) : "\u00a0"}</p></header><Button variant="outline" onClick={()=>{if(window.confirm(S.confirmLogs)) void apiFetch("/api/maintenance",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"clear-logs"})}).then(async(r)=>{const p=await r.json() as { error?: string; message?: string };if(!r.ok)throw new Error(p.error);await load();toast.success(p.message);}).catch((e)=>setError(e.message));}}><Trash2 aria-hidden="true" /> {S.clearLogs}</Button></section>
     <AccessHistory />
 
     {editEntity&&data?<EntityEditDialog key={editEntity.id} entity={editEntity} entities={data.entities} busy={busy} error={error} onCancel={()=>{setEditEntity(null);setError("");}} onSave={(payload)=>void saveEdit(payload)} />:null}
@@ -262,6 +265,19 @@ export function SettingsPanel() {
     {deleteImpact&&!deleteImpact.preservesQuestions&&deleteQuestionCount?<p className="settings-delete-warning" role="note">{S.requiredSubject(deleteQuestionCount)}<strong>{S.permanentlyDeleted}</strong>{S.requiredSubjectTail}</p>:null}
     {!deleteFinalStep&&deleteImpact?.preservesQuestions&&deleteImpact.dependencies.length?<p className="settings-delete-note">{S.noQuestionDeleted}</p>:null}
     <AlertDialogFooter className="flex-wrap"><AlertDialogCancel disabled={busy}>{S.cancel}</AlertDialogCancel>{!deleteFinalStep&&deleteEntity?.active?<Button variant="outline" disabled={busy} onClick={async()=>{if(await request("PATCH",{kind:deleteEntity.kind,id:deleteEntity.id,action:"toggle",active:false}))setDeleteEntity(null);}}>{S.deactivate}</Button>:null}{!deleteFinalStep&&selected.length>1?<Button variant="outline" onClick={()=>{setDeleteEntity(null);toast.info(S.mergeHint);}}>{S.merge}</Button>:null}<AlertDialogAction disabled={busy||!deleteImpact} onClick={(event)=>{event.preventDefault();if(deleteImpact?.requiresPermanent&&!deleteFinalStep)setDeleteFinalStep(true);else void confirmDelete();}} className="bg-[var(--error)] text-[var(--error-bg)]">{deleteImpact?.requiresPermanent&&!deleteFinalStep?S.continue:S.deletePermanently}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+  </div>;
+}
+
+/** Same classes and labels as the real entries, so that each row has the final height at any width. */
+function EntityListSkeleton() {
+  const S = useI18n().t.settings;
+  return <div className="settings-list-skeleton" aria-hidden="true">
+    <div className="settings-selection"><span className="settings-checkbox-target"><Skeleton>{S.selectAllVisible}</Skeleton></span></div>
+    {[0, 1, 2, 3].map((row) => <div key={row} className="settings-entity">
+      <div className="settings-entity-heading"><span className="settings-checkbox-target" /><Skeleton className="settings-entity-identity"><h4>{S.namePlaceholder}</h4><span className="settings-entity-state">{S.active}</span></Skeleton></div>
+      <div className="settings-entity-actions">{[S.edit, S.deactivate, S.delete].map((label) => <Button key={label} asChild size="sm" variant="ghost" className="skeleton bg-accent"><span><Pencil /> {label}</span></Button>)}</div>
+      <Skeleton className="settings-merge">{S.mergeSummary}</Skeleton>
+    </div>)}
   </div>;
 }
 

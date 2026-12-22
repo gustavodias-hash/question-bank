@@ -79,8 +79,11 @@
 [data-settings] .settings-status { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; margin-bottom: 1rem; color: var(--muted-foreground); font-size: .8125rem; }
 [data-settings] .settings-error { margin-bottom: 1rem; }
 [data-settings] .settings-error li { margin-top: .5rem; }
-[data-settings] .settings-loading { color: var(--muted-foreground); font-size: .875rem; }
-[data-settings] .settings-skeleton { height: 12rem; margin-top: 1rem; }
+/* The skeleton keeps the text of the real list, invisible, to take exactly its size. */
+[data-settings] .settings-list-skeleton { pointer-events: none; user-select: none; }
+[data-settings] .settings-list-skeleton :is(div,h4,span) { color: transparent; }
+[data-settings] .settings-list-skeleton [data-slot=skeleton] { width: fit-content; }
+[data-settings] .settings-list-skeleton .settings-merge { min-height: var(--control-touch-height); align-content: center; font-size: .8125rem; line-height: 1.65; }
 [data-settings-dialog] { width: min(36rem,calc(100vw - 2rem)); max-width: calc(100vw - 2rem); max-height: calc(100dvh - 2rem); overflow-y: auto; overscroll-behavior: contain; padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px)); }
 [data-settings-dialog] .settings-dependencies { display: grid; gap: .75rem; padding-block: .5rem; font-size: .8125rem; line-height: 1.65; }
 [data-settings-dialog] .settings-dependencies li { border-top: 1px solid var(--border); padding-top: .5rem; }
