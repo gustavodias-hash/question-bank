@@ -6,6 +6,7 @@ import "./simulations.css";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, History, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
+import { useDemoMode } from "@/components/demo/demo-mode-context";
 import { getMeta } from "@/lib/client-meta";
 import { PageHeading } from "@/components/shell/page-heading";
 import { CatalogMultiFilter } from "@/components/shared/catalog-multi-filter";
@@ -58,7 +59,7 @@ export function SimulationBuilder() {
   const [allDisciplines,setAllDisciplines]=useState(true);
   const [automaticIds,setAutomaticIds]=useState<number[]>([]);
   const [automaticQuantity,setAutomaticQuantity]=useState("10");
-  const [filters, setFilters] = useState(defaultFilters);
+  const [filters, setFilters] = useState(useDemoMode() ? { ...defaultFilters, sourceMode: "all" } : defaultFilters);
   const [title, setTitle] = useState("");
   const [timerMode, setTimerMode] = useState("Sem cronômetro");
   const [hours, setHours] = useState("1");

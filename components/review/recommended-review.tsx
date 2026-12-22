@@ -1,20 +1,18 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { ArrowRight, Brain, CircleAlert } from "lucide-react";
+import { ArrowRight, CircleAlert } from "lucide-react";
 import { PageHeading } from "@/components/shell/page-heading";
 import { enumLabel, topicLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ReviewItem } from "@/lib/types";
 
 export function RecommendedReview() {
-  const { t, formatPercent } = useI18n();
+  const { t, formatNumber, formatPercent } = useI18n();
   const R = t.recommended;
   const noTopic = t.notebook.noTopic;
   const [items, setItems] = useState<ReviewItem[]>([]);
@@ -57,10 +55,12 @@ export function RecommendedReview() {
 
   return <>
     <PageHeading eyebrow={R.eyebrow} title={R.title} description={R.description} actions={reviewHref()?<Button asChild><a href={reviewHref()!}>{R.reviewNow} <ArrowRight /></a></Button>:<Button disabled>{R.reviewNow} <ArrowRight /></Button>} />
-    {error ? <Alert variant="destructive"><CircleAlert /><AlertTitle>{R.unavailable}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : loading ? <Skeleton className="h-96 rounded-lg" /> : active.length ? <>
-      <section className="grid gap-4 md:grid-cols-3"><Card className="shadow-none"><CardContent className="p-5"><p className="text-sm text-muted-foreground">{R.priorityQuestions}</p><p className="mt-2 text-2xl font-medium tabular-nums">{active.length}</p></CardContent></Card><Card className="shadow-none"><CardContent className="p-5"><p className="text-sm text-muted-foreground">{R.highPriority}</p><p className="mt-2 text-2xl font-medium tabular-nums text-[var(--warning)]">{active.filter((item) => item.priorityLevel === "Alta").length}</p></CardContent></Card><Card className="shadow-none"><CardContent className="p-5"><p className="text-sm text-muted-foreground">{R.topicsInvolved}</p><p className="mt-2 text-2xl font-medium tabular-nums">{subjects.length}</p></CardContent></Card></section>
-      <div className="mt-6 grid gap-6 xl:grid-cols-[.8fr_1.2fr]"><Card className="shadow-none"><CardHeader><CardTitle className="text-lg">{R.priorityTopics}</CardTitle></CardHeader><CardContent className="space-y-4">{subjects.map((subject) => <div key={`${subject.discipline}-${subject.topic}`} className="rounded-xl border p-4"><div className="flex items-start justify-between gap-3"><div><p className="font-medium">{subject.topic}</p><p className="text-xs text-muted-foreground">{subject.discipline}</p></div><Badge variant="outline">{R.questions(subject.questions)}</Badge></div><div className="mt-3 flex items-center gap-3"><Progress value={subject.mastery} /><span className="text-xs font-medium">{formatPercent(subject.mastery)}</span></div>{subject.high ? <p className="mt-2 text-xs text-[var(--warning)]">{R.highCount(subject.high)}</p> : null}</div>)}</CardContent></Card>
-      <Card className="shadow-none"><CardHeader><CardTitle className="text-lg">{R.queue}</CardTitle></CardHeader><CardContent className="space-y-3">{active.slice(0, 20).map((item, index) => <div key={item.id} className="flex items-center gap-4 rounded-xl border p-4"><span className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary font-semibold">{index + 1}</span><div className="min-w-0 flex-1"><p className="truncate font-medium">{R.queueItem(item.id, item.topicName ? topicLabel(t, item.topicName) : noTopic)}</p><p className="text-xs text-muted-foreground">{R.counts(item.disciplineName, item.errorCount, item.doubtCount, item.guessCount)}</p></div><div className="text-right"><Badge variant={item.priorityLevel === "Alta" ? "destructive" : "outline"}>{enumLabel(t, "level", item.priorityLevel)}</Badge><p className="mt-1 text-xs text-muted-foreground">{R.points(item.priorityScore)}</p></div></div>)}</CardContent></Card></div>
-    </> : <Card><CardContent className="flex flex-col items-center py-16 text-center"><span className="grid size-14 place-items-center rounded-lg bg-secondary"><Brain /></span><h2 className="mt-4 font-semibold">{R.emptyTitle}</h2><p className="mt-2 text-sm text-muted-foreground">{R.emptyHint}</p></CardContent></Card>}
+    {error ? <Alert variant="destructive"><CircleAlert /><AlertTitle>{R.unavailable}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : loading ? <Skeleton className="h-[80rem] rounded-lg" aria-hidden="true" /> : active.length ? <>
+      <dl className="metric-strip mb-8">{([[R.priorityQuestions, active.length], [R.highPriority, active.filter((item) => item.priorityLevel === "Alta").length], [R.topicsInvolved, subjects.length]] as const).map(([label, value]) => <div key={label}><dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 text-3xl tabular-nums">{formatNumber(value)}</dd></div>)}</dl>
+      <div className="grid gap-8 xl:grid-cols-[1.2fr_.8fr]">
+        <section aria-labelledby="review-queue"><h2 id="review-queue" className="text-lg">{R.queue}</h2><ol className="mt-3 divide-y border-y">{active.slice(0, 20).map((item, index) => <li key={item.id} className="flex items-baseline gap-4 py-3"><span className="w-6 shrink-0 text-right text-sm tabular-nums text-muted-foreground">{index + 1}</span><div className="min-w-0 flex-1"><p className="font-medium">{R.queueItem(item.id, item.topicName ? topicLabel(t, item.topicName) : noTopic)}</p><p className="text-xs text-muted-foreground">{R.counts(item.disciplineName, item.errorCount, item.doubtCount, item.guessCount)}</p></div><p className="shrink-0 text-right text-xs tabular-nums text-muted-foreground"><span className={item.priorityLevel === "Alta" ? "block text-sm font-medium text-[var(--error)]" : "block text-sm"}>{enumLabel(t, "level", item.priorityLevel)}</span>{R.points(item.priorityScore)}</p></li>)}</ol></section>
+        <section aria-labelledby="review-topics"><h2 id="review-topics" className="text-lg">{R.priorityTopics}</h2><ul className="mt-3 divide-y border-y">{subjects.map((subject) => <li key={`${subject.discipline}-${subject.topic}`} className="py-3"><div className="flex items-baseline justify-between gap-3"><p className="font-medium">{subject.topic}</p><span className="shrink-0 text-xs tabular-nums text-muted-foreground">{R.questions(subject.questions)}</span></div><p className="text-xs text-muted-foreground">{subject.discipline}{subject.high ? <span className="text-[var(--error)]"> · {R.highCount(subject.high)}</span> : null}</p><div className="mt-2 flex items-center gap-3"><Progress value={subject.mastery} aria-label={R.masteryOf(subject.topic)} /><span className="w-10 text-right text-xs tabular-nums">{formatPercent(subject.mastery)}</span></div></li>)}</ul></section>
+      </div>
+    </> : <section className="border-y py-6"><h2 className="font-semibold">{R.emptyTitle}</h2><p className="mt-1 text-sm text-muted-foreground">{R.emptyHint}</p><Button className="mt-4" asChild variant="outline"><a href="/practice">{t.titles.practice}</a></Button></section>}
   </>;
 }

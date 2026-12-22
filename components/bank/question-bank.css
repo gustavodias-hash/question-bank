@@ -4,6 +4,7 @@
 .bank-search { padding-block: .25rem 1rem; border-block-end: 1px solid var(--border); margin-bottom: 1rem; }
 .bank-search-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
 .bank-search-field { grid-column: 1/-1; }
+.bank-search-field > [data-slot=input] { min-height: var(--control-touch-height); }
 .bank-search-form > [data-slot=button] { grid-column: 1/-1; }
 .bank-search-draft { font-size: .75rem; color: var(--muted-foreground); margin-top: .5rem; }
 .bank-filters { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: .5rem; }

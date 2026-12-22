@@ -4,8 +4,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { SOURCE_TYPES } from "@/lib/canonical-values";
 import {
   ArrowRight,
-  BookOpenCheck,
-  CalendarClock,
   CircleAlert,
   RotateCcw,
   StarOff,
@@ -19,7 +17,7 @@ import { ListPager, useListPage } from "@/components/shared/list-pager";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -83,7 +81,7 @@ function priorityTone(priority: string) {
 }
 
 export function ErrorNotebook() {
-  const { t, formatDate: formatLocaleDate } = useI18n();
+  const { t, formatNumber, formatDate: formatLocaleDate } = useI18n();
   const N = t.notebook;
   const formatDate = (value?: string | null) => value ? formatLocaleDate(value, { dateStyle: "short" }) : N.notReviewed;
   const [meta, setMeta] = useState<Meta>({ disciplines: [], topics: [] });
@@ -182,28 +180,17 @@ export function ErrorNotebook() {
     }
   }
 
-  function reviewHref(recommendedOnly = false) {
+  function reviewHref() {
     const candidates = items.filter((item) => item.status !== "Anulada");
-    const requested = recommendedOnly
-      ? 20
-      : quantity === "all"
-        ? candidates.length
-        : quantity === "custom"
-          ? Number(customQuantity)
-          : Number(quantity);
+    const requested = quantity === "all" ? candidates.length : quantity === "custom" ? Number(customQuantity) : Number(quantity);
     const ids = candidates.slice(0, Math.max(1, requested || 1)).map((item) => item.id);
     if (!ids.length) return null;
-    const mode = recommendedOnly ? "Revisão recomendada" : "Caderno";
-    const params = new URLSearchParams({
-      ids: ids.join(","),
-      quantity: String(ids.length),
-      mode,
-      review: "1",
-      autostart: "1",
-    });
+    const params = new URLSearchParams({ ids: ids.join(","), quantity: String(ids.length), mode: "Caderno", review: "1", autostart: "1" });
     return `/practice?${params}`;
   }
 
+  const start = reviewHref();
+  const activeFilters = Object.entries(filters).filter(([name, value]) => value !== initialFilters[name as keyof typeof initialFilters]).length;
   const highPriority = items.filter((item) => item.priorityLevel === "Alta").length;
 
   return (
@@ -212,23 +199,24 @@ export function ErrorNotebook() {
         eyebrow={N.eyebrow}
         title={N.title}
         description={N.description}
-        actions={reviewHref()?<Button asChild><a href={reviewHref()!}>{N.reviewQuestions} <ArrowRight /></a></Button>:<Button disabled>{N.reviewQuestions} <ArrowRight /></Button>}
       />
 
-      <section className="mb-6 grid gap-4 md:grid-cols-3">
-        <SummaryCard label={N.inNotebook} value={total} detail={N.inNotebookDetail} />
-        <SummaryCard label={N.highPriority} value={highPriority} detail={N.highPriorityDetail} />
-        <Card className="border-primary/20 bg-secondary/45 shadow-none">
-          <CardContent className="flex h-full flex-col justify-between p-5">
-            <div><p className="text-sm text-muted-foreground">{N.recommended}</p><p className="mt-2 font-semibold">{N.recommendedTitle}</p></div>
-            {reviewHref(true)?<Button asChild className="mt-4" variant="secondary"><a href={reviewHref(true)!}><BookOpenCheck /> {N.reviewNow}</a></Button>:<Button className="mt-4" variant="secondary" disabled><BookOpenCheck /> {N.reviewNow}</Button>}
-          </CardContent>
-        </Card>
+      <dl className="metric-strip mb-6">
+        <Metric label={N.inNotebook} value={formatNumber(total)} detail={N.inNotebookDetail} />
+        <Metric label={N.highPriority} value={formatNumber(highPriority)} detail={N.highPriorityDetail} />
+      </dl>
+
+      {/* The one primary action of the page: how many, then start. */}
+      <section aria-label={N.startReview} className="flex flex-wrap items-end gap-3">
+        <FilterSelect label={N.quantityToReview} value={quantity} onChange={setQuantity} options={["5", "10", "20", "all", "custom"].map((value) => ({ value, label: value === "all" ? N.allQuestions : value === "custom" ? N.customQuantity : N.questions(value) }))} />
+        {quantity === "custom" ? <TextFilter label={N.quantity} value={customQuantity} onChange={setCustomQuantity} type="number" /> : null}
+        {start ? <Button asChild><a href={start}>{N.startReview} <ArrowRight /></a></Button> : <Button disabled>{N.startReview} <ArrowRight /></Button>}
+        <Button asChild variant="link" className="sm:ml-auto"><a href="/review">{N.recommended}</a></Button>
       </section>
 
-      <Card className="mb-6 shadow-none">
-        <CardHeader className="border-b"><CardTitle className="text-lg">{N.filters}</CardTitle></CardHeader>
-        <CardContent className="grid gap-4 pt-5 sm:grid-cols-2 xl:grid-cols-4">
+      <details className="my-6 border-y py-1">
+        <summary className="control-focus min-h-11 cursor-pointer content-center text-sm font-semibold">{N.filters}{activeFilters ? <span className="ml-2 font-normal text-muted-foreground">{N.activeFilters(activeFilters)}</span> : null}</summary>
+        <div className="grid gap-4 pt-2 pb-5 sm:grid-cols-2 xl:grid-cols-4">
           <FilterSelect label={N.subject} value={filters.disciplineId} onChange={(value) => updateFilter("disciplineId", value)} options={[{ value: "all", label: N.allFemale }, ...meta.disciplines.map((item) => ({ value: String(item.id), label: item.name }))]} />
           <FilterSelect label={N.topic} value={filters.topicId} onChange={(value) => updateFilter("topicId", value)} options={[{ value: "all", label: N.allMale }, ...topics.map((item) => ({ value: String(item.id), label: item.name }))]} />
           <TextFilter label={N.subtopic} value={filters.subtopic} onChange={(value) => updateFilter("subtopic", value)} />
@@ -238,20 +226,12 @@ export function ErrorNotebook() {
           <FilterSelect label={N.period} value={filters.period} onChange={(value) => updateFilter("period", value)} options={[{ value: "all", label: N.general }, { value: "today", label: N.today }, { value: "7d", label: N.days7 }, { value: "30d", label: N.days30 }]} />
           <FilterSelect label={N.reason} value={filters.reason} onChange={(value) => updateFilter("reason", value)} options={["all", "Erro", "Dúvida", "Chute", "Manual"].map((value) => ({ value, label: value === "all" ? N.allMale : N.reasons[value] ?? value }))} />
           <FilterSelect label={N.progress} value={filters.status} onChange={(value) => updateFilter("status", value)} options={["all", "Em revisão", "Melhorando", "Dominada"].map((value) => ({ value, label: value === "all" ? N.allFemale : enumLabel(t, "reviewStatus", value) }))} />
-          <div className="flex items-end"><Button variant="outline" className="w-full" onClick={() => setFilters(initialFilters)}><RotateCcw /> {N.clearFilters}</Button></div>
-        </CardContent>
-      </Card>
-
-      <Card className="mb-6 shadow-none">
-        <CardContent className="flex flex-col gap-4 p-4 sm:flex-row sm:items-end">
-          <FilterSelect label={N.quantityToReview} value={quantity} onChange={setQuantity} options={["5", "10", "20", "all", "custom"].map((value) => ({ value, label: value === "all" ? N.allQuestions : value === "custom" ? N.customQuantity : N.questions(value) }))} />
-          {quantity === "custom" ? <TextFilter label={N.quantity} value={customQuantity} onChange={setCustomQuantity} type="number" /> : null}
-          {reviewHref()?<Button className="sm:ml-auto" asChild><a href={reviewHref()!}>{N.startReview} <ArrowRight /></a></Button>:<Button className="sm:ml-auto" disabled>{N.startReview} <ArrowRight /></Button>}
-        </CardContent>
-      </Card>
+          <div className="flex items-end"><Button variant="outline" className="w-full" disabled={!activeFilters} onClick={() => setFilters(initialFilters)}><RotateCcw /> {N.clearFilters}</Button></div>
+        </div>
+      </details>
 
       {error ? <Alert variant="destructive" className="mb-6"><CircleAlert /><AlertTitle>{N.unavailable}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
-      {loading ? <Skeleton className="h-96 rounded-lg" /> : items.length ? (
+      {loading ? <Skeleton className="h-[75rem] rounded-lg" aria-hidden="true" /> : items.length ? (
         <Card className="overflow-hidden shadow-none">
           <div className="overflow-x-auto">
             <Table className="responsive-table [--table-min-width:70rem]">
@@ -260,7 +240,7 @@ export function ErrorNotebook() {
                 <TableRow key={item.id}>
                   <TableCell data-col="id" data-label="ID" className="font-mono text-xs">#{item.id}</TableCell>
                   <TableCell data-col="classification" data-label={N.colClassification}><p className="font-medium">{item.disciplineName}</p><p className="text-xs text-muted-foreground">{item.topicName ? topicLabel(t, item.topicName) : N.noTopic}{item.subtopic ? ` · ${item.subtopic}` : ""}{item.board ? ` · ${item.board}` : ""}{item.year ? ` · ${item.year}` : ""}</p></TableCell>
-                  <TableCell data-col="source" data-label={N.colSource}><Badge variant="outline">{enumLabel(t, "sourceType", item.sourceType)}</Badge>{item.manualMarked ? <Badge className="ml-1" variant="secondary">{N.manual}</Badge> : null}</TableCell>
+                  <TableCell data-col="source" data-label={N.colSource}><Badge variant="outline">{enumLabel(t, "sourceType", item.sourceType)}</Badge>{item.manualMarked ? <Badge className="ml-1" variant="secondary">{N.flagged}</Badge> : null}</TableCell>
                   <TableCell data-label={N.colLastAttempt} className="text-sm"><p>{formatDate(item.lastAttemptAt)}</p><p className="text-xs text-muted-foreground">{item.lastResult ? enumLabel(t, "result", item.lastResult) : N.manualOnly}</p><p className="mt-1 text-xs text-muted-foreground">{N.reviewed(formatDate(item.lastReviewedAt))}</p></TableCell>
                   <TableCell data-label={N.colHistory} className="text-xs tabular-nums">{N.attempts(item.attemptCount)}<br />{N.counts(item.errorCount, item.doubtCount, item.guessCount)}</TableCell>
                   <TableCell data-label={N.colState}><div className="flex flex-col items-start gap-1"><Badge variant="outline" className={statusTone(item.reviewStatus)}>{enumLabel(t, "reviewStatus", item.reviewStatus)}</Badge><Badge variant="outline" className={priorityTone(item.priorityLevel)}>{N.priority(enumLabel(t, "level", item.priorityLevel), item.priorityScore)}</Badge></div></TableCell>
@@ -272,14 +252,14 @@ export function ErrorNotebook() {
           <div className="border-t px-4 empty:hidden"><ListPager {...pager} /></div>
         </Card>
       ) : (
-        <Card><CardContent className="flex flex-col items-center py-14 text-center"><CalendarClock className="size-10 text-muted-foreground" /><h2 className="mt-4 font-semibold">{N.emptyTitle}</h2><p className="mt-2 text-sm text-muted-foreground">{N.emptyHint}</p></CardContent></Card>
+        <section className="border-y py-6"><h2 className="font-semibold">{N.emptyTitle}</h2><p className="mt-1 text-sm text-muted-foreground">{N.emptyHint}</p>{activeFilters ? <Button className="mt-4" variant="outline" onClick={() => setFilters(initialFilters)}><RotateCcw /> {N.clearFilters}</Button> : <Button className="mt-4" asChild variant="outline"><a href="/practice">{t.titles.practice}</a></Button>}</section>
       )}
     </>
   );
 }
 
-function SummaryCard({ label, value, detail }: { label: string; value: number; detail: string }) {
-  return <Card className="shadow-none"><CardContent className="p-5"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-2 text-3xl font-bold">{value}</p><p className="mt-2 text-xs text-muted-foreground">{detail}</p></CardContent></Card>;
+function Metric({ label, value, detail }: { label: string; value: string; detail: string }) {
+  return <div><dt className="text-sm text-muted-foreground">{label}</dt><dd className="mt-1 text-3xl tabular-nums">{value}</dd><dd className="mt-1 text-xs text-muted-foreground">{detail}</dd></div>;
 }
 
 function FilterSelect({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: Array<{ value: string; label: string }> }) {

@@ -547,7 +547,7 @@
   .solver-optional > summary span { display: block; margin-inline-start: var(--space-4); }
 }
 @media (pointer: coarse) {
-  .solver-setup label, .solver-setup summary { min-height: var(--control-touch-height); }
+  .solver-setup :is(label:has(input, button), summary) { min-height: var(--control-touch-height); }
 }
 @media (hover: hover) and (pointer: fine) {
   [data-solver-session] .answer-option[data-answer-state="normal"]:not([data-confirmed="true"]):hover { background: var(--muted); }
