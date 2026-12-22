@@ -68,23 +68,24 @@ The dashboard varies between 350 and 380 KB from run to run, because it starts l
 
 ### Lighthouse
 
-Lighthouse 13.9.1 mobile, median of 3 runs, production build served locally in demo mode, on an idle Linux machine with 2 cores. Before is commit `324f7bb` and after is `7921a85`. Performance / LCP / TBT:
+Lighthouse 13.9.1 mobile, median of 3 runs, production build served locally in demo mode, on an idle Linux machine with 2 cores. Before is commit `324f7bb` and after is `7921a85`; `7fb1f07` was measured later on the same machine with the same method. Performance / LCP / TBT:
 
-| Page | Before | After |
-| --- | --- | --- |
-| Dashboard | 86 / 4.1 s / 94 ms | 85 / 4.4 s / 99 ms |
-| Practice | 82 / 4.5 s / 240 ms | 95 / 0.9 s / 258 ms |
-| Bank | 95 / 0.9 s / 256 ms | 98 / 0.9 s / 180 ms |
-| Analytics | 89 / 0.9 s / 443 ms | 93 / 0.9 s / 323 ms |
-| Review | 100 / 0.9 s / 65 ms | 99 / 0.9 s / 93 ms |
-| Settings | 78 / 4.6 s / 265 ms | 79 / 4.6 s / 243 ms |
+| Page | Before | After | `7fb1f07` |
+| --- | --- | --- | --- |
+| Dashboard | 86 / 4.1 s / 94 ms | 85 / 4.4 s / 99 ms | 100 / 0.9 s / 27 ms |
+| Practice | 82 / 4.5 s / 240 ms | 95 / 0.9 s / 258 ms | 91 / 0.9 s / 372 ms |
+| Bank | 95 / 0.9 s / 256 ms | 98 / 0.9 s / 180 ms | 93 / 0.9 s / 306 ms |
+| Analytics | 89 / 0.9 s / 443 ms | 93 / 0.9 s / 323 ms | 88 / 0.9 s / 477 ms |
+| Review | 100 / 0.9 s / 65 ms | 99 / 0.9 s / 93 ms | 100 / 0.9 s / 52 ms |
+| Settings | 78 / 4.6 s / 265 ms | 79 / 4.6 s / 243 ms | 92 / 1.0 s / 358 ms |
 
 After the changes, accessibility and best practices are 100 on the six pages and CLS is at most 0.021.
 
-Dashboard and Settings are below the goal of 90, both because of the LCP:
+The goal is 90. How to read the differences:
 
-- **Settings** showed only the title and a skeleton until the API answered. This was fixed after `7921a85`: the appearance section and the fixed titles and texts are now in the first HTML, and only the lists wait for the data. It still has to be measured again.
-- **Dashboard:** the largest text on the screen is a question that comes from the API, so it only appears after the JavaScript has loaded and asked for it.
+- **Settings: fixed.** It showed only the title and a skeleton until the API answered. In 5 interleaved measurements, `7921a85` stayed between 73 and 77 with an LCP of 4.6 s; after the fix, which puts the fixed titles and texts in the first HTML, the LCP dropped to 0.9 s.
+- **Dashboard: the score depends on the demo content.** When the statement of a recent question falls on the first screen, it becomes the LCP and the score is close to 85; when it does not, the score is between 94 and 100. The same commit, `7921a85`, gave both results.
+- **TBT varies a lot on this machine** (from 166 to 823 ms on Analytics, with the same commit), so differences of up to 10 points between versions prove neither a gain nor a loss. That is the case of Analytics, at 88.
 
 ## Load
 
