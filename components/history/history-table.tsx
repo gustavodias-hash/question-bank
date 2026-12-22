@@ -178,7 +178,7 @@ export function HistoryTable() {
             </div>
           </>
         ) : emptyBank ? <EmptyBank heading="h3" /> : (
-          <div className="history-empty"><h3>{filtered?H.emptyFiltered:H.empty}</h3><p>{filtered?H.emptyFilteredHint:H.emptyHint}</p><SeeAllLanguages filter={language} /><Button asChild><a href="/practice">{H.practice}</a></Button></div>
+          <div className="history-empty"><h3>{filtered?H.emptyFiltered:H.empty}</h3><p>{filtered?H.emptyFilteredHint:H.emptyHint}</p><div className="flex flex-wrap gap-2"><SeeAllLanguages filter={language} /><Button asChild><a href="/practice">{H.practice}</a></Button></div></div>
         )}
       </section>
       {!loading&&!error&&total > 100 ? <nav className="history-pagination" aria-label={H.pages}><Button variant="outline" disabled={page === 0} onClick={() => { setLoading(true); setPage((value) => Math.max(0, value - 1)); }}>{H.previous}</Button><span>{H.page(page + 1, Math.ceil(total / 100))}</span><Button variant="outline" disabled={(page + 1) * 100 >= total} onClick={() => { setLoading(true); setPage((value) => value + 1); }}>{H.next}</Button></nav> : null}
