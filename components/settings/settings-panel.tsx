@@ -8,7 +8,7 @@ import { useTheme } from "next-themes";
 import { toast } from "sonner";
 import { PageHeading } from "@/components/shell/page-heading";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
-import { enumLabel } from "@/lib/i18n/labels";
+import { enumLabel, importName } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { useDataLocale } from "@/components/demo/demo-mode-context";
 import { AccessHistory } from "@/components/settings/access-history";
@@ -251,7 +251,7 @@ export function SettingsPanel() {
 
     <section className="settings-temporary" aria-labelledby="settings-temporary-title">
       <header className="settings-heading"><h2 id="settings-temporary-title">{S.temporary}</h2><p>{S.temporaryHint}</p></header>
-      <div>{!data ? loading ? <div className="settings-empty settings-list-skeleton" aria-hidden="true"><Skeleton>{S.noTemporary}</Skeleton></div> : null : data.temporaryImports.length ? data.temporaryImports.map((item)=><article key={item.id} className="settings-import"><div><h3>{item.originalName}</h3><p>{S.importDetail(enumLabel(t, "importStatus", item.status), item.candidateCount, formatDateTime(item.lastActivityAt || item.updatedAt))}</p></div><Button variant="outline" onClick={()=>cleanupImport(item.id)} disabled={busy}><Trash2 aria-hidden="true" /> {S.cleanupImport}</Button></article>) : <p className="settings-empty">{S.noTemporary}</p>}</div>
+      <div>{!data ? loading ? <div className="settings-empty settings-list-skeleton" aria-hidden="true"><Skeleton>{S.noTemporary}</Skeleton></div> : null : data.temporaryImports.length ? data.temporaryImports.map((item)=><article key={item.id} className="settings-import"><div><h3>{importName(t, item.originalName)}</h3><p>{S.importDetail(enumLabel(t, "importStatus", item.status), item.candidateCount, formatDateTime(item.lastActivityAt || item.updatedAt))}</p></div><Button variant="outline" onClick={()=>cleanupImport(item.id)} disabled={busy}><Trash2 aria-hidden="true" /> {S.cleanupImport}</Button></article>) : <p className="settings-empty">{S.noTemporary}</p>}</div>
     </section>
     <section className="settings-maintenance" aria-labelledby="settings-maintenance-title"><header className="settings-heading"><h2 id="settings-maintenance-title">{S.maintenance}</h2><p>{S.maintenanceHint}</p><p>{data ? S.technicalLogs(data.technicalLogCount) : "\u00a0"}</p></header><Button variant="outline" onClick={()=>{if(window.confirm(S.confirmLogs)) void apiFetch("/api/maintenance",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({action:"clear-logs"})}).then(async(r)=>{const p=await r.json() as { error?: string; message?: string };if(!r.ok)throw new Error(p.error);await load();toast.success(p.message);}).catch((e)=>setError(e.message));}}><Trash2 aria-hidden="true" /> {S.clearLogs}</Button></section>
     <AccessHistory />

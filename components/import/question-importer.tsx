@@ -37,7 +37,7 @@ import type {
 } from "@/lib/types";
 import { PageHeading } from "@/components/shell/page-heading";
 import { localizeMessage } from "@/lib/i18n/server-messages";
-import { difficultyLabel, enumLabel, topicLabel } from "@/lib/i18n/labels";
+import { difficultyLabel, enumLabel, importName, topicLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { useDataLocale } from "@/components/demo/demo-mode-context";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -493,7 +493,7 @@ export function QuestionImporter() {
           <header className="import-document">
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="import-document-name">{selectedImport.originalName}</h2>
+                  <h2 className="import-document-name">{importName(t, selectedImport.originalName)}</h2>
                   <Badge className={statusClass(selectedImport.status)} variant="outline">
                     {enumLabel(t, "importStatus", selectedImport.status)}
                   </Badge>
@@ -574,7 +574,7 @@ export function QuestionImporter() {
                   {I.unselectAll}
                 </Button>
               ) : null}
-              {stage==="review"&&selection.selectedCount?<><Select value="" onValueChange={(value) => setSelectedLanguage(value as QuestionLanguage)} disabled={processing}><SelectTrigger className="w-full sm:w-auto" aria-label={I.setLanguage}><SelectValue placeholder={I.setLanguage} /></SelectTrigger><SelectContent data-import-select="">{QUESTION_LANGUAGES.map((item)=><SelectItem key={item} value={item}>{questionLanguageName(locale, item)}</SelectItem>)}</SelectContent></Select><Button type="button" variant="secondary" disabled={processing} onClick={()=>void saveSelected()}>{I.saveSelected}</Button><Button type="button" disabled={processing} onClick={()=>void confirmSelected(preparationIds,true)}>{I.confirmSelected}</Button></>:null}
+              {stage==="review"&&selection.selectedCount?<><Select value="" onValueChange={(value) => setSelectedLanguage(value as QuestionLanguage)} disabled={processing}><SelectTrigger className="import-selection-language" aria-label={I.setLanguage}><SelectValue placeholder={I.setLanguage} /></SelectTrigger><SelectContent data-import-select="">{QUESTION_LANGUAGES.map((item)=><SelectItem key={item} value={item}>{questionLanguageName(locale, item)}</SelectItem>)}</SelectContent></Select><Button type="button" variant="secondary" disabled={processing} onClick={()=>void saveSelected()}>{I.saveSelected}</Button><Button type="button" disabled={processing} onClick={()=>void confirmSelected(preparationIds,true)}>{I.confirmSelected}</Button></>:null}
           </section> : null}
 
           {stage === "review" ? <><details className="import-answer-key">
@@ -692,7 +692,7 @@ function ImportHistory({
                     <FileText className="size-5" />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="import-history-name">{item.originalName}</span>
+                    <span className="import-history-name">{importName(t, item.originalName)}</span>
                     <span className="mt-1 block text-xs text-muted-foreground">
                       {I.recentItem(item.detectedQuestionCount, formatDate(item.importedAt))}
                     </span>

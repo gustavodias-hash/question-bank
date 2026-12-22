@@ -24,3 +24,9 @@ export function difficultyLabel(t: Messages, value: string | null | undefined): 
   if (!value) return "";
   return value === "Média" ? t.enums.level["Média"] : value;
 }
+
+/** Name of an import. A pasted text has no file name, so the server names it in Portuguese ("Texto colado 1"). */
+export function importName(t: Messages, name: string) {
+  const pasted = /^Texto colado (\d+)$/.exec(name);
+  return pasted ? t.importer.pastedName(Number(pasted[1])) : name;
+}

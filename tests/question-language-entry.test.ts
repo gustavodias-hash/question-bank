@@ -54,6 +54,9 @@ test("Question language: the import review shows it, changes one question or all
   await page.type("#pasted-text", source);
   await page.act(() => doc.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
   const editors = () => page.all(".import-candidate");
+  assert.equal(doc.querySelector(".import-document-name")!.textContent, "Pasted text 1");
+  assert.ok(page.all(".import-candidate p").some((node) => node.textContent === "Explicit metadata"));
+  assert.doesNotMatch(doc.body.textContent!, /Texto colado|Metadado explícito/);
   const values = () => editors().map((editor) => editor.querySelector('[role="combobox"][aria-label="Question language"]')!.textContent);
   assert.equal(editors().length, 3, page.text());
   assert.deepEqual(values(), ["English", "Portuguese", "Portuguese"]);

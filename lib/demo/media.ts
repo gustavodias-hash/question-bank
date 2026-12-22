@@ -169,7 +169,7 @@ function inclineSvg(text: FigureTexts["incline"]): string {
   const dimStart = { x: base.x + 62 * slope.x - normal.x * dimOffset, y: base.y + 62 * slope.y - normal.y * dimOffset };
   const dimEnd = { x: base.x + 540 * slope.x - normal.x * dimOffset, y: base.y + 540 * slope.y - normal.y * dimOffset };
   // The text sits to the right of the weight arrow, under its own line.
-  const dimText = { x: base.x + 446 * slope.x - normal.x * (dimOffset + 18), y: base.y + 446 * slope.y - normal.y * (dimOffset + 18) };
+  const dimText = { x: base.x + 430 * slope.x - normal.x * (dimOffset + 18), y: base.y + 430 * slope.y - normal.y * (dimOffset + 18) };
   const body = `<defs>
 <marker id="force-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${INK}"/></marker>
 <marker id="force-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${ACCENT}"/></marker>
@@ -215,7 +215,7 @@ function rcCircuitSvg(text: FigureTexts["circuit"]): string {
 <line x1="${left - 18}" y1="${topY + 140}" x2="${left + 18}" y2="${topY + 140}" stroke-width="5"/>
 </g>
 <circle cx="180" cy="${topY}" r="5" fill="${INK}"/><circle cx="236" cy="${topY}" r="5" fill="#ffffff" stroke="${INK}" stroke-width="2.4"/>
-<text x="196" y="${topY - 34}" font-size="18" font-style="italic">S</text>
+<text x="208" y="${topY + 26}" font-size="18" font-style="italic" text-anchor="middle">S</text>
 <text x="349" y="${topY - 28}" font-size="18" text-anchor="middle">${text.resistor}</text>
 <text x="${right + 46}" y="${(topY + bottomY) / 2 + 6}" font-size="18">C = 50 μF</text>
 <text x="${left - 92}" y="${topY + 116}" font-size="18">12 V</text>
