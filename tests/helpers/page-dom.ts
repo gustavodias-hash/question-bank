@@ -36,15 +36,17 @@ export const pages = {
   bank: () => load<typeof import("../../components/bank/question-bank")>("components/bank/question-bank.tsx").QuestionBank,
   notebook: () => load<typeof import("../../components/notebook/error-notebook")>("components/notebook/error-notebook.tsx").ErrorNotebook,
   review: () => load<typeof import("../../components/review/recommended-review")>("components/review/recommended-review.tsx").RecommendedReview,
+  form: () => load<typeof import("../../components/questions/question-form")>("components/questions/question-form.tsx").QuestionForm,
+  importer: () => load<typeof import("../../components/import/question-importer")>("components/import/question-importer.tsx").QuestionImporter,
   history: () => load<typeof import("../../components/history/history-table")>("components/history/history-table.tsx").HistoryTable,
-} satisfies Record<string, () => ComponentType>;
+} satisfies Record<string, () => ComponentType<{ editId?: number }>>;
 export type PageName = keyof typeof pages;
 
 const originalFetch = globalThis.fetch;
 let root: Root | undefined;
 export const doc = pageEnv.document;
 
-const idle = () => !doc.querySelector('[data-slot="skeleton"], [aria-busy="true"], .sim-loading, .solver-loading');
+const idle = () => !doc.querySelector('[data-slot="skeleton"], [aria-busy="true"], .qf-loading, .import-loading');
 export async function closePage() {
   if (root) await act(async () => { root!.unmount(); root = undefined; });
   invalidateMeta();
@@ -56,7 +58,7 @@ export function closePages() {
   pageEnv.cleanup();
 }
 
-export async function mountPage(name: PageName, { locale = "en", state, query = "", demo = true }: { locale?: PageLocale; state?: DemoState; query?: string; demo?: boolean } = {}) {
+export async function mountPage(name: PageName, { locale = "en", state, query = "", demo = true, editId }: { locale?: PageLocale; state?: DemoState; query?: string; demo?: boolean; editId?: number } = {}) {
   await closePage();
   params = new URLSearchParams(query);
   doc.cookie = `locale=${locale}; Path=/`;
@@ -80,9 +82,9 @@ export async function mountPage(name: PageName, { locale = "en", state, query = 
     await settle(() => { quiet = pending === 0 && idle() ? quiet + 1 : 0; return quiet > 2; }, 5000);
   };
   root = createRoot(doc.querySelector("#test-root")!);
-  const Page: ComponentType = pages[name]();
+  const Page: ComponentType<{ editId?: number }> = pages[name]();
   await act(async () => {
-    root!.render(h(I18nProvider, { initialLocale: locale, children: h(DemoModeContext.Provider, { value: demo }, h(LanguageToggle), h("main", null, h(Page))) }));
+    root!.render(h(I18nProvider, { initialLocale: locale, children: h(DemoModeContext.Provider, { value: demo }, h(LanguageToggle), h("main", null, h(Page, { editId }))) }));
   });
   await settled();
   const act_ = async (change: () => void) => { await act(async () => { change(); }); await settled(); };
@@ -100,6 +102,17 @@ export async function mountPage(name: PageName, { locale = "en", state, query = 
     choose: (text: string) => act_(() => label(text, "[data-question-language-filter] label").querySelector("input")!.click()),
     click: (text: string, selector = "button") => act_(() => label(text, selector).click()),
     act: act_,
+    type: (selector: string, value: string) => act_(() => {
+      const node = doc.querySelector<HTMLInputElement | HTMLTextAreaElement>(selector)!;
+      Object.getOwnPropertyDescriptor(node.tagName === "TEXTAREA" ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, "value")!.set!.call(node, value);
+      node.dispatchEvent(new Event("input", { bubbles: true }));
+    }),
+    /** Opens a select and picks the option with this text. */
+    pick: async (selector: string, text: string) => {
+      const press = (node: Element, key: string) => act_(() => { node.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })); });
+      await press(doc.querySelector(selector)!, "ArrowDown");
+      await press(label(text, '[role="option"]'), "Enter");
+    },
     switchTo: (next: PageLocale) => act_(() => doc.querySelector<HTMLElement>(`.shell-language-option[lang="${next}"]`)!.click()),
   };
 }

@@ -38,6 +38,7 @@ Escreva os rótulos e valores canônicos abaixo. O parser tolera caixa e acentos
 | `CARGO:` | Opcional. Nome do cargo. |
 | `ANO:` | Opcional. Exatamente quatro algarismos ASCII, de 1000 a 9999. Um ano novo é aceito sem cadastro prévio. Omitido ou vazio significa sem ano. |
 | `DIFICULDADE:` | Opcional. Nome de um item do catálogo de dificuldades; não existe lista fixa imposta pelo parser. Um nome novo precisa de vínculo. Na confirmação, ausência usa `Média`. |
+| `IDIOMA:` | Opcional. Idioma do texto da questão: `Português` (ou `pt-BR`) ou `Inglês` (ou `English`, `en`). Ausência usa `pt-BR`; um valor desconhecido vira aviso na revisão. Em arquivo com questões em inglês, escreva o rótulo em cada uma. |
 | `ORIGEM:` | `Oficial`, `Material externo`, `Manual` ou `Gerada por IA`. Ausência usa `Material externo`. |
 | `STATUS:` | `Ativa`, `Anulada`, `Desatualizada`, `Sem gabarito` ou `Em revisão`. Sem indicação, há `Ativa` com gabarito, `Sem gabarito` sem resposta e `Anulada` quando anulada. |
 | `TEXTO-BASE:` | Opcional. Referência como `TEXTO-BASE: TEXTO-BASE 1`. Não copie o texto-base para o enunciado. |
@@ -156,6 +157,7 @@ BANCA: Banca demonstrativa
 CONCURSO: Concurso demonstrativo
 CARGO: Cargo demonstrativo
 ANO: 2037
+IDIOMA: Português
 ORIGEM: Gerada por IA
 DIFICULDADE: Média
 STATUS: Ativa

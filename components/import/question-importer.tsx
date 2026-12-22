@@ -3,7 +3,8 @@
 import "./question-importer.css";
 
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { CLASSIFICATION_CONFIDENCES, CLOSED_CANDIDATE_STATES, isOneOf } from "@/lib/canonical-values";
+import { CLASSIFICATION_CONFIDENCES, CLOSED_CANDIDATE_STATES, QUESTION_LANGUAGES, isOneOf } from "@/lib/canonical-values";
+import { questionLanguageName, type QuestionLanguage } from "@/lib/question-language";
 import {
   AlertTriangle,
   Check,
@@ -59,6 +60,8 @@ import { apiFetch } from "@/lib/api-fetch";
 const EMPTY_VALUE = "__empty__";
 
 type ApiError = { error?: string };
+/** What the page needs from each open editor: its draft, and a way to set the language of several at once. */
+type DraftHandle = { read: () => Record<string, unknown>; setLanguage: (language: QuestionLanguage) => void };
 type ImportsPayload = ApiError & { imports: ImportSummary[] };
 type ImportPayload = ApiError & { import: ImportDetail | null; removed?: boolean };
 type CreatedImportsPayload = ApiError & { imports: ImportDetail[] };
@@ -95,7 +98,7 @@ export function QuestionImporter() {
   const [stage, setStage] = useState<"review"|"conference"|"conclusion">("review");
   const [conferenceVisited, setConferenceVisited] = useState(false);
   const [dirtyIds, setDirtyIds] = useState<number[]>([]);
-  const drafts = useRef(new Map<number, () => Record<string, unknown>>());
+  const drafts = useRef(new Map<number, DraftHandle>());
   const [batchResults,setBatchResults]=useState<Array<{id:number;ok:boolean;reason?:string}>>([]);
   const [batchProgress,setBatchProgress]=useState("");
   const [completion, setCompletion] = useState<{added:number;pending:number;failed:boolean}|null>(null);
@@ -284,7 +287,7 @@ export function QuestionImporter() {
     if(!selectedImport||!ids.length)return [];
     setProcessing(true);setError("");setBatchResults([]);
     try{
-      const candidates=ids.map((id)=>({id,draft:drafts.current.get(id)?.()}));
+      const candidates=ids.map((id)=>({id,draft:drafts.current.get(id)?.read()}));
       if(candidates.some((item)=>!item.draft))throw new Error(I.reopenDrafts);
       setBatchProgress(I.savingReviews(0, ids.length));
       let processed=0;
@@ -345,6 +348,13 @@ export function QuestionImporter() {
       toast.info(I.imported(added, ids.length, failed.length));
     }catch(reason){setError(reason instanceof Error?reason.message:I.confirmFailed);}
     finally{setProcessing(false);setBatchProgress("");}
+  }
+
+  /** Changes the drafts of the selected questions; "Save reviews" saves them, like any other edit. */
+  function setSelectedLanguage(language: QuestionLanguage) {
+    const targets = preparationIds.map((id) => drafts.current.get(id)).filter((handle) => handle !== undefined);
+    for (const handle of targets) handle.setLanguage(language);
+    if (targets.length) toast.info(I.languageSet(questionLanguageName(locale, language), targets.length));
   }
 
   function toggleCandidate(id: number, checked: boolean) {
@@ -552,7 +562,7 @@ export function QuestionImporter() {
                   {I.unselectAll}
                 </Button>
               ) : null}
-              {stage==="review"&&selection.selectedCount?<><Button type="button" variant="secondary" disabled={processing} onClick={()=>void saveSelected()}>{I.saveSelected}</Button><Button type="button" disabled={processing} onClick={()=>void confirmSelected(preparationIds,true)}>{I.confirmSelected}</Button></>:null}
+              {stage==="review"&&selection.selectedCount?<><Select value="" onValueChange={(value) => setSelectedLanguage(value as QuestionLanguage)} disabled={processing}><SelectTrigger className="w-full sm:w-auto" aria-label={I.setLanguage}><SelectValue placeholder={I.setLanguage} /></SelectTrigger><SelectContent data-import-select="">{QUESTION_LANGUAGES.map((item)=><SelectItem key={item} value={item}>{questionLanguageName(locale, item)}</SelectItem>)}</SelectContent></Select><Button type="button" variant="secondary" disabled={processing} onClick={()=>void saveSelected()}>{I.saveSelected}</Button><Button type="button" disabled={processing} onClick={()=>void confirmSelected(preparationIds,true)}>{I.confirmSelected}</Button></>:null}
           </section> : null}
 
           {stage === "review" ? <><details className="import-answer-key">
@@ -616,11 +626,11 @@ export function QuestionImporter() {
               const base=selectedImport.baseTexts.find((item)=>item.id===candidate.baseTextCandidateId);
               return <article key={candidate.id} className="import-conference-question">
                 <label className="flex items-center gap-3 font-medium"><Checkbox checked={selectedCandidateIds.includes(candidate.id)} onCheckedChange={(value)=>toggleCandidate(candidate.id, value===true)} aria-label={I.importQuestion(String(candidate.detectedNumber||candidate.id))}/><span>{I.question(String(candidate.detectedNumber||candidate.id))}</span></label>
-                <p className="break-words text-sm text-muted-foreground">{[candidate.disciplineName,topicLabel(t, candidate.topicName),candidate.subtopic,enumLabel(t, "sourceType", candidate.sourceType),enumLabel(t, "questionStatus", candidate.status),difficultyLabel(t, candidate.difficulty)].filter(Boolean).join(" → ")}</p>
-                <p className="import-conference-excerpt">{candidate.statement}</p>
+                <p className="break-words text-sm text-muted-foreground">{[candidate.disciplineName,topicLabel(t, candidate.topicName),candidate.subtopic,enumLabel(t, "sourceType", candidate.sourceType),enumLabel(t, "questionStatus", candidate.status),difficultyLabel(t, candidate.difficulty),questionLanguageName(locale, candidate.language)].filter(Boolean).join(" → ")}</p>
+                <p className="import-conference-excerpt" lang={candidate.language}>{candidate.statement}</p>
                 <p className="text-sm">{I.summary(candidate.options.length, candidate.answerKey||I.keyMissing, candidate.comment?`${enumLabel(t, "commentOrigin", candidate.commentOrigin)} / ${enumLabel(t, "commentReviewStatus", candidate.commentReviewStatus)}`:I.commentMissing, Boolean(base))}</p>
                 {candidate.visualReviewRequired?<p className="text-sm text-[var(--warning)]">{I.visualCheck}</p>:null}
-                <details><summary className="cursor-pointer text-sm font-medium">{I.viewFull}</summary><div className="import-complete-content">{base?<section className="import-base"><h3>{base.title || I.passage}</h3><p>{base.content}</p></section>:null}<MediaGallery images={base?.images} label={I.passageImages}/><p>{candidate.statement}</p><MediaGallery images={candidate.images} label={I.questionImages}/>{candidate.options.map((option)=><div className="read-only-option" key={option.label}><strong className="answer-marker">{option.label})</strong><span>{option.content}</span></div>)}{candidate.comment?<p>{I.commentPrefix(candidate.comment)}</p>:null}</div></details>
+                <details><summary className="cursor-pointer text-sm font-medium">{I.viewFull}</summary><div className="import-complete-content">{base?<section className="import-base"><h3>{base.title ? <span lang={candidate.language}>{base.title}</span> : I.passage}</h3><p lang={candidate.language}>{base.content}</p></section>:null}<MediaGallery images={base?.images} label={I.passageImages} lang={candidate.language}/><p lang={candidate.language}>{candidate.statement}</p><MediaGallery images={candidate.images} label={I.questionImages} lang={candidate.language}/>{candidate.options.map((option)=><div className="read-only-option" key={option.label}><strong className="answer-marker">{option.label})</strong><span lang={candidate.language}>{option.content}</span></div>)}{candidate.comment?<p lang={candidate.language}>{I.commentPrefix(candidate.comment)}</p>:null}</div></details>
               </article>;
             })}
             <Button variant="outline" onClick={()=>setStage("review")}>{I.backToReview}</Button>
@@ -718,17 +728,17 @@ function CandidateEditor({
   onSelect: (checked: boolean) => void;
   onSaved: () => Promise<void>;
   onDirty: () => void;
-  onDraft: (value:(()=>Record<string,unknown>)|null)=>void;
+  onDraft: (value: DraftHandle | null)=>void;
   onMediaChanged: () => void;
   onError: (message: string) => void;
   locked: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const I = t.importer;
   const C = t.catalog;
   const [draft, setDraft] = useState(candidate);
   const [yearText, setYearText] = useState(candidate.year ? String(candidate.year) : "");
-  useEffect(()=>{onDraft(()=>({...draft,year:yearText}));return ()=>onDraft(null);},[draft,yearText,onDraft]);
+  useEffect(()=>{onDraft({read:()=>({...draft,year:yearText}),setLanguage:(language)=>{onDirty();setDraft((current)=>({...current,language}));}});return ()=>onDraft(null);},[draft,yearText,onDraft,onDirty]);
   const [previousCandidate, setPreviousCandidate] = useState(candidate);
   if (previousCandidate !== candidate) {
     setDraft(mergeCandidateDraft(draft, previousCandidate, candidate));
@@ -832,7 +842,7 @@ function CandidateEditor({
           ) : null}
           <Button type="button" variant="ghost" size="sm" className="ml-auto" aria-expanded={!collapsed} aria-controls={`editor-${candidate.id}`} onClick={()=>setCollapsed((value)=>!value)}>{collapsed ? I.openQuestion : I.collapse}</Button>
         </div>
-        {collapsed ? <p className="mt-2 line-clamp-2 text-sm text-muted-foreground">{draft.statement}</p> : null}
+        {collapsed ? <p className="mt-2 line-clamp-2 text-sm text-muted-foreground" lang={draft.language}>{draft.statement}</p> : null}
       </header>
       <div id={`editor-${candidate.id}`} className="import-editor-content" hidden={collapsed}>
       <div className="import-candidate-body">
@@ -855,6 +865,7 @@ function CandidateEditor({
           <Label htmlFor={`statement-${candidate.id}`}>{I.statement}</Label>
           <Textarea
             id={`statement-${candidate.id}`}
+            lang={draft.language}
             rows={5}
             className="mt-2"
             value={draft.statement}
@@ -865,9 +876,9 @@ function CandidateEditor({
 
         {selectedBaseText ? (
           <section className="import-base" aria-label={I.sharedPassage}>
-            <h4>{selectedBaseText.title || I.passage}</h4>
+            <h4>{selectedBaseText.title ? <span lang={draft.language}>{selectedBaseText.title}</span> : I.passage}</h4>
             <p className="import-base-context">{I.sharedContent}</p>
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground">
+            <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-muted-foreground" lang={draft.language}>
               {selectedBaseText.content}
             </p>
             {!inactive && !selectedBaseText.confirmedBaseTextId?<MediaEditor owner="importBaseText" id={selectedBaseText.id} initialImages={selectedBaseText.images} onChanged={onMediaChanged}/>:<MediaGallery images={selectedBaseText.images} label={I.passageImages}/>}
@@ -891,6 +902,7 @@ function CandidateEditor({
               <Textarea
                 className="min-w-0"
                 rows={2}
+                lang={draft.language}
                 value={option.content}
                 onChange={(event) => updateOption(index, event.target.value)}
                 disabled={inactive}
@@ -909,6 +921,7 @@ function CandidateEditor({
           <Label htmlFor={`comment-${candidate.id}`}>{I.comment}</Label>
           <Textarea
             id={`comment-${candidate.id}`}
+            lang={draft.language}
             rows={7}
             className="mt-2"
             placeholder={I.notAvailable}
@@ -1023,7 +1036,17 @@ function CandidateEditor({
           </div>
         </div>
 
+        <div className="import-fields">
+        <SelectField label={t.questionLanguage.field}>
+          <Select value={draft.language} onValueChange={(value) => update("language", value as QuestionLanguage)} disabled={inactive}>
+            <SelectTrigger aria-label={t.questionLanguage.field}><SelectValue>{questionLanguageName(locale, draft.language)}</SelectValue></SelectTrigger>
+            <SelectContent data-import-select="">
+              {QUESTION_LANGUAGES.map((item) => <SelectItem key={item} value={item}>{questionLanguageName(locale, item)}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </SelectField>
         <SelectField label={I.questionStatus}><Select value={draft.status || "Ativa"} onValueChange={(value)=>update("status",value)} disabled={inactive}><SelectTrigger aria-label={I.questionStatus}><SelectValue>{enumLabel(t, "questionStatus", draft.status)}</SelectValue></SelectTrigger><SelectContent data-import-select="">{['Ativa','Anulada','Desatualizada','Sem gabarito','Em revisão'].map((value)=><SelectItem key={value} value={value}>{enumLabel(t, "questionStatus", value)}</SelectItem>)}</SelectContent></Select></SelectField>
+        </div>
         <details className="import-metadata">
           <summary className="cursor-pointer text-sm font-medium">{I.metadata}</summary>
           <p className="mt-3 text-xs text-muted-foreground">{I.structure(`${candidate.confidence}%`, enumLabel(t, "classificationMethod", candidate.classificationMethod), enumLabel(t, "level", candidate.classificationConfidence))}</p>

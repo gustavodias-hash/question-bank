@@ -141,10 +141,7 @@ test("Question language filter: the Bank lists it among the applied filters, cle
 
   // Bulk edit: everything becomes English, so the filter and the marks leave the page.
   await page.act(() => doc.querySelector<HTMLElement>('.bank-table th [role="checkbox"]')!.click());
-  await page.act(() => doc.querySelector<HTMLElement>(".bank-bulk-choice")!.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true, cancelable: true })));
-  const option = page.all('[role="option"]').find((node) => node.textContent === "Set language: English")!;
-  assert.ok(option);
-  await page.act(() => option.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+  await page.pick(".bank-bulk-choice", "Set language: English");
   await page.act(() => doc.querySelector<HTMLButtonElement>(".bank-bulk > button:not([role])")!.click());
   assert.equal(page.requests.filter((request) => request.url === "/api/questions/bulk")[0].body!.value, "en");
   assert.equal(page.filter(), null);

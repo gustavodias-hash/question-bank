@@ -4,7 +4,8 @@
 import "./question-form.css";
 
 import { removeQuestionOption } from "@/lib/question-options";
-import { CLASSIFICATION_CONFIDENCES } from "@/lib/canonical-values";
+import { CLASSIFICATION_CONFIDENCES, QUESTION_LANGUAGES } from "@/lib/canonical-values";
+import { questionLanguageName } from "@/lib/question-language";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Plus, Save, Trash2, Unlink } from "lucide-react";
 import { toast } from "sonner";
@@ -33,6 +34,8 @@ import type { Discipline, MediaAsset, MetaCatalog, Question, QuestionOption } fr
 
 type FormState = {
   statement: string;
+  /** Empty until chosen: a new question follows the interface language. */
+  language: string;
   baseTextTitle: string;
   baseTextContent: string;
   baseTextId: string;
@@ -70,6 +73,7 @@ type FormState = {
 
 const emptyForm: FormState = {
   statement: "",
+  language: "",
   baseTextTitle: "",
   baseTextContent: "",
   baseTextId: "",
@@ -110,10 +114,11 @@ const emptyForm: FormState = {
 };
 
 export function QuestionForm({ editId }: { editId?: number }) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const Q = t.form;
   const C = t.catalog;
   const [form, setForm] = useState<FormState>(emptyForm);
+  const language = form.language || locale;
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const [meta, setMeta] = useState<MetaCatalog | null>(null);
   const [baseTexts, setBaseTexts] = useState<Array<{id:number;title:string|null;content:string;questionCount:number}>>([]);
@@ -262,7 +267,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
     setError("");
     setSaving(true);
     try {
-      const requestBody = { ...form, disciplineId: Number(form.disciplineId) };
+      const requestBody = { ...form, language, disciplineId: Number(form.disciplineId) };
       let response = await fetch(savedId ? `/api/questions/${savedId}` : "/api/questions", {
         method: savedId ? "PATCH" : "POST",
         headers: { "content-type": "application/json" },
@@ -358,6 +363,14 @@ export function QuestionForm({ editId }: { editId?: number }) {
       <section className="qf-section" aria-labelledby="qf-classification-title">
         <header className="qf-section-heading"><h2 id="qf-classification-title">{Q.classification}</h2></header>
         <div className="qf-field-grid">
+              <Field label={t.questionLanguage.field} htmlFor="question-language" className="qf-full">
+                <Select value={language} onValueChange={(value) => update("language", value)}>
+                  <SelectTrigger id="question-language" className="w-full"><SelectValue /></SelectTrigger>
+                  <SelectContent data-question-form-select="">
+                    {QUESTION_LANGUAGES.map((item) => <SelectItem key={item} value={item}>{questionLanguageName(locale, item)}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </Field>
               <Field label={C.subject} htmlFor="discipline" required>
                 <SearchableSelect id="discipline" label={C.subjectNoun} value={form.disciplineId} items={selectable(disciplines,form.disciplineId)} triggerProps={{"aria-required":"true"}} contentProps={{"data-question-form-select":""}}
                   onChange={(value) => setForm((current)=>({...current,disciplineId:value,topicId:"",topicName:"",subtopicId:"",subtopic:""}))} />
@@ -421,6 +434,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
                   onChange={(value)=>{const selected=baseTexts.find((item)=>String(item.id)===value);setForm((current)=>({...current,baseTextId:value,baseTextTitle:selected?.title||"",baseTextContent:selected?.content||""}));}} />
                 <Input
                   id="base-title"
+                  lang={language}
                   aria-label={Q.passageTitle}
                   placeholder={Q.passageTitlePlaceholder}
                   className="mb-2"
@@ -429,6 +443,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
                 />
                 <Textarea
                   id="base-text"
+                  lang={language}
                   rows={7}
                   placeholder={Q.passageContentPlaceholder}
                   value={form.baseTextContent}
@@ -441,6 +456,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
               <Field label={Q.statement} htmlFor="statement" required>
                 <Textarea
                   id="statement"
+                  lang={language}
                   rows={6}
                   required
                   placeholder={Q.statementPlaceholder}
@@ -465,6 +481,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
                       </span>
                       <Textarea
                         aria-label={Q.option(option.label)}
+                        lang={language}
                         rows={2}
                         required
                         placeholder={Q.optionPlaceholder(option.label)}
@@ -529,6 +546,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
               <Field label={Q.commentOptional} htmlFor="comment" className="qf-full">
                 <Textarea
                   id="comment"
+                  lang={language}
                   rows={6}
                   placeholder={Q.commentPlaceholder}
                   value={form.comment}
@@ -621,6 +639,7 @@ function effectiveKey(status: string, answerKey: string | null | undefined) {
 function fromQuestion(question: Question): FormState {
   return {
     statement: question.statement,
+    language: question.language,
     baseTextTitle: question.baseTextTitle || "",
     baseTextContent: question.baseTextContent || "",
     baseTextId: question.baseTextId ? String(question.baseTextId) : "",
