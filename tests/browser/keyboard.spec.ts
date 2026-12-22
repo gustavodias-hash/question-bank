@@ -50,6 +50,19 @@ test.describe("practice", () => {
   });
 });
 
+test("practice: lowering the number of questions to what exists goes to the number field", async ({ page }) => {
+  await open(page, "/practice");
+  const quantity = page.getByRole("spinbutton", { name: "Number of questions" });
+  await quantity.focus();
+  await page.keyboard.press("ControlOrMeta+A");
+  await page.keyboard.type("100");
+  // The demo has 15 questions in English.
+  await pressOn(button(page, "Use 15"));
+  await expect(quantity).toHaveValue("15");
+  await expect(quantity).toBeFocused();
+  await expectUsefulFocus(page);
+});
+
 test.describe("mock exams", () => {
   test("create, answer, cancel the confirmation, finish", async ({ page }) => {
     await open(page, "/mock-exams");

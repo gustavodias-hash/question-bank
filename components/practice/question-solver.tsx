@@ -107,6 +107,7 @@ export function QuestionSolver() {
   const [continuousQuestions, setContinuousQuestions] = useState<Question[]>([]);
   const [continuousDone, setContinuousDone] = useState(false);
   const sentinel = useRef<HTMLDivElement|null>(null);
+  const quantityField = useRef<HTMLInputElement>(null);
   const [quantity, setQuantity] = useState(searchParams.get("quantity") || "10");
   const [reviewOnly, setReviewOnly] = useState(searchParams.get("review") === "1" || Boolean(requestedIds));
   const [officialOnly, setOfficialOnly] = useState(false);
@@ -489,12 +490,12 @@ export function QuestionSolver() {
             </div>
             <div>
               <Label className="mb-2">{S.quantity}</Label>
-              <Input aria-label={S.quantityLabel} type="number" min={1} max={100} value={quantity} onChange={(event)=>setQuantity(event.target.value)} />
+              <Input ref={quantityField} aria-label={S.quantityLabel} type="number" min={1} max={100} value={quantity} onChange={(event)=>setQuantity(event.target.value)} />
             </div>
           </div>
         </section>
           <div className="solver-start-bar">
-            <span role="status" aria-live="polite" className="text-sm text-muted-foreground">{available===null?S.chooseFilters:S.available(available,searchingQuestions)}{available!==null&&Number(quantity)>available?<span className="block text-[var(--warning)]">{S.lower} <Button size="sm" variant="link" onClick={()=>setQuantity(String(available))}>{S.applyCount(available)}</Button></span>:null}{available===0&&languageShown?<SeeAllLanguages filter={language} variant="link" size="sm" className="ml-1"/>:null}</span>
+            <span role="status" aria-live="polite" className="text-sm text-muted-foreground">{available===null?S.chooseFilters:S.available(available,searchingQuestions)}{available!==null&&Number(quantity)>available?<span className="block text-[var(--warning)]">{S.lower} <Button size="sm" variant="link" onClick={()=>{setQuantity(String(available));quantityField.current?.focus();}}>{S.applyCount(available)}</Button></span>:null}{available===0&&languageShown?<SeeAllLanguages filter={language} variant="link" size="sm" className="ml-1"/>:null}</span>
             <Button size="lg" className="ml-auto" onClick={() => { focusLanding(); void startSession(); }} busy={loading} disabled={Boolean(error) || !Number.isSafeInteger(Number(quantity)) || Number(quantity)<1 || Number(quantity)>100 || (!requestedIds&&(available===null || (disciplineMode==="custom"&&!disciplineIds.length) || Number(quantity)>available)) || available===0}>
               {S.start} <ArrowRight />
             </Button>
