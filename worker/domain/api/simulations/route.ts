@@ -33,6 +33,8 @@ type SimulationRequest = {
   allocations?: Array<{ disciplineId?: unknown; topicId?:unknown; subtopicId?:unknown; quantity?: unknown }>;
   filters?: SimulationFilters;
   allowPartial?: boolean;
+  /** Answers with the availability and saves nothing. */
+  checkOnly?: boolean;
   timerMode?: string;
   timeLimitSeconds?: number;
   title?: string;
@@ -215,6 +217,7 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+    if (body.checkOnly === true) return NextResponse.json({ available: selected.length, availability });
 
     const timerModes = new Set<string>(TIMER_MODES);
     const timerMode = timerModes.has(String(body.timerMode))

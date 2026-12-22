@@ -19,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { EmptyBank, useEmptyBank } from "@/components/shared/empty-bank";
+import { QuestionLanguageFilter, SeeAllLanguages, useQuestionLanguageFilter } from "@/components/shared/question-language";
 import type { Discipline, ManagedEntity, MetaCatalog, SimulationSummary, Topic } from "@/lib/types";
 
 type Allocation = { key: number; disciplineId: string; topicId: string; subtopicId: string; quantity: string };
@@ -71,6 +72,8 @@ export function SimulationBuilder() {
   const workingRef = useRef(false);
   const [loading, setLoading] = useState(true);
   const emptyBank = useEmptyBank(!loading && !simulations.length);
+  // One language for the whole mock exam, in both modes.
+  const language = useQuestionLanguageFilter();
 
   useEffect(() => {
     Promise.all([
@@ -97,6 +100,37 @@ export function SimulationBuilder() {
     setAllocations((current) => [...current, { key: Date.now(), disciplineId: "", topicId:"", subtopicId:"", quantity: "5" }]);
   }
 
+  function requestBody(chosen: typeof filters, extra: { allowPartial?: boolean; checkOnly?: boolean }) {
+    return JSON.stringify({
+      title,
+      mode:creationMode,
+      disciplineIds:creationMode==="automatic"?(allDisciplines?[]:automaticIds):undefined,
+      quantity:creationMode==="automatic"?Number(automaticQuantity):undefined,
+      allocations: creationMode==="custom"?allocations.map((item) => ({ disciplineId: Number(item.disciplineId), topicId:Number(item.topicId)||null, subtopicId:Number(item.subtopicId)||null, quantity: Number(item.quantity) })):undefined,
+      filters: language.query ? { ...chosen, languages: [language.query] } : chosen,
+      timerMode,
+      timeLimitSeconds: timerMode === "Tempo limite" ? Number(hours) * 3600 + Number(minutes) * 60 : null,
+      ...extra,
+    });
+  }
+
+  // With the "not enough questions" notice open, another language changes its numbers (or closes it) at once.
+  useEffect(() => {
+    if (!insufficient.length) return;
+    const controller = new AbortController();
+    fetch("/api/simulations", { method: "POST", headers: { "content-type": "application/json" }, body: requestBody(filters, { checkOnly: true }), signal: controller.signal })
+      .then(async (response) => {
+        const payload = (await response.json()) as { insufficient?: Insufficient[]; available?: number };
+        if (controller.signal.aborted) return;
+        setInsufficient(response.status === 409 ? payload.insufficient ?? [] : []);
+        setTotalAvailable(Number.isSafeInteger(payload.available) ? payload.available as number : null);
+      })
+      .catch(() => { if (!controller.signal.aborted) setInsufficient([]); });
+    return () => controller.abort();
+  // Only the language triggers it: the other filters keep closing the notice or waiting for a new attempt.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [language.query]);
+
   async function createSimulation(allowPartial = false, includeAnswered = false) {
     if (workingRef.current) return;
     workingRef.current = true;
@@ -108,17 +142,7 @@ export function SimulationBuilder() {
       const response = await fetch("/api/simulations", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          title,
-          mode:creationMode,
-          disciplineIds:creationMode==="automatic"?(allDisciplines?[]:automaticIds):undefined,
-          quantity:creationMode==="automatic"?Number(automaticQuantity):undefined,
-          allocations: creationMode==="custom"?allocations.map((item) => ({ disciplineId: Number(item.disciplineId), topicId:Number(item.topicId)||null, subtopicId:Number(item.subtopicId)||null, quantity: Number(item.quantity) })):undefined,
-          filters: effectiveFilters,
-          timerMode,
-          timeLimitSeconds: timerMode === "Tempo limite" ? Number(hours) * 3600 + Number(minutes) * 60 : null,
-          allowPartial,
-        }),
+        body: requestBody(effectiveFilters, { allowPartial }),
       });
       const payload = (await response.json()) as { simulationId?: number; error?: string; insufficient?: Insufficient[];available?:number };
       if (response.status === 409 && payload.insufficient) {
@@ -148,6 +172,7 @@ export function SimulationBuilder() {
         <section className="sim-composition" aria-labelledby="sim-composition-title"><header className="sim-section-heading"><h2 id="sim-composition-title">{B.composition}</h2></header><div className="space-y-5">
           <div><Label className="mb-2">{B.name}</Label><Input aria-label={B.nameLabel} value={title} onChange={(event) => setTitle(event.target.value)} placeholder={B.namePlaceholder} /></div>
           <fieldset className="flex flex-wrap gap-4"><legend className="mb-2 text-sm font-medium">{B.distribution}</legend><label className="flex items-center gap-2 text-sm"><input type="radio" name="simulation-mode" checked={creationMode==="automatic"} onChange={()=>setCreationMode("automatic")}/>{B.automatic}</label><label className="flex items-center gap-2 text-sm"><input type="radio" name="simulation-mode" checked={creationMode==="custom"} onChange={()=>setCreationMode("custom")}/>{B.custom}</label></fieldset>
+          <QuestionLanguageFilter filter={language} />
           {creationMode==="automatic"?<div className="space-y-3"><fieldset className="space-y-2"><legend className="text-sm font-medium">{B.subjects}</legend><label className="flex items-center gap-2 text-sm"><input type="radio" name="simulation-disciplines" checked={allDisciplines} onChange={()=>setAllDisciplines(true)}/>{B.allSubjects}</label><label className="flex items-center gap-2 text-sm"><input type="radio" name="simulation-disciplines" checked={!allDisciplines} onChange={()=>setAllDisciplines(false)}/>{B.chooseSubjects}</label>{!allDisciplines?<div className="sim-discipline-list">{disciplines.map((entry)=><label key={entry.id} className="flex items-center gap-2 text-sm"><Checkbox checked={automaticIds.includes(entry.id)} onCheckedChange={(checked)=>setAutomaticIds((current)=>checked===true?[...current,entry.id]:current.filter((id)=>id!==entry.id))}/>{entry.name}</label>)}<div className="flex flex-wrap gap-2 sm:col-span-2"><Button variant="outline" size="sm" onClick={()=>setAutomaticIds(disciplines.map((entry)=>entry.id))}>{B.selectAll}</Button><Button variant="ghost" size="sm" onClick={()=>setAutomaticIds([])}>{B.clearSelection}</Button></div></div>:null}</fieldset><div><Label className="mb-2">{B.totalQuantity}</Label><Input type="number" aria-label={B.totalQuantityLabel} min={1} max={100} value={automaticQuantity} onChange={(event)=>setAutomaticQuantity(event.target.value)}/><p className="mt-1 text-xs text-muted-foreground">{B.totalHint}</p></div></div>:<>
           <div className="space-y-3">{allocations.map((item) => <div key={item.key} className="sim-allocation">
             <Select value={item.disciplineId} onValueChange={(value) => changeAllocation(item.key, "disciplineId", value)}><SelectTrigger className="w-full" aria-label={B.blockSubject}><SelectValue placeholder={B.subject} /></SelectTrigger><SelectContent>{disciplines.map((discipline) => <SelectItem key={discipline.id} value={String(discipline.id)}>{discipline.name}</SelectItem>)}</SelectContent></Select>
@@ -182,7 +207,7 @@ export function SimulationBuilder() {
       </div>
       <div className="sim-create-bar"><p>{B.availabilityNote}</p>          <Button size="lg" className="sim-create-button" disabled={working || (creationMode==="automatic"&&(!allDisciplines&&!automaticIds.length || !Number.isSafeInteger(Number(automaticQuantity)) || Number(automaticQuantity)<1 || Number(automaticQuantity)>100))} onClick={() => createSimulation(false)}>{working ? B.checking : B.create} <ArrowRight /></Button></div>
 
-      {insufficient.length ? <section className="sim-insufficient" role="status"><header className="sim-section-heading"><h2>{B.insufficient}</h2></header><div><div className="space-y-2">{insufficient.map((item,index) => <div key={`${item.disciplineId}-${item.topicId||0}-${index}`} className="flex flex-wrap justify-between gap-2 rounded-xl bg-muted p-3 text-sm"><span>{item.disciplineName}{item.topicId?` · ${topics.find((topic)=>topic.id===item.topicId)?.name||B.topicFallback}`:""}{item.subtopicId?` · ${subtopics.find((sub)=>sub.id===item.subtopicId)?.name||B.subtopicFallback}`:""}</span><span>{B.requestedValue} <strong>{item.quantity}</strong> · {B.availableValue} <strong>{item.available}</strong></span></div>)}</div><div className="mt-5 flex flex-wrap gap-2">{creationMode==="automatic"&&totalAvailable&&totalAvailable>0?<Button disabled={working} onClick={()=>{setAutomaticQuantity(String(totalAvailable));setInsufficient([]);}}>{B.reduceTo(totalAvailable)}</Button>:null}{creationMode==="custom"?<Button disabled={working} onClick={()=>{setAllocations((current)=>{const next=current.map((item)=>{const match=insufficient.find((entry)=>entry.disciplineId===Number(item.disciplineId)&&(entry.topicId||null)===(Number(item.topicId)||null)&&(entry.subtopicId||null)===(Number(item.subtopicId)||null));return match?{...item,quantity:String(match.available)}:item;}).filter((item)=>Number(item.quantity)>0);if(!next.length){toast.warning(B.noBlockAvailable);return current;}return next;});setInsufficient([]);}}>{B.reduceBlocks}</Button>:null}<Button variant="outline" disabled={working} onClick={() => setInsufficient([])}>{B.changeFilters}</Button>{filters.neverAnswered ? <Button variant="secondary" disabled={working} onClick={() => createSimulation(false, true)}>{B.includeAnswered}</Button> : null}</div></div></section> : null}
+      {insufficient.length ? <section className="sim-insufficient" role="status"><header className="sim-section-heading"><h2>{B.insufficient}</h2></header><div><div className="space-y-2">{insufficient.map((item,index) => <div key={`${item.disciplineId}-${item.topicId||0}-${index}`} className="flex flex-wrap justify-between gap-2 rounded-xl bg-muted p-3 text-sm"><span>{item.disciplineName}{item.topicId?` · ${topics.find((topic)=>topic.id===item.topicId)?.name||B.topicFallback}`:""}{item.subtopicId?` · ${subtopics.find((sub)=>sub.id===item.subtopicId)?.name||B.subtopicFallback}`:""}</span><span>{B.requestedValue} <strong>{item.quantity}</strong> · {B.availableValue} <strong>{item.available}</strong></span></div>)}</div><div className="mt-5 flex flex-wrap gap-2">{creationMode==="automatic"&&totalAvailable&&totalAvailable>0?<Button disabled={working} onClick={()=>{setAutomaticQuantity(String(totalAvailable));setInsufficient([]);}}>{B.reduceTo(totalAvailable)}</Button>:null}{creationMode==="custom"?<Button disabled={working} onClick={()=>{setAllocations((current)=>{const next=current.map((item)=>{const match=insufficient.find((entry)=>entry.disciplineId===Number(item.disciplineId)&&(entry.topicId||null)===(Number(item.topicId)||null)&&(entry.subtopicId||null)===(Number(item.subtopicId)||null));return match?{...item,quantity:String(match.available)}:item;}).filter((item)=>Number(item.quantity)>0);if(!next.length){toast.warning(B.noBlockAvailable);return current;}return next;});setInsufficient([]);}}>{B.reduceBlocks}</Button>:null}<Button variant="outline" disabled={working} onClick={() => setInsufficient([])}>{B.changeFilters}</Button>{filters.neverAnswered ? <Button variant="secondary" disabled={working} onClick={() => createSimulation(false, true)}>{B.includeAnswered}</Button> : null}<SeeAllLanguages filter={language} /></div></div></section> : null}
 
       <section className="sim-recents"><header className="sim-section-heading"><h2>{B.recent}</h2><Button variant="ghost" size="sm" asChild><a href="/mock-exams/history">{B.viewAll} <ArrowRight /></a></Button></header><div className="sim-recent-list">{simulations.length ? simulations.map((simulation) => <a key={simulation.id} href={`/mock-exams/${simulation.id}`} className="sim-recent-link control-focus"><div className="min-w-0 flex-1"><p className="font-medium">{simulation.title || B.fallbackTitle(simulation.id)}</p><p className="text-xs text-muted-foreground">{B.recentDetail(simulation.totalQuestions, String(simulation.answeredCount ?? "—"))}</p></div><span className="sim-status">{enumLabel(t, "simulationStatus", simulation.status)}</span>{simulation.status === "Finalizado" ? <strong>{formatPercent(simulation.grossPercent)}</strong> : null}</a>) : <p className="py-8 text-center text-sm text-muted-foreground">{B.none}</p>}</div></section>
     </div>

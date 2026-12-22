@@ -93,7 +93,7 @@ export function DashboardView({ data, error = "" }: { data: DashboardData | null
                 <ol className="dashboard-activity-list">
                   {data.recentAttempts.map((attempt) => (
                     <li key={attempt.id}>
-                      <p className="dashboard-statement">{attempt.statement || D.questionFallback(attempt.questionId)}</p>
+                      <p className="dashboard-statement" lang={attempt.statement ? attempt.language : undefined}>{attempt.statement || D.questionFallback(attempt.questionId)}</p>
                       <p className="dashboard-taxonomy">
                         {attempt.disciplineName}
                         {attempt.topicName ? ` · ${topicLabel(t, attempt.topicName)}` : ""}

@@ -7,6 +7,7 @@
 .bank-search-field > [data-slot=input] { min-height: var(--control-touch-height); }
 .bank-search-form > [data-slot=button] { grid-column: 1/-1; }
 .bank-search-draft { font-size: .75rem; color: var(--muted-foreground); margin-top: .5rem; }
+.bank-search > .question-language-filter { margin-top: 1rem; }
 .bank-filters { border-top: 1px solid var(--border); margin-top: 1rem; padding-top: .5rem; }
 .bank-filters > summary { min-height: var(--control-touch-height); align-content: center; font-size: .8125rem; font-weight: 600; cursor: pointer; }
 .bank-filters > summary:focus-visible { outline: var(--focus-width) solid var(--ring); outline-offset: var(--focus-offset); }

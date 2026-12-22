@@ -22,6 +22,8 @@ import { CatalogMultiFilter } from "@/components/shared/catalog-multi-filter";
 import { addMultiFilter, childrenForDiscipline, childrenForTopic, keepValidIds } from "@/lib/catalog-selection";
 import { QuestionDeleteDialog } from "@/components/shared/question-delete-dialog";
 import { difficultyLabel, enumLabel, topicLabel } from "@/lib/i18n/labels";
+import { questionLanguageName } from "@/lib/question-language";
+import { QUESTION_LANGUAGES } from "@/lib/canonical-values";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -42,6 +44,7 @@ import {
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyBank } from "@/components/shared/empty-bank";
+import { QuestionLanguageFilter, QuestionLanguageMark, SeeAllLanguages, useQuestionLanguageFilter } from "@/components/shared/question-language";
 import {
   Table,
   TableBody,
@@ -55,7 +58,7 @@ import { StudyText } from "@/components/shared/study-text";
 import { apiFetch } from "@/lib/api-fetch";
 
 export function QuestionBank() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const B = t.bank;
   const C = t.catalog;
   const [questions, setQuestions] = useState<Question[]>([]);
@@ -80,7 +83,10 @@ export function QuestionBank() {
   const [status, setStatus] = useState("all");
   const [commentFilter, setCommentFilter] = useState("all");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [listError, setError] = useState("");
+  // Kept apart: a list that loads well must not hide that the filters could not.
+  const [catalogError, setCatalogError] = useState("");
+  const error = listError || catalogError;
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [detail, setDetail] = useState<Question | null>(null);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
@@ -88,6 +94,9 @@ export function QuestionBank() {
   const [total, setTotal] = useState(0);
   const [bulkAction, setBulkAction] = useState("");
   const [bulkFailures,setBulkFailures]=useState<Array<{id:number;reason?:string}>>([]);
+
+  const language = useQuestionLanguageFilter(() => setPage(1));
+  const languages = language.query;
 
   const load = useCallback(async () => {
     const version = ++loadVersion.current;
@@ -107,6 +116,7 @@ export function QuestionBank() {
       addMultiFilter(params,"roleIds",roleIds);
       addMultiFilter(params,"difficultyIds",difficultyIds);
       addMultiFilter(params,"years",years);
+      if (languages) params.set("languages", languages);
       if (status !== "all") params.set("status", status);
       if (commentFilter !== "all") params.set("comment", commentFilter);
       const questionResponse=await fetch(`/api/questions?${params}`, { cache: "no-store",signal:controller.signal });
@@ -123,12 +133,13 @@ export function QuestionBank() {
       if (version === loadVersion.current) setLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
-  }, [search, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, roleIds, difficultyIds, years, status, commentFilter, page]);
+  }, [search, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, roleIds, difficultyIds, years, languages, status, commentFilter, page]);
 
   useEffect(() => {
+    if (!language.ready) return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load();
-  }, [load]);
+  }, [load, language.ready]);
   useEffect(()=>()=>{activeRequest.current?.abort();},[]);
 
   useEffect(()=>{
@@ -136,9 +147,9 @@ export function QuestionBank() {
     // When the catalog changes (bank-meta-changed), drop filters on deleted or deactivated entries:
     // the API rejects inactive filters. The array only changes (and reloads) if some ID was removed.
     const prune=(ids:number[],items:Array<{id:number}>)=>{const kept=keepValidIds(ids,items);return kept.length===ids.length?ids:kept;};
-    const refresh=()=>{getMeta().then((meta)=>{if(active){setDisciplines(meta.disciplines);setTopics(meta.topics??[]);setSubtopics(meta.subtopics??[]);setCatalog(meta);
+    const refresh=()=>{getMeta().then((meta)=>{if(active){setCatalogError("");setDisciplines(meta.disciplines);setTopics(meta.topics??[]);setSubtopics(meta.subtopics??[]);setCatalog(meta);
       setBoardIds((ids)=>prune(ids,meta.boards??[]));setOrganizationIds((ids)=>prune(ids,meta.organizations??[]));setContestIds((ids)=>prune(ids,meta.contests??[]));
-      setRoleIds((ids)=>prune(ids,meta.roles??[]));setDifficultyIds((ids)=>prune(ids,meta.difficulties??[]));}}).catch((error)=>{if(active)setError(error.message);});};
+      setRoleIds((ids)=>prune(ids,meta.roles??[]));setDifficultyIds((ids)=>prune(ids,meta.difficulties??[]));}}).catch((reason)=>{if(active)setCatalogError(reason.message);});};
     refresh();window.addEventListener("bank-meta-changed",refresh);
     return ()=>{active=false;window.removeEventListener("bank-meta-changed",refresh);};
   },[]);
@@ -149,10 +160,10 @@ export function QuestionBank() {
     else { setSearch(searchInput.trim()); setPage(1); }
   }
 
-  const filtered = Boolean(search || [disciplineIds,topicIds,subtopicIds,boardIds,organizationIds,contestIds,roleIds,difficultyIds,years].some((ids)=>ids.length) || status !== "all" || commentFilter !== "all");
+  const filtered = Boolean(search || languages || [disciplineIds,topicIds,subtopicIds,boardIds,organizationIds,contestIds,roleIds,difficultyIds,years].some((ids)=>ids.length) || status !== "all" || commentFilter !== "all");
 
   function clearFilters() {
-    setSearch(""); setSearchInput(""); setDisciplineIds([]);setTopicIds([]);setSubtopicIds([]);setBoardIds([]);setOrganizationIds([]);setContestIds([]);setRoleIds([]);setDifficultyIds([]);setYears([]);setStatus("all"); setCommentFilter("all"); setPage(1);
+    setSearch(""); setSearchInput(""); setDisciplineIds([]);setTopicIds([]);setSubtopicIds([]);setBoardIds([]);setOrganizationIds([]);setContestIds([]);setRoleIds([]);setDifficultyIds([]);setYears([]);setStatus("all"); setCommentFilter("all"); language.choose("all"); setPage(1);
   }
 
   function filtersChanged(){setPage(1);}
@@ -176,7 +187,7 @@ export function QuestionBank() {
       }
       toast.info(B.bulkResult(affected,action==="delete",recalculated,failed.length));
       setBulkFailures(failed);setSelectedIds(failed.map((item)=>item.id));setBulkAction("");
-      if(action==="delete"&&affected)window.dispatchEvent(new Event("bank-meta-changed"));
+      if((action==="delete"||action==="language")&&affected)window.dispatchEvent(new Event("bank-meta-changed"));
       await load();
     }catch(reason){toast.error(reason instanceof Error?reason.message:B.actionFailed);}
     finally{setMutating(false);}
@@ -290,6 +301,7 @@ export function QuestionBank() {
             <Button type="submit" variant="secondary"><Search /> {B.search}</Button>
           </form>
           {searchInput.trim() !== search ? <p className="bank-search-draft">{B.draft}</p> : null}
+          <QuestionLanguageFilter filter={language} />
           <details className="bank-filters"><summary>{B.filters}</summary>
           {!catalog && !error ? <p role="status" className="bank-notice">{B.catalogUnavailable}</p> : null}
           <div className="bank-filter-grid">
@@ -304,12 +316,12 @@ export function QuestionBank() {
             <CatalogMultiFilter label={C.years} items={(catalog?.years||[]).map((year)=>({id:year,name:String(year)}))} selected={years} onChange={(ids)=>{setYears(ids);filtersChanged();}} empty={t.filters.noYears}/>
           </div>
           </details>
-          {filtered ? <div className="bank-applied-filters"><span className="bank-filter-caption">{B.applied}</span>{search ? <span className="bank-filter-value">{B.sentText(search)}</span> : null}{[disciplineIds,topicIds,subtopicIds,boardIds,organizationIds,contestIds,roleIds,difficultyIds,years].map((ids,index)=>ids.length?<span key={index} className="bank-filter-value">{[C.subjects,C.topics,C.subtopics,C.boards,C.organizations,C.contests,C.roles,C.difficulties,C.years][index]}: {ids.length}</span>:null)}{status!=="all" ? <span className="bank-filter-value">{B.statusValue(enumLabel(t, "questionStatus", status))}</span> : null}{commentFilter!=="all" ? <span className="bank-filter-value">{commentFilter==="with"?B.withComment:B.withoutComment}</span> : null}<Button type="button" variant="ghost" size="sm" onClick={clearFilters}>{B.clearFilters}</Button></div> : null}
+          {filtered ? <div className="bank-applied-filters"><span className="bank-filter-caption">{B.applied}</span>{search ? <span className="bank-filter-value">{B.sentText(search)}</span> : null}{[disciplineIds,topicIds,subtopicIds,boardIds,organizationIds,contestIds,roleIds,difficultyIds,years].map((ids,index)=>ids.length?<span key={index} className="bank-filter-value">{[C.subjects,C.topics,C.subtopics,C.boards,C.organizations,C.contests,C.roles,C.difficulties,C.years][index]}: {ids.length}</span>:null)}{languages ? <span className="bank-filter-value">{t.questionLanguage.filter}: {questionLanguageName(locale, languages)}</span> : null}{status!=="all" ? <span className="bank-filter-value">{B.statusValue(enumLabel(t, "questionStatus", status))}</span> : null}{commentFilter!=="all" ? <span className="bank-filter-value">{commentFilter==="with"?B.withComment:B.withoutComment}</span> : null}<Button type="button" variant="ghost" size="sm" onClick={clearFilters}>{B.clearFilters}</Button></div> : null}
       </section>
       <div className="bank-list-heading"><p className="text-sm text-muted-foreground" aria-live="polite">{error ? B.countUnavailable : loading ? B.searching : B.found(total)}</p>{questions.length ? <label className="bank-page-select"><Checkbox aria-label={B.selectPageMobile} checked={questions.every((q)=>selectedIds.includes(q.id))} onCheckedChange={(checked)=>setSelectedIds((current)=>checked?[...new Set([...current,...questions.map((q)=>q.id)])]:current.filter((id)=>!questions.some((q)=>q.id===id)))}/>{B.selectThisPage}</label> : null}</div>
       {bulkFailures.length?<section role="status" className="bank-bulk-failures"><strong>{B.kept(bulkFailures.length)}</strong><ul className="mt-2 list-inside list-disc">{bulkFailures.map((item)=><li key={item.id}>#{item.id}: {item.reason}</li>)}</ul></section>:null}
 
-      {selectedIds.length ? <section className="bank-bulk" aria-label={B.selectionLabel}><strong>{B.selectedAcross(selectedIds.length)}</strong><Select value={bulkAction} onValueChange={setBulkAction}><SelectTrigger className="bank-bulk-choice" aria-label={B.bulkAction}><SelectValue placeholder={B.bulkAction}/></SelectTrigger><SelectContent><SelectItem value="mark-review">{B.markReview}</SelectItem><SelectItem value="unmark-review">{B.unmarkReview}</SelectItem>{(["Ativa","Em revisão","Desatualizada","Anulada"] as const).map((item)=><SelectItem key={item} value={`status:${item}`}>{B.statusOption(enumLabel(t, "questionStatus", item))}</SelectItem>)}{disciplines.map((entry)=><SelectItem key={`discipline-${entry.id}`} value={`discipline:${entry.id}`}>{B.subjectOption(entry.name)}</SelectItem>)}{topics.map((entry)=><SelectItem key={`topic-${entry.id}`} value={`topic:${entry.id}`}>{B.topicOption(entry.name)}</SelectItem>)}{subtopics.map((entry)=><SelectItem key={`subtopic-${entry.id}`} value={`subtopic:${entry.id}`}>{B.subtopicOption(entry.name)}</SelectItem>)}</SelectContent></Select><Button onClick={()=>void applyBulk()} disabled={mutating || !bulkAction}>{B.applySelected}</Button><Button variant="outline" onClick={()=>void applyBulk("delete")} disabled={mutating}><Trash2/> {B.deleteSelected}</Button><Button variant="ghost" onClick={()=>setSelectedIds([])}>{B.clearSelection}</Button>{mutating ? <span role="status" className="bank-notice">{B.processing}</span> : null}<p className="bank-selection-note">{B.selectionNote}</p></section>:null}
+      {selectedIds.length ? <section className="bank-bulk" aria-label={B.selectionLabel}><strong>{B.selectedAcross(selectedIds.length)}</strong><Select value={bulkAction} onValueChange={setBulkAction}><SelectTrigger className="bank-bulk-choice" aria-label={B.bulkAction}><SelectValue placeholder={B.bulkAction}/></SelectTrigger><SelectContent><SelectItem value="mark-review">{B.markReview}</SelectItem><SelectItem value="unmark-review">{B.unmarkReview}</SelectItem>{(["Ativa","Em revisão","Desatualizada","Anulada"] as const).map((item)=><SelectItem key={item} value={`status:${item}`}>{B.statusOption(enumLabel(t, "questionStatus", item))}</SelectItem>)}{QUESTION_LANGUAGES.map((item)=><SelectItem key={item} value={`language:${item}`}>{B.languageOption(questionLanguageName(locale, item))}</SelectItem>)}{disciplines.map((entry)=><SelectItem key={`discipline-${entry.id}`} value={`discipline:${entry.id}`}>{B.subjectOption(entry.name)}</SelectItem>)}{topics.map((entry)=><SelectItem key={`topic-${entry.id}`} value={`topic:${entry.id}`}>{B.topicOption(entry.name)}</SelectItem>)}{subtopics.map((entry)=><SelectItem key={`subtopic-${entry.id}`} value={`subtopic:${entry.id}`}>{B.subtopicOption(entry.name)}</SelectItem>)}</SelectContent></Select><Button onClick={()=>void applyBulk()} disabled={mutating || !bulkAction}>{B.applySelected}</Button><Button variant="outline" onClick={()=>void applyBulk("delete")} disabled={mutating}><Trash2/> {B.deleteSelected}</Button><Button variant="ghost" onClick={()=>setSelectedIds([])}>{B.clearSelection}</Button>{mutating ? <span role="status" className="bank-notice">{B.processing}</span> : null}<p className="bank-selection-note">{B.selectionNote}</p></section>:null}
 
       {loading && !questions.length ? (
         <div className="bank-loading"><p role="status">{B.loading}</p><Skeleton className="bank-skeleton" aria-hidden="true" /></div>
@@ -338,8 +350,9 @@ export function QuestionBank() {
                     <TableCell data-col="id" data-label="ID" className="font-mono text-xs text-muted-foreground">#{question.id}</TableCell>
                     <TableCell data-col="question" data-label={B.colQuestion}>
                       <button type="button" className="bank-question-link control-focus" onClick={() => showDetail(question.id)}>
-                        <span className="bank-question-excerpt">{question.statement}</span>
+                        <span className="bank-question-excerpt" lang={question.language}>{question.statement}</span>
                         <span className="bank-question-context">
+                          <QuestionLanguageMark language={question.language} shown={language.shown} />{" "}
                           {topicLabel(t, question.topicName) || C.unknownTopic}
                           {question.board ? ` · ${question.board}` : ""}
                           {question.year ? ` · ${question.year}` : ""}
@@ -371,7 +384,8 @@ export function QuestionBank() {
             <p className="mt-2 max-w-md text-sm text-muted-foreground">
               {B.emptyHint}
             </p>
-            <div className="mt-5 flex gap-2">
+            <div className="mt-5 flex flex-wrap gap-2">
+              <SeeAllLanguages filter={language} />
               <Button variant="outline" onClick={clearFilters}><RotateCcw /> {B.clearFilters}</Button>
               <Button asChild><a href="/questions/new"><Plus /> {B.newQuestion}</a></Button>
             </div>
@@ -384,7 +398,7 @@ export function QuestionBank() {
 
       <Sheet open={detail !== null} onOpenChange={(open) => !open && setDetail(null)}>
         <SheetContent data-bank-detail="" className="bank-detail">
-          {detail ? <QuestionDetail question={detail} onDelete={()=>inspectDeletion(detail.id)} /> : null}
+          {detail ? <QuestionDetail question={detail} markLanguage={language.shown} onDelete={()=>inspectDeletion(detail.id)} /> : null}
         </SheetContent>
       </Sheet>
     </div>
@@ -396,7 +410,7 @@ function OriginBadge({ source }: { source: string }) {
   return <span className="bank-origin">{enumLabel(t, "sourceType", source)}</span>;
 }
 
-function QuestionDetail({ question, onDelete }: { question: Question; onDelete: () => void }) {
+function QuestionDetail({ question, markLanguage, onDelete }: { question: Question; markLanguage: boolean; onDelete: () => void }) {
   const { t } = useI18n();
   const B = t.bank;
   const [manualReview, setManualReview] = useState(Boolean(question.manualReview));
@@ -424,6 +438,7 @@ function QuestionDetail({ question, onDelete }: { question: Question; onDelete: 
       <SheetHeader className="bank-detail-header">
         <div className="flex flex-wrap items-center gap-2">
           <OriginBadge source={question.sourceType} />
+          <QuestionLanguageMark language={question.language} shown={markLanguage} />
           <span className="bank-detail-meta">{B.difficulty(difficultyLabel(t, question.difficulty))}</span>
         </div>
         <SheetTitle className="pt-3">{B.questionTitle(question.id)}</SheetTitle>
@@ -434,18 +449,18 @@ function QuestionDetail({ question, onDelete }: { question: Question; onDelete: 
       <div className="bank-detail-content">
         {question.baseTextContent ? (
           <section className="bank-detail-base">
-            <h3 className="mb-2 text-sm font-semibold">{question.baseTextTitle || B.passage}</h3>
-            <StudyText className="bank-detail-prose" text={question.baseTextContent} />
-            <MediaGallery images={question.baseTextImages} label={B.passageImages} />
+            <h3 className="mb-2 text-sm font-semibold">{question.baseTextTitle ? <span lang={question.language}>{question.baseTextTitle}</span> : B.passage}</h3>
+            <StudyText className="bank-detail-prose" text={question.baseTextContent} lang={question.language} />
+            <MediaGallery images={question.baseTextImages} label={B.passageImages} lang={question.language} />
           </section>
         ) : null}
-        <StudyText className="bank-detail-prose bank-detail-statement" text={question.statement} />
-        <MediaGallery images={question.images} label={B.questionImages} />
+        <StudyText className="bank-detail-prose bank-detail-statement" text={question.statement} lang={question.language} />
+        <MediaGallery images={question.images} label={B.questionImages} lang={question.language} />
         <div className="space-y-3">
           {question.options?.map((option) => (
             <div key={option.label} className="read-only-option bank-detail-option">
               <strong className="answer-marker text-primary">{option.label})</strong>
-              <span className="bank-detail-prose">{option.content}</span>
+              <span className="bank-detail-prose" lang={question.language}>{option.content}</span>
             </div>
           ))}
         </div>
@@ -459,7 +474,7 @@ function QuestionDetail({ question, onDelete }: { question: Question; onDelete: 
               <span className="bank-detail-meta">{B.commentSource(enumLabel(t, "commentOrigin", question.commentOrigin))}</span>
               <span className="bank-detail-meta">{B.commentReview(enumLabel(t, "commentReviewStatus", question.commentReviewStatus))}</span>
             </div>
-            <StudyText className="bank-detail-prose" text={question.comment} />
+            <StudyText className="bank-detail-prose" text={question.comment} lang={question.language} />
           </section>
         ) : <p className="text-sm text-muted-foreground">{B.noComment}</p>}
         <div className="grid gap-2 sm:grid-cols-2">

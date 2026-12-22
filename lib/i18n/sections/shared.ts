@@ -20,6 +20,13 @@ export const en = {
     clear: (noun: string) => `Clear ${noun}`,
     selectTopicFirst: "Select a topic first.",
   },
+  // Language names come from lib/question-language.ts, so a new language needs no text here.
+  questionLanguage: {
+    filter: "Question language",
+    field: "Question language",
+    all: "All",
+    seeAll: "See all languages",
+  },
   attemptHistory: {
     label: "Attempt history",
     all: "All",
@@ -92,6 +99,12 @@ export const ptBR: Widen<typeof en> = {
     noYears: "Nenhum ano disponível.",
     clear: (noun) => `Limpar ${noun}`,
     selectTopicFirst: "Selecione primeiro um assunto.",
+  },
+  questionLanguage: {
+    filter: "Idioma das questões",
+    field: "Idioma da questão",
+    all: "Todos",
+    seeAll: "Ver todos os idiomas",
   },
   attemptHistory: {
     label: "Histórico",

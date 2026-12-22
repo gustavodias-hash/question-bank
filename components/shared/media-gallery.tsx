@@ -18,7 +18,7 @@ function useMediaSrc(id: number) {
   return useSyncExternalStore(subscribeMedia, () => (demo ? mediaSrc(id) : mediaPath(id)), () => (demo ? "" : mediaPath(id)));
 }
 
-function GalleryImage({ image }: { image: MediaAsset }) {
+function GalleryImage({ image, lang }: { image: MediaAsset; lang?: string }) {
   const { t } = useI18n();
   const src = useMediaSrc(image.id);
   const [enlarged, setEnlarged] = useState(false);
@@ -30,23 +30,24 @@ function GalleryImage({ image }: { image: MediaAsset }) {
     <button type="button" className={className} aria-label={label} onClick={() => setEnlarged(true)}>
     {/* The remote image optimiser cannot fetch a private endpoint without the browser session. */}
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img data-figure-paper src={src} alt={image.altText} loading="lazy" className="block max-h-80 max-w-full rounded object-contain" style={{ minHeight: "5rem" }} />
+    <img data-figure-paper lang={lang} src={src} alt={image.altText} loading="lazy" className="block max-h-80 max-w-full rounded object-contain" style={{ minHeight: "5rem" }} />
     </button>
     <Dialog open={enlarged} onOpenChange={setEnlarged}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] w-fit max-w-[calc(100%-2rem)] overflow-auto pt-14 sm:max-w-[calc(100%-2rem)]" data-media-dialog="">
-        <DialogTitle className="sr-only">{image.altText || t.media.noDescription}</DialogTitle>
+        <DialogTitle className="sr-only" lang={lang}>{image.altText || t.media.noDescription}</DialogTitle>
         <DialogDescription className="sr-only">{label}</DialogDescription>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img data-figure-paper src={src} alt={image.altText} className="block h-auto max-w-full rounded bg-card" />
+        <img data-figure-paper lang={lang} src={src} alt={image.altText} className="block h-auto max-w-full rounded bg-card" />
       </DialogContent>
     </Dialog>
   </>;
 }
 
-export function MediaGallery({ images, label }: { images?: MediaAsset[]; label?: string }) {
+/** `lang`: language of the alternative texts, when it is the one of a question. */
+export function MediaGallery({ images, label, lang }: { images?: MediaAsset[]; label?: string; lang?: string }) {
   const { t } = useI18n();
   if (!images?.length) return null;
   return <section aria-label={label ?? t.media.images} className="flex max-w-full flex-wrap gap-3">
-    {images.map((image) => <GalleryImage key={image.id} image={image} />)}
+    {images.map((image) => <GalleryImage key={image.id} image={image} lang={lang} />)}
   </section>;
 }

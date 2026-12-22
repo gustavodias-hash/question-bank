@@ -24,6 +24,7 @@ import { filterKeepingSelected, searchTerms } from "@/lib/settings-search";
 import { addMultiFilter } from "@/lib/catalog-selection";
 import { getMeta } from "@/lib/client-meta";
 import { MediaGallery } from "@/components/shared/media-gallery";
+import { QuestionLanguageFilter, QuestionLanguageMark, SeeAllLanguages, useBankLanguages, useQuestionLanguageFilter } from "@/components/shared/question-language";
 import { EmptyBank } from "@/components/shared/empty-bank";
 import { QuestionDeleteDialog } from "@/components/shared/question-delete-dialog";
 import { ReadingSettings, useReadingPreferences } from "@/components/shared/reading-settings";
@@ -89,6 +90,8 @@ export function QuestionSolver() {
   const [subtopicIds, setSubtopicIds] = useState<number[]>([]);
   const [sessionIds, setSessionIds] = useState("");
   const [available, setAvailable] = useState<number|null>(null);
+  // Applies to the whole session: the queue is drawn in this language and then only goes by its ids.
+  const language = useQuestionLanguageFilter(() => setAvailable(null));
   // Question search (statement, passage or #ID): the typed text goes straight to the session;
   // the preview count waits for a pause in typing so it does not query on every keystroke.
   const [questionSearch, setQuestionSearch] = useState("");
@@ -115,7 +118,9 @@ export function QuestionSolver() {
   const [wrong, setWrong] = useState(0);
   const [loading, setLoading] = useState(false);
   const [finished, setFinished] = useState(false);
-  const [error, setError] = useState("");
+  const [requestError, setError] = useState("");
+  // Kept apart: a count that loads well must not hide that the filters could not.
+  const [catalogError, setCatalogError] = useState("");
   // Deleting during practice: removed questions leave the session total; each answered question's
   // result is remembered so its effect on the score can be undone.
   const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -137,7 +142,7 @@ export function QuestionSolver() {
         setSubtopics(payload.subtopics || []);
         setCatalog(payload);
       })
-      .catch((reason) => setError(reason.message || S.filtersFailed));
+      .catch((reason) => setCatalogError(reason.message || S.filtersFailed));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, []);
 
@@ -147,7 +152,7 @@ export function QuestionSolver() {
   }, [questionSearch]);
 
   useEffect(() => {
-    if (sessionStarted || (disciplineMode === "custom" && !disciplineIds.length && !requestedIds)) return;
+    if (sessionStarted || !language.ready || (disciplineMode === "custom" && !disciplineIds.length && !requestedIds)) return;
     const controller = new AbortController();
     const params = filters([], true);
     fetch(`/api/questions?${params}`, {cache:"no-store",signal:controller.signal}).then(async(response)=>{
@@ -157,7 +162,7 @@ export function QuestionSolver() {
     return ()=>controller.abort();
   // The filters are read in the function below, only while the setup is open.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sessionStarted, disciplineMode, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, roleIds, difficultyIds, years, reviewOnly, officialOnly, commentFilter, attemptHistory, requestedIds, countedSearch]);
+  }, [sessionStarted, disciplineMode, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, roleIds, difficultyIds, years, reviewOnly, officialOnly, commentFilter, attemptHistory, requestedIds, countedSearch, language.ready, language.query]);
 
   useEffect(() => {
     if (!autoStart || autoStarted.current || sessionStarted) return;
@@ -167,6 +172,8 @@ export function QuestionSolver() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoStart, sessionStarted]);
 
+  // A session under way does not depend on the filters.
+  const error = requestError || (sessionStarted ? "" : catalogError);
   const answered = seenIds.length;
   const queuedTotal = (requestedIds || sessionIds).split(",").filter(Boolean).length;
   const total = sessionStarted ? Math.max(0, (queuedTotal || Number(quantity)) - removedIds.length) : Number(quantity);
@@ -199,7 +206,9 @@ export function QuestionSolver() {
     addMultiFilter(params,"roleIds",roleIds);
     addMultiFilter(params,"difficultyIds",difficultyIds);
     addMultiFilter(params,"years",years);
+    // Questions already chosen (a link from the notebook or the review, or a session under way) never lose one to the language.
     if(requestedIds || queue)params.set("ids",requestedIds || queue);
+    else if(language.query)params.set("languages",language.query);
     if(excluded.length)params.set("exclude",excluded.join(","));
     return params;
   }
@@ -369,7 +378,8 @@ export function QuestionSolver() {
 
   if (!sessionStarted) {
     const optionalFilters = Boolean([boardIds,organizationIds,contestIds,roleIds,difficultyIds,years].some((ids)=>ids.length) || reviewOnly || officialOnly || commentFilter!=="all" || attemptHistory!=="all");
-    const filtered = Boolean(requestedIds || questionSearch.trim() || disciplineMode==="custom" || topicIds.length || subtopicIds.length || optionalFilters);
+    const languageShown = language.shown && !requestedIds;
+    const filtered = Boolean(requestedIds || language.query || questionSearch.trim() || disciplineMode==="custom" || topicIds.length || subtopicIds.length || optionalFilters);
     const heading = <PageHeading
       eyebrow={sessionType === "Estudo" ? S.eyebrowStudy : enumLabel(t, "sessionType", sessionType)}
       title={sessionType === "Estudo" ? S.titleStudy : S.titleReview}
@@ -392,6 +402,7 @@ export function QuestionSolver() {
               onChange={(value)=>{setQuestionSearch(value);setAvailable(null);setError("");}} />
             <p className="text-xs text-muted-foreground">{S.searchHint}</p>
           </div>
+          {languageShown ? <QuestionLanguageFilter filter={language} /> : null}
           <div className="solver-content-grid">
             <fieldset className="solver-disciplines min-w-0 space-y-2">
               <legend className="mb-2 text-sm font-medium">{S.subjects}</legend>
@@ -470,7 +481,7 @@ export function QuestionSolver() {
           </div>
         </section>
           <div className="solver-start-bar">
-            <span role="status" aria-live="polite" className="text-sm text-muted-foreground">{available===null?S.chooseFilters:S.available(available,searchingQuestions)}{available!==null&&Number(quantity)>available?<span className="block text-[var(--warning)]">{S.lower} <Button size="sm" variant="link" onClick={()=>setQuantity(String(available))}>{S.applyCount(available)}</Button></span>:null}</span>
+            <span role="status" aria-live="polite" className="text-sm text-muted-foreground">{available===null?S.chooseFilters:S.available(available,searchingQuestions)}{available!==null&&Number(quantity)>available?<span className="block text-[var(--warning)]">{S.lower} <Button size="sm" variant="link" onClick={()=>setQuantity(String(available))}>{S.applyCount(available)}</Button></span>:null}{available===0&&languageShown?<SeeAllLanguages filter={language} variant="link" size="sm" className="ml-1"/>:null}</span>
             <Button size="lg" className="ml-auto" onClick={startSession} disabled={Boolean(error) || loading || !Number.isSafeInteger(Number(quantity)) || Number(quantity)<1 || Number(quantity)>100 || (!requestedIds&&(available===null || (disciplineMode==="custom"&&!disciplineIds.length) || Number(quantity)>available)) || available===0}>
               {S.start} <ArrowRight />
             </Button>
@@ -521,13 +532,13 @@ export function QuestionSolver() {
           <CardContent className="solver-question-content space-y-6">
             {question.baseTextContent ? (
               <section className="study-base">
-                <h2 className="mb-3 text-sm font-semibold">{question.baseTextTitle || S.passage}</h2>
-                <StudyText className="study-prose" text={question.baseTextContent} />
-                <MediaGallery images={question.baseTextImages} label={S.passageImages} />
+                <h2 className="mb-3 text-sm font-semibold">{question.baseTextTitle ? <span lang={question.language}>{question.baseTextTitle}</span> : S.passage}</h2>
+                <StudyText className="study-prose" text={question.baseTextContent} lang={question.language} />
+                <MediaGallery images={question.baseTextImages} label={S.passageImages} lang={question.language} />
               </section>
             ) : null}
-            <StudyText className="study-prose study-statement" text={question.statement} />
-            <MediaGallery images={question.images} label={S.questionImages} />
+            <StudyText className="study-prose study-statement" text={question.statement} lang={question.language} />
+            <MediaGallery images={question.images} label={S.questionImages} lang={question.language} />
             <RadioGroup aria-label={S.options} value={selectedOption} onValueChange={setSelectedOption} disabled={Boolean(result)} className="gap-3">
               {question.options?.map((option) => {
                 const correctOption = result && result.answerKey === option.label;
@@ -543,7 +554,7 @@ export function QuestionSolver() {
                   >
                     <RadioGroupItem value={option.label} className="mt-1 shrink-0" />
                     <span className="answer-marker font-semibold">{option.label})</span>
-                    <span className="answer-content">{option.content}</span>
+                    <span className="answer-content" lang={question.language}>{option.content}</span>
                     {correctOption ? <span className="answer-label inline-flex items-center gap-1"><CheckCircle2 className="size-4"/>{S.correctOption}</span> : selectedWrong ? <span className="answer-label inline-flex items-center gap-1"><XCircle className="size-4"/>{S.yourAnswer}</span> : null}
                   </label>
                 );
@@ -567,7 +578,7 @@ export function QuestionSolver() {
                 </RadioGroup>
               </div>
             ) : (
-              <Correction key={question.id} result={result} />
+              <Correction key={question.id} result={result} lang={question.language} />
             )}
           </CardContent>
           <CardFooter className="solver-question-actions">
@@ -618,26 +629,26 @@ function ContinuousStudyCard({question,index,sessionType,onAnswered,onDelete}:{q
   return <Card className="solver-question study-sheet" id={`questao-${question.id}`}>
     <CardHeader className="solver-question-meta"><SolverMetadata question={question} index={index} /><SolverQuestionTools questionId={question.id} onDelete={onDelete} /></CardHeader>
     <CardContent className="solver-question-content space-y-6">
-      {question.baseTextContent?<section className="study-base"><h2 className="mb-3 text-sm font-semibold">{question.baseTextTitle||S.passage}</h2><StudyText className="study-prose" text={question.baseTextContent} /><MediaGallery images={question.baseTextImages} label={S.passageImages}/></section>:null}
-      <StudyText className="study-prose study-statement" text={question.statement} />
-      <MediaGallery images={question.images} label={S.questionImages} />
+      {question.baseTextContent?<section className="study-base"><h2 className="mb-3 text-sm font-semibold">{question.baseTextTitle?<span lang={question.language}>{question.baseTextTitle}</span>:S.passage}</h2><StudyText className="study-prose" text={question.baseTextContent} lang={question.language} /><MediaGallery images={question.baseTextImages} label={S.passageImages} lang={question.language}/></section>:null}
+      <StudyText className="study-prose study-statement" text={question.statement} lang={question.language} />
+      <MediaGallery images={question.images} label={S.questionImages} lang={question.language} />
       <RadioGroup aria-label={S.options} value={selectedOption} onValueChange={setSelectedOption} disabled={Boolean(result)||saving} className="gap-3">
         {question.options?.map((option)=>{
           const isCorrect=result?.answerKey===option.label;
           const isWrong=Boolean(result)&&selectedOption===option.label&&!isCorrect;
           return <label key={option.label} data-answer-state={isCorrect ? "correct" : isWrong ? "incorrect" : selectedOption===option.label ? "selected" : "normal"} data-confirmed={Boolean(result)} className={`answer-option ${isCorrect?"tone-success":isWrong?"tone-error":selectedOption===option.label?"border-primary bg-secondary":"hover:bg-muted/35"}`}>
-            <RadioGroupItem value={option.label} className="mt-1 shrink-0"/><span className="answer-marker font-semibold">{option.label})</span><span className="answer-content">{option.content}</span>
+            <RadioGroupItem value={option.label} className="mt-1 shrink-0"/><span className="answer-marker font-semibold">{option.label})</span><span className="answer-content" lang={question.language}>{option.content}</span>
             {isCorrect?<span className="answer-label">{S.correctOption}</span>:isWrong?<span className="answer-label">{S.yourAnswer}</span>:null}
           </label>;
         })}
       </RadioGroup>
-      {result?<Correction result={result}/>:<div className="border-t pt-5"><Label className="mb-3 block">{S.howSure}</Label><RadioGroup aria-label={S.confidence} value={confidence} onValueChange={setConfidence} className="solver-confidence confidence-options">{ANSWER_CONFIDENCES.map((value)=><label key={value} className={`flex gap-3 rounded-xl border p-3 ${confidence===value?"border-primary bg-secondary":"bg-card"}`}><RadioGroupItem value={value}/><span>{enumLabel(t, "confidence", value)}</span></label>)}</RadioGroup></div>}
+      {result?<Correction result={result} lang={question.language}/>:<div className="border-t pt-5"><Label className="mb-3 block">{S.howSure}</Label><RadioGroup aria-label={S.confidence} value={confidence} onValueChange={setConfidence} className="solver-confidence confidence-options">{ANSWER_CONFIDENCES.map((value)=><label key={value} className={`flex gap-3 rounded-xl border p-3 ${confidence===value?"border-primary bg-secondary":"bg-card"}`}><RadioGroupItem value={value}/><span>{enumLabel(t, "confidence", value)}</span></label>)}</RadioGroup></div>}
     </CardContent>
     {!result?<CardFooter className="solver-question-actions"><Button variant="ghost" disabled={saving} onClick={()=>answer(true)}>{S.leaveBlank}</Button><Button disabled={saving||!selectedOption} onClick={()=>answer(false)}>{S.confirm}</Button></CardFooter>:null}
   </Card>;
 }
 
-function Correction({ result }: { result: AnswerResult }) {
+function Correction({ result, lang }: { result: AnswerResult; lang: string }) {
   const { t } = useI18n();
   const S = t.solver;
   const correct = result.attempt.isCorrect === true;
@@ -668,7 +679,7 @@ function Correction({ result }: { result: AnswerResult }) {
           <span className="solver-comment-meta">{enumLabel(t, "commentOrigin", result.commentOrigin)}</span>
           <span className="solver-comment-meta">{enumLabel(t, "commentReviewStatus", result.commentReviewStatus)}</span>
         </div>
-        <StudyText className="study-prose" text={result.comment} />
+        <StudyText className="study-prose" text={result.comment} lang={lang} />
         </div> : null}
       </section> : null}
     </div>
@@ -707,10 +718,12 @@ function SolverLoading() {
 function SolverMetadata({ question, index }: { question: Question; index?: number }) {
   const { t } = useI18n();
   const S = t.solver;
+  const languages = useBankLanguages();
   const exam = [question.board, question.organization, question.contest, question.role, question.year, question.originalNumber ? S.originalNumber(String(question.originalNumber)) : null].filter(Boolean).join(" · ");
   return <div className="flex min-w-0 flex-wrap items-center gap-2">
     {index !== undefined ? <span className="solver-source">{S.position(index + 1)}</span> : null}
     <span className="solver-source">{enumLabel(t, "sourceType", question.sourceType)}</span>
+    <QuestionLanguageMark language={question.language} shown={(languages?.length ?? 0) > 1} />
     <strong className="solver-taxonomy">{question.disciplineName}</strong>
     {question.topicName ? <span className="solver-taxonomy">{topicLabel(t, question.topicName)}</span> : null}
     {question.subtopic ? <span className="solver-taxonomy">{question.subtopic}</span> : null}

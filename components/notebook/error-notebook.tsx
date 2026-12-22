@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyBank, useEmptyBank } from "@/components/shared/empty-bank";
+import { QuestionLanguageFilter, QuestionLanguageMark, SeeAllLanguages, useQuestionLanguageFilter } from "@/components/shared/question-language";
 import {
   Table,
   TableBody,
@@ -92,11 +93,15 @@ export function ErrorNotebook() {
   const [quantity, setQuantity] = useState("10");
   const [customQuantity, setCustomQuantity] = useState("15");
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [listError, setError] = useState("");
+  // Kept apart: a list that loads well must not hide that the filters could not.
+  const [catalogError, setCatalogError] = useState("");
+  const error = listError || catalogError;
   // Text filters wait for a pause in typing; selects are one choice and load at once.
   const typing = useRef(false);
 
-  const { shown, pager } = useListPage(items, PAGE_SIZE, JSON.stringify(filters));
+  const language = useQuestionLanguageFilter();
+  const { shown, pager } = useListPage(items, PAGE_SIZE, JSON.stringify([filters, language.query]));
 
   const topics = useMemo(
     () => meta.topics.filter((topic) => filters.disciplineId === "all" || topic.disciplineId === Number(filters.disciplineId)),
@@ -108,11 +113,12 @@ export function ErrorNotebook() {
       .then((payload) => {
         setMeta(payload);
       })
-      .catch((reason) => setError(reason instanceof Error ? reason.message : N.filtersFailed));
+      .catch((reason) => setCatalogError(reason instanceof Error ? reason.message : N.filtersFailed));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, []);
 
   useEffect(() => {
+    if (!language.ready) return;
     const controller = new AbortController();
     let timeout = 0;
     const load = async () => {
@@ -120,6 +126,7 @@ export function ErrorNotebook() {
       setError("");
       try {
         const params = new URLSearchParams({ limit: "250" });
+        if (language.query) params.set("languages", language.query);
         if (filters.disciplineId !== "all") params.set("disciplineId", filters.disciplineId);
         if (filters.topicId !== "all") params.set("topicId", filters.topicId);
         if (filters.subtopic.trim()) params.set("subtopic", filters.subtopic.trim());
@@ -151,7 +158,7 @@ export function ErrorNotebook() {
       window.clearTimeout(timeout);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
-  }, [filters]);
+  }, [filters, language.ready, language.query]);
 
   function updateFilter(name: keyof typeof initialFilters, value: string) {
     typing.current = name === "subtopic" || name === "board" || name === "contest";
@@ -192,7 +199,7 @@ export function ErrorNotebook() {
 
   const start = reviewHref();
   const activeFilters = Object.entries(filters).filter(([name, value]) => value !== initialFilters[name as keyof typeof initialFilters]).length;
-  const emptyBank = useEmptyBank(!loading && !error && !items.length && !activeFilters);
+  const emptyBank = useEmptyBank(!loading && !error && !items.length && !activeFilters && !language.query);
   const highPriority = items.filter((item) => item.priorityLevel === "Alta").length;
 
   return (
@@ -216,6 +223,7 @@ export function ErrorNotebook() {
         <Button asChild variant="link" className="sm:ml-auto"><a href="/review">{N.recommended}</a></Button>
       </section>
 
+      <div className="mt-6 empty:hidden"><QuestionLanguageFilter filter={language} /></div>
       <details className="my-6 border-y py-1">
         <summary className="control-focus min-h-11 cursor-pointer content-center text-sm font-semibold">{N.filters}{activeFilters ? <span className="ml-2 font-normal text-muted-foreground">{N.activeFilters(activeFilters)}</span> : null}</summary>
         <div className="grid gap-4 pt-2 pb-5 sm:grid-cols-2 xl:grid-cols-4">
@@ -241,7 +249,7 @@ export function ErrorNotebook() {
               <TableBody>{shown.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell data-col="id" data-label="ID" className="font-mono text-xs">#{item.id}</TableCell>
-                  <TableCell data-col="classification" data-label={N.colClassification}><p className="font-medium">{item.disciplineName}</p><p className="text-xs text-muted-foreground">{item.topicName ? topicLabel(t, item.topicName) : N.noTopic}{item.subtopic ? ` · ${item.subtopic}` : ""}{item.board ? ` · ${item.board}` : ""}{item.year ? ` · ${item.year}` : ""}</p></TableCell>
+                  <TableCell data-col="classification" data-label={N.colClassification}><p className="flex flex-wrap items-center gap-2 font-medium">{item.disciplineName} <QuestionLanguageMark language={item.language} shown={language.shown} /></p><p className="text-xs text-muted-foreground">{item.topicName ? topicLabel(t, item.topicName) : N.noTopic}{item.subtopic ? ` · ${item.subtopic}` : ""}{item.board ? ` · ${item.board}` : ""}{item.year ? ` · ${item.year}` : ""}</p></TableCell>
                   <TableCell data-col="source" data-label={N.colSource}><Badge variant="outline">{enumLabel(t, "sourceType", item.sourceType)}</Badge>{item.manualMarked ? <Badge className="ml-1" variant="secondary">{N.flagged}</Badge> : null}</TableCell>
                   <TableCell data-label={N.colLastAttempt} className="text-sm"><p>{formatDate(item.lastAttemptAt)}</p><p className="text-xs text-muted-foreground">{item.lastResult ? enumLabel(t, "result", item.lastResult) : N.manualOnly}</p><p className="mt-1 text-xs text-muted-foreground">{N.reviewed(formatDate(item.lastReviewedAt))}</p></TableCell>
                   <TableCell data-label={N.colHistory} className="text-xs tabular-nums">{N.attempts(item.attemptCount)}<br />{N.counts(item.errorCount, item.doubtCount, item.guessCount)}</TableCell>
@@ -254,7 +262,7 @@ export function ErrorNotebook() {
           <div className="border-t px-4 empty:hidden"><ListPager {...pager} /></div>
         </Card>
       ) : emptyBank ? <EmptyBank /> : (
-        <section className="border-y py-6"><h2 className="font-semibold">{N.emptyTitle}</h2><p className="mt-1 text-sm text-muted-foreground">{N.emptyHint}</p>{activeFilters ? <Button className="mt-4" variant="outline" onClick={() => setFilters(initialFilters)}><RotateCcw /> {N.clearFilters}</Button> : <Button className="mt-4" asChild variant="outline"><a href="/practice">{t.titles.practice}</a></Button>}</section>
+        <section className="border-y py-6"><h2 className="font-semibold">{N.emptyTitle}</h2><p className="mt-1 text-sm text-muted-foreground">{N.emptyHint}</p><div className="mt-4 flex flex-wrap gap-2"><SeeAllLanguages filter={language} />{activeFilters ? <Button variant="outline" onClick={() => setFilters(initialFilters)}><RotateCcw /> {N.clearFilters}</Button> : <Button asChild variant="outline"><a href="/practice">{t.titles.practice}</a></Button>}</div></section>
       )}
     </>
   );

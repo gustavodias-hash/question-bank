@@ -131,6 +131,11 @@ export async function questionLanguageScenario(call: Call) {
   }
   const short = await call("simulations", "POST", { ...automatic, quantity: 5 });
   assert.deepEqual([short.status, short.body.available], [409, 4]);
+  const saved = async () => (await ok("simulations")).simulations.length;
+  const before = await saved();
+  assert.equal((await ok("simulations", "POST", { ...automatic, checkOnly: true })).available, 4);
+  assert.equal((await call("simulations", "POST", { ...automatic, quantity: 5, checkOnly: true })).body.available, 4);
+  assert.equal(await saved(), before, "a check saves nothing");
   await ok("simulations", "POST", { ...automatic, quantity: 6, filters: { languages: [] } });
   await refused("Filtro de idioma inválido.", "simulations", "POST", { ...automatic, filters: { languages: ["fr"] } });
   await refused("Filtro de idioma inválido.", "simulations", "POST", { ...automatic, filters: { languages: "en" } });

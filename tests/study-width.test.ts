@@ -11,8 +11,8 @@ test("Practice and Mock exams limit passage, statement and options to ~70 charac
   for(const path of ["components/practice/question-solver.tsx","components/mock-exams/simulation-runner.tsx"]){
     const source=readFileSync(path,"utf8");
     assert.match(source,/className="question-reading|className="study-page question-reading"/,path);
-    assert.match(source,/<StudyText className="study-prose" text=\{question\.baseTextContent\} \/>/,path);
-    assert.match(source,/<StudyText className="study-prose study-statement" text=\{question\.statement\} \/>/,path);
+    assert.match(source,/<StudyText className="study-prose" text=\{question\.baseTextContent\} lang=\{question\.language\} \/>/,path);
+    assert.match(source,/<StudyText className="study-prose study-statement" text=\{question\.statement\} lang=\{question\.language\} \/>/,path);
     assert.doesNotMatch(source,/study-prose font-medium/,path);
     assert.match(source,/answer-option \$\{/,path);
     assert.doesNotMatch(source,/(?:max-w-|w-\[|maxWidth:).*(?:question\.statement|question\.baseTextContent)/,path);

@@ -5,6 +5,7 @@
 [data-history] h2 { color: var(--foreground); font: 500 1.35rem/1.35 var(--font-editorial); }
 [data-history] .history-section-heading p { color: var(--muted-foreground); font-size: .8125rem; line-height: 1.65; }
 [data-history] .history-filters { display: grid; gap: 1rem; padding-block: 1.25rem; border-block: 1px solid var(--border); }
+[data-history] .question-language-filter { margin-bottom: 1rem; }
 [data-history] .history-filter-controls { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; align-items: end; }
 [data-history] .history-filter-controls > div { display: grid; gap: .5rem; min-width: 0; }
 [data-history] [data-slot=button] { min-height: var(--control-touch-height); height: auto; white-space: normal; overflow-wrap: anywhere; min-width: 0; max-width: 100%; }

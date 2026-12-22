@@ -536,6 +536,7 @@ const simulationCreate: Route = (ctx, { body }) => {
   const insufficient = availability.filter((item) => item.available < item.quantity);
   if (insufficient.length && body.allowPartial !== true) return fail("Não há questões suficientes para a configuração escolhida.", 409, { insufficient, availability });
   if (!selected.length) return fail("Nenhuma questão atende aos filtros informados.", 400, { availability });
+  if (body.checkOnly === true) return ok({ available: selected.length, availability });
   const timerModes = new Set<string>(TIMER_MODES);
   const timerMode = timerModes.has(String(body.timerMode)) ? String(body.timerMode) : "Sem cronômetro";
   const timeLimitSeconds = timerMode === "Tempo limite" ? Math.min(Math.max(Number(body.timeLimitSeconds) || 0, 60), 86_400) : null;

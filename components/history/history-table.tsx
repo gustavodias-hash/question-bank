@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyBank, useEmptyBank } from "@/components/shared/empty-bank";
+import { QuestionLanguageFilter, QuestionLanguageMark, SeeAllLanguages, useQuestionLanguageFilter } from "@/components/shared/question-language";
 import type { Attempt, Discipline } from "@/lib/types";
 import { apiFetch } from "@/lib/api-fetch";
 
@@ -47,11 +48,13 @@ export function HistoryTable() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
-  const [pending, setPendingState] = useState<{mode:"selected"|"filtered"|"all";ids?:number[];count:number;disciplineId:number|null;result:string|null}|null>(null);
+  const [pending, setPendingState] = useState<{mode:"selected"|"filtered"|"all";ids?:number[];count:number;disciplineId:number|null;result:string|null;languages?:string[]}|null>(null);
   const [deleting, setDeleting] = useState(false);
   const [revision, setRevision] = useState(0);
 
-  const emptyBank = useEmptyBank(!loading && !error && !attempts.length && discipline === "all" && result === "all");
+  const language = useQuestionLanguageFilter(() => { setLoading(true); setError(""); setPage(0); setSelectedIds([]); });
+  const filtered = discipline !== "all" || result !== "all" || Boolean(language.query);
+  const emptyBank = useEmptyBank(!loading && !error && !attempts.length && !filtered);
 
   useEffect(() => {
     getMeta()
@@ -59,9 +62,11 @@ export function HistoryTable() {
   }, []);
 
   useEffect(() => {
+    if (!language.ready) return;
     const params = new URLSearchParams({ limit: "100", offset: String(page * 100) });
     if (discipline !== "all") params.set("disciplineId", discipline);
     if (result !== "all") params.set("result", result);
+    if (language.query) params.set("languages", language.query);
     // A slower answer to an older filter must not replace the current one.
     const controller = new AbortController();
     fetch(`/api/attempts?${params}`, { cache: "no-store", signal: controller.signal })
@@ -76,18 +81,18 @@ export function HistoryTable() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
-  }, [discipline, result, page, revision]);
+  }, [discipline, result, language.ready, language.query, page, revision]);
 
   function setPending(value:{mode:"selected"|"filtered"|"all";ids?:number[];count:number}|null){
     // Keep the confirmed scope even if the live filters change before sending.
-    setPendingState(value ? {...value,disciplineId:discipline==="all"?null:Number(discipline),result:result==="all"?null:result} : null);
+    setPendingState(value ? {...value,disciplineId:discipline==="all"?null:Number(discipline),result:result==="all"?null:result,...(language.query?{languages:[language.query]}:{})} : null);
   }
 
   async function removePending(){
     if(!pending||deleting)return;
     setDeleting(true);
     try{
-      const response=await apiFetch("/api/attempts",{method:"DELETE",headers:{"content-type":"application/json"},body:JSON.stringify({mode:pending.mode,ids:pending.ids,disciplineId:pending.disciplineId,result:pending.result,expectedCount:pending.count})});
+      const response=await apiFetch("/api/attempts",{method:"DELETE",headers:{"content-type":"application/json"},body:JSON.stringify({mode:pending.mode,ids:pending.ids,disciplineId:pending.disciplineId,result:pending.result,languages:pending.languages,expectedCount:pending.count})});
       const payload=await response.json() as {error?:string;message?:string};
       if(!response.ok)throw new Error(payload.error||H.deleteFailed);
       toast.success(payload.message||H.updated);
@@ -109,6 +114,7 @@ export function HistoryTable() {
 
       <section className="history-filters" aria-labelledby="history-filters-title">
         <header className="history-section-heading"><h2 id="history-filters-title">{H.filters}</h2><p>{H.filtersHint}</p></header>
+        <QuestionLanguageFilter filter={language} />
         <div className="history-filter-controls">
           <div><Label htmlFor="history-discipline">{H.subject}</Label>
           <Select value={discipline} onValueChange={(value) => { setLoading(true); setError(""); setDiscipline(value); setPage(0); setSelectedIds([]); }}>
@@ -126,14 +132,14 @@ export function HistoryTable() {
               {['ACERTO', 'ACERTO SEGURO', 'ACERTO COM DÚVIDA', 'ACERTO POR CHUTE', 'ERRO', 'BRANCO', 'SEM GABARITO'].map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "result", item)}</SelectItem>)}
             </SelectContent>
           </Select></div>
-          <Button variant="ghost" onClick={() => { if (discipline === "all" && result === "all" && page === 0) return; setLoading(true); setError(""); setDiscipline("all"); setResult("all"); setPage(0); setSelectedIds([]); }}><RotateCcw /> {H.clearFilters}</Button>
+          <Button variant="ghost" onClick={() => { if (!filtered && page === 0) return; setLoading(true); setError(""); setDiscipline("all"); setResult("all"); language.choose("all"); setPage(0); setSelectedIds([]); }}><RotateCcw /> {H.clearFilters}</Button>
         </div>
         {!loading&&!error?<p className="history-count" role="status"><strong>{total}</strong> {H.found(total)}<span>{H.perPage}</span></p>:null}
       </section>
 
-      {!loading&&!error&&(total>0||discipline!=="all"||result!=="all")?<section className="history-management" aria-label={H.manage}>
+      {!loading&&!error&&(total>0||filtered)?<section className="history-management" aria-label={H.manage}>
         {selectedIds.length?<><span className="history-selection-count">{H.selectedAcross(selectedIds.length)}</span><Button variant="outline" onClick={()=>setPending({mode:"selected",ids:[...selectedIds],count:selectedIds.length})} disabled={deleting}><Trash2 /> {H.deleteSelected}</Button><Button variant="ghost" onClick={()=>setSelectedIds([])}>{H.unselectAll}</Button></>:null}
-        {(discipline!=="all"||result!=="all")&&total>0?<Button variant="outline" onClick={()=>setPending({mode:"filtered",count:total})} disabled={deleting}>{H.clearFiltered(total)}</Button>:null}
+        {filtered&&total>0?<Button variant="outline" onClick={()=>setPending({mode:"filtered",count:total})} disabled={deleting}>{H.clearFiltered(total)}</Button>:null}
         <Button variant="ghost" className="history-delete-all" onClick={async()=>{const response=await fetch("/api/attempts?limit=1",{cache:"no-store"});if(!response.ok){toast.error(H.checkFailed);return;}const payload=await response.json() as {total:number};if(payload.total>0)setPending({mode:"all",count:payload.total});else toast.info(H.alreadyEmpty);}} disabled={deleting}>{H.clearAll}</Button>
       </section>:null}
 
@@ -155,7 +161,7 @@ export function HistoryTable() {
                   </header>
                   <div className="history-entry-body">
                     <div className="history-question">
-                      <h3><a href={`/questions/${attempt.questionId}/edit`} className="history-question-link control-focus"><span className="history-question-id">{H.question(attempt.questionId)}</span><span className="history-excerpt">{attempt.statement??H.noStatement}</span></a></h3>
+                      <h3><a href={`/questions/${attempt.questionId}/edit`} className="history-question-link control-focus"><span className="history-question-id">{H.question(attempt.questionId)} <QuestionLanguageMark language={attempt.language} shown={language.shown} /></span><span className="history-excerpt" lang={attempt.language}>{attempt.statement??H.noStatement}</span></a></h3>
                       <p className="history-classification"><span>{H.classification}</span> {attempt.disciplineName??H.unknownSubject} · {topicLabel(t, attempt.topicName||"Assunto não informado")}</p>
                     </div>
                     <dl className="history-outcome">
@@ -164,13 +170,13 @@ export function HistoryTable() {
                       <div className="history-result-field"><dt>{H.resultTerm}</dt><dd><span className={`history-result ${resultStyles[attempt.result] || ""}`}>{enumLabel(t, "result", attempt.result)}</span></dd></div>
                     </dl>
                   </div>
-                  {attempt.statement?<details className="history-statement"><summary>{H.readFull}</summary><p>{attempt.statement}</p></details>:null}
+                  {attempt.statement?<details className="history-statement"><summary>{H.readFull}</summary><p lang={attempt.language}>{attempt.statement}</p></details>:null}
                 </article>
               ))}
             </div>
           </>
         ) : emptyBank ? <EmptyBank heading="h3" /> : (
-          <div className="history-empty"><h3>{discipline!=="all"||result!=="all"?H.emptyFiltered:H.empty}</h3><p>{discipline!=="all"||result!=="all"?H.emptyFilteredHint:H.emptyHint}</p><Button asChild><a href="/practice">{H.practice}</a></Button></div>
+          <div className="history-empty"><h3>{filtered?H.emptyFiltered:H.empty}</h3><p>{filtered?H.emptyFilteredHint:H.emptyHint}</p><SeeAllLanguages filter={language} /><Button asChild><a href="/practice">{H.practice}</a></Button></div>
         )}
       </section>
       {!loading&&!error&&total > 100 ? <nav className="history-pagination" aria-label={H.pages}><Button variant="outline" disabled={page === 0} onClick={() => { setLoading(true); setPage((value) => Math.max(0, value - 1)); }}>{H.previous}</Button><span>{H.page(page + 1, Math.ceil(total / 100))}</span><Button variant="outline" disabled={(page + 1) * 100 >= total} onClick={() => { setLoading(true); setPage((value) => value + 1); }}>{H.next}</Button></nav> : null}

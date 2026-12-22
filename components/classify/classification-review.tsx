@@ -22,6 +22,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 type ReviewQuestion = {
   id: number;
   statement: string;
+  language?: string;
   disciplineId: number;
   disciplineName: string;
   topicName?: string | null;
@@ -195,8 +196,8 @@ function QuestionClassification({ question, disciplines, selected, disabled, onS
         <div><dt>{K.commentReview}</dt><dd>{question.commentReviewStatus ? enumLabel(t, "commentReviewStatus", question.commentReviewStatus) : K.notProvidedFemale}</dd></div>
       </dl>
       <p className="classification-recorded"><strong>{K.recorded}</strong> {question.disciplineName || K.unknownSubject} · {topicLabel(t, question.topicName || "Assunto não informado")} · {question.subtopic || K.unknownSubtopic}</p>
-      <p className="classification-excerpt">{question.statement}</p>
-      <details className="classification-statement"><summary>{K.readFull}</summary><p>{question.statement}</p><a href={`/questions/${question.id}/edit`} className="classification-editor-link control-focus">{K.openEditor}</a><p className="classification-navigation-note">{K.editorNote}</p></details>
+      <p className="classification-excerpt" lang={question.language}>{question.statement}</p>
+      <details className="classification-statement"><summary>{K.readFull}</summary><p lang={question.language}>{question.statement}</p><a href={`/questions/${question.id}/edit`} className="classification-editor-link control-focus">{K.openEditor}</a><p className="classification-navigation-note">{K.editorNote}</p></details>
       <section className="classification-adjustment" aria-label={K.adjustLabel(question.id)}>
         <h4>{K.adjust}</h4>
         {disciplineId !== String(question.disciplineId) || topicName !== (question.topicName || "") || subtopic !== (question.subtopic || "") || confidence !== question.classificationConfidence ? <p className="classification-draft" role="status">{K.draft}</p> : null}
