@@ -64,7 +64,7 @@ JavaScript and total downloaded with an empty cache, in the demo:
 | Analytics | 440 / 603 KB | 461 / 624 KB |
 | Settings | 357 / 519 KB | 363 / 526 KB |
 
-The 5 KB more on most pages and the 20 KB more on Analytics came with the dependency updates of the same day, not with the code. Loading Recharts with `import()` does not make Analytics smaller; it lets the numbers appear before the chart arrives.
+The dashboard varies between 350 and 380 KB from run to run, because it starts loading other pages in advance. The 5 KB more on most pages and the 20 KB more on Analytics came with the dependency updates of the same day, not with the code. Loading Recharts with `import()` does not make Analytics smaller; it lets the numbers appear before the chart arrives.
 
 Lighthouse mobile, the categories that do not depend on the CPU: accessibility 100 on the eight pages measured (Review went from 96 to 100) and best practices 100, before and after.
 
@@ -82,7 +82,12 @@ Lighthouse mobile, the categories that do not depend on the CPU: accessibility 1
 
 ### Production
 
-_Not run yet._
+One minute per step, from Brazil, 1,290 requests in total (1.3% of the daily limit):
+
+| Users | Requests | Median | p95 | Max | Errors |
+| --- | --- | --- | --- | --- | --- |
+| 10 | 118 | 67 ms | 115 ms | 320 ms | 0% |
+| 100 | 1,172 | 63 ms | 113 ms | 487 ms | 0% |
 
 ```sh
 k6 run -e VUS=10 -e BASE_URL=https://banco-questoes.gustavoabreudias86.workers.dev tests/load/visitor.js
