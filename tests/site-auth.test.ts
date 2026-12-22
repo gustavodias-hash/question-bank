@@ -108,6 +108,9 @@ for (const [scenario, answer, logs] of [
 ] as const) {
   // The timeout is only for the failure: without a deadline in the code, the callback would wait forever.
   test(`Auth: when Google ${scenario}, the sign-in gives up after 10 seconds with the ordinary error`, { timeout: 5_000 }, async (t) => {
+    // Stands for the open connection: the timer of AbortSignal.timeout alone does not keep Node running.
+    const connection = setInterval(() => {}, 1_000);
+    t.after(() => clearInterval(connection));
     const realTimeout = AbortSignal.timeout.bind(AbortSignal);
     const deadlines: number[] = [];
     t.mock.method(AbortSignal, "timeout", (ms: number) => { deadlines.push(ms); return realTimeout(20); });
