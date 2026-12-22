@@ -20,7 +20,7 @@ export function useEmptyBank(ask: boolean): boolean | null {
       const payload = await response.json() as { total?: number };
       return response.ok && payload.total === 0;
     }
-    count().catch(() => false).then((result) => { if (!controller.signal.aborted) setEmpty(result); });
+    void count().catch(() => false).then((result) => { if (!controller.signal.aborted) setEmpty(result); });
     return () => controller.abort();
   }, [ask, empty]);
   return ask ? empty : false;

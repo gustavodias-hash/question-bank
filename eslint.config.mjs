@@ -18,6 +18,12 @@ const eslintConfig = defineConfig([
     "**/.wrangler/**",
   ]),
   {
+    // A promise nobody waits for hides its error: await it, handle it or mark it with `void`.
+    files: ["{worker,lib,site,app,components,db,hooks}/**/*.{ts,tsx}"],
+    languageOptions: { parserOptions: { projectService: true } },
+    rules: { "@typescript-eslint/no-floating-promises": "error" },
+  },
+  {
     files: ["components/ui/**/*.{ts,tsx}", "hooks/use-mobile.ts"],
     rules: {
       // These files are vendored verbatim from shadcn@4.17.0. Keep the
