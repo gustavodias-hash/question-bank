@@ -82,6 +82,9 @@ test("History: clear all pre-checks the global total despite the active filter",
 test("History: a pre-check with an error or zero does not open the confirmation",async()=>{
  for(const options of [{preflightError:true},{preflightTotal:0}]){const api=await mountHistory(options);await button("Limpar todo o histórico");assert.equal(d.querySelector('[role="alertdialog"]'),null);assert.equal(api.mutations().length,0);assert.equal(api.notices.length,1);}
 });
+test("History: clear all without a connection shows the notice and keeps the focus on the button",async()=>{
+ const api=await mountHistory({preflightOffline:true}),clear=el<HTMLButtonElement>(".history-delete-all");clear.focus();await click(clear);assert.deepEqual(api.notices.map(n=>n.text),["Não foi possível conferir o Histórico."]);assert.equal(d.activeElement,clear);assert.equal(d.querySelector('[role="alertdialog"]'),null);assert.equal(api.mutations().length,0);
+});
 test("History: a pending DELETE does not remove optimistically and blocks confirm/cancel",async()=>{
  const api=await mountHistory({holdDelete:true});await button("Excluir",row());await button("Excluir 1");assert.equal(count(),3);const [cancel,confirm]=d.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button');assert.ok(cancel.disabled);assertBusy(confirm);assert.equal(api.requests.filter((r)=>r.method==="DELETE").length,1);assert.equal(api.notices.length,0);await api.release("delete");assert.equal(count(),2);assert.equal(d.querySelector('[role="alertdialog"]'),null);
 });

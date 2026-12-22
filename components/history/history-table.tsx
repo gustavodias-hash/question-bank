@@ -95,6 +95,16 @@ export function HistoryTable() {
     setPendingState(value ? {...value,disciplineId:discipline==="all"?null:Number(discipline),result:result==="all"?null:result,...(language.query?{languages:[language.query]}:{})} : null);
   }
 
+  async function askToClearAll(){
+    let total:number;
+    try{
+      const response=await fetch("/api/attempts?limit=1",{cache:"no-store"});
+      if(!response.ok){toast.error(H.checkFailed);return;}
+      total=(await response.json() as {total:number}).total;
+    }catch{toast.error(H.checkFailed);return;}
+    if(total>0)setPending({mode:"all",count:total});else toast.info(H.alreadyEmpty);
+  }
+
   async function removePending(){
     if(!pending||deleting)return;
     setDeleting(true);
@@ -149,7 +159,7 @@ export function HistoryTable() {
       {!loading&&!error&&(total>0||filtered)?<section className="history-management" aria-label={H.manage}>
         {selectedIds.length?<><span className="history-selection-count">{H.selectedAcross(selectedIds.length)}</span><Button variant="outline" onClick={()=>setPending({mode:"selected",ids:[...selectedIds],count:selectedIds.length})} disabled={deleting}><Trash2 /> {H.deleteSelected}</Button><Button variant="ghost" onClick={()=>setSelectedIds([])}>{H.unselectAll}</Button></>:null}
         {filtered&&total>0?<Button variant="outline" onClick={()=>setPending({mode:"filtered",count:total})} disabled={deleting}>{H.clearFiltered(total)}</Button>:null}
-        <Button variant="ghost" className="history-delete-all" onClick={async()=>{const response=await fetch("/api/attempts?limit=1",{cache:"no-store"});if(!response.ok){toast.error(H.checkFailed);return;}const payload=await response.json() as {total:number};if(payload.total>0)setPending({mode:"all",count:payload.total});else toast.info(H.alreadyEmpty);}} disabled={deleting}>{H.clearAll}</Button>
+        <Button variant="ghost" className="history-delete-all" onClick={()=>void askToClearAll()} disabled={deleting}>{H.clearAll}</Button>
       </section>:null}
 
       <section className="history-records" aria-labelledby="history-records-title" aria-busy={loading}>

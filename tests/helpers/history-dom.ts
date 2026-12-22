@@ -33,7 +33,7 @@ export async function button(text:string,within:Pick<HTMLElement,"querySelectorA
 export async function key(node:HTMLElement,key:string){await act(async()=>{node.dispatchEvent(new historyEnv.window.KeyboardEvent("keydown",{key,bubbles:true,cancelable:true}));await pause();});}
 export async function select(selector:string,text:string){await key(el(selector),"ArrowDown");const node=[...historyDocument.querySelectorAll<HTMLElement>("[role=option]")].find(n=>n.textContent===text);assert.ok(node,text);await key(node,"Enter");}
 export async function closeHistory(){if(root)await act(async()=>{root!.unmount();root=undefined;await pause();});invalidateMeta();globalThis.fetch=originalFetch;}
-export type HistoryOptions={componentPath?:string;shell?:boolean;rows?:HistoryRow[];disciplines?:Discipline[];holdLoad?:boolean;loadError?:string;holdDelete?:boolean;deleteError?:string;preflightError?:boolean;preflightTotal?:number;emptyAtPage?:number};
+export type HistoryOptions={componentPath?:string;shell?:boolean;rows?:HistoryRow[];disciplines?:Discipline[];holdLoad?:boolean;loadError?:string;holdDelete?:boolean;deleteError?:string;preflightError?:boolean;preflightOffline?:boolean;preflightTotal?:number;emptyAtPage?:number};
 type Body={mode:"selected"|"filtered"|"all";ids?:number[];disciplineId:number|null;result:string|null;expectedCount:number};
 export async function mountHistory(options:HistoryOptions={}){
  await closeHistory();historyEnv.resize(1440);historyDocument.documentElement.classList.remove("dark");notices.length=0;
@@ -46,6 +46,7 @@ export async function mountHistory(options:HistoryOptions={}){
   if(url==="/api/questions?count=1")return Response.json({total:1});
   if(url.startsWith("/api/attempts?")&&method==="GET"){
    const p=new URL(url,"https://fixture.invalid").searchParams,preflight=p.get("limit")==="1";
+   if(preflight&&options.preflightOffline)throw new TypeError("Failed to fetch");
    if(preflight&&options.preflightError)return Response.json({error:"Pré-conferência indisponível"},{status:503});
    if(!preflight){loads++;if(options.holdLoad)await hold("load");if(options.loadError)return Response.json({error:options.loadError},{status:503});}
    const entries=filtered(p.get("disciplineId"),p.get("result")),offset=Number(p.get("offset")??0),limit=Math.min(250,Math.max(1,Number(p.get("limit")??100)));
