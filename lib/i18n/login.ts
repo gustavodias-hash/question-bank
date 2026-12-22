@@ -12,6 +12,7 @@ const en = {
   demoHint: "Explore sample CS, Math and Physics questions without an account. Your changes stay in this browser.",
   localAccount: "Sign in with a local test account",
   localOnly: "Available on localhost only.",
+  privacy: "Privacy",
   switchLanguage: "Português",
   switchLanguageLabel: "Ver esta página em português",
   errors: {
@@ -40,6 +41,7 @@ const ptBR: Widen<typeof en> = {
   demoHint: "Veja questões de exemplo de Computação, Matemática e Física sem conta. Suas alterações ficam neste navegador.",
   localAccount: "Entrar com conta local de teste",
   localOnly: "Disponível só em localhost.",
+  privacy: "Privacidade",
   switchLanguage: "English",
   switchLanguageLabel: "View this page in English",
   errors: {

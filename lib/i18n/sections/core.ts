@@ -70,6 +70,7 @@ export const en = {
     reauthConfirm: "Sign in again",
     credit: "Built by Gustavo Abreu Dias",
     sourceCode: "Source code",
+    privacy: "Privacy",
   },
   theme: {
     toLight: "Use light theme",
@@ -226,6 +227,7 @@ export const ptBR: Widen<typeof en> = {
     reauthConfirm: "Entrar novamente",
     credit: "Desenvolvido por Gustavo Abreu Dias",
     sourceCode: "Código-fonte",
+    privacy: "Privacidade",
   },
   theme: {
     toLight: "Usar tema claro",

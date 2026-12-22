@@ -19,6 +19,11 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => null) as { country?: unknown; browser?: unknown } | null;
   if (!body || typeof body !== "object") return NextResponse.json({ error: "Registro de acesso inválido." }, { status: 400 });
   const browser = typeof body.browser === "string" ? body.browser.replace(/[\x00-\x1f\x7f]/g, "").slice(0, 60) || null : null;
-  await getD1().prepare("INSERT INTO access_log (country, browser) VALUES (?, ?)").bind(normalizeCountry(body.country), browser).run();
+  const db = getD1();
+  // Retention: only the last 12 months are kept (docs/privacy.md). One batch, so one D1 query.
+  await db.batch([
+    db.prepare("INSERT INTO access_log (country, browser) VALUES (?, ?)").bind(normalizeCountry(body.country), browser),
+    db.prepare("DELETE FROM access_log WHERE accessed_at < datetime('now', '-12 months')"),
+  ]);
   return NextResponse.json({ ok: true }, { status: 201 });
 }

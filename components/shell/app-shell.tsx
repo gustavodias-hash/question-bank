@@ -96,6 +96,7 @@ export function AppShell({ children, demoMode = false }: { children: React.React
           <p className="shell-credit">
             <a href={AUTHOR_URL} target="_blank" rel="noopener noreferrer" className="control-focus">{t.shell.credit}</a>
             <a href={SOURCE_URL} target="_blank" rel="noopener noreferrer" className="control-focus">{t.shell.sourceCode}</a>
+            <a href="/privacy" className="control-focus">{t.shell.privacy}</a>
           </p>
         </SidebarFooter>
       </Sidebar>

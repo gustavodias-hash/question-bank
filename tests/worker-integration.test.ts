@@ -1151,6 +1151,10 @@ test("the private Worker integrates D1, domain rules, batch and R2 without publi
     assert.deepEqual([entries[1].country,entries[1].browser],["BR","Chrome 21 · Windows"]);assert.match(entries[1].accessedAt,/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
     const columns=(await localDb.prepare("PRAGMA table_info(access_log)").all<{name:string}>()).results.map((column)=>column.name);
     assert.deepEqual(columns,["id","accessed_at","country","browser"]);
+    // Retention: each sign-in erases the records older than 12 months, and only those.
+    await localDb.prepare("INSERT INTO access_log (accessed_at, country) VALUES (datetime('now','-13 months'),'PT'),(datetime('now','-11 months'),'AR')").run();
+    assert.equal((await invoke("access-log","POST",{country:"BR"})).status,201);
+    assert.deepEqual((await localDb.prepare("SELECT country FROM access_log WHERE country IN ('PT','AR')").all<{country:string}>()).results.map((row)=>row.country),["AR"]);
     assert.equal((await invoke("access-log","POST")).status,400);
     assert.equal((await invoke("access-log","POST",{country:"BR"},false)).status,401);
     assert.equal((await invoke("access-log","DELETE")).status,404);

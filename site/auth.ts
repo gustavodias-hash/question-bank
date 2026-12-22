@@ -3,6 +3,8 @@ import { DEFAULT_LOCALE } from "../lib/i18n/default-locale.ts";
 import { loginMessages } from "../lib/i18n/login.ts";
 import { canonicalPathFor, legacyRedirectTarget } from "../lib/routes.ts";
 import { CSP_HEADER, NONCE_HEADER, contentSecurityPolicy, createNonce, withSecurityHeaders } from "./security-headers.ts";
+import { PAGE_THEME_CSS, escapeHtml } from "./page-theme.ts";
+import { PRIVACY_PATH, privacyPage } from "./privacy.ts";
 import { RETRY_AFTER_SECONDS, clientIp, withinLimit, type RateLimitEnv } from "./rate-limit.ts";
 // Google OAuth 2.0 (Authorization Code + PKCE) and signed session cookies for
 // the Site Worker. Pure Web Crypto: no Cloudflare or Next imports, so the
@@ -496,6 +498,11 @@ async function routeRequest(request: Request, env: AuthEnv, next: Next, deps: Au
     const legacy = legacyRedirectTarget(url);
     if (legacy) return redirect(legacy, [], 308);
   }
+  // Public on purpose: it says what is collected before anyone signs in. Only GET and HEAD.
+  if (url.pathname === PRIVACY_PATH && (request.method === "GET" || request.method === "HEAD")) {
+    const chosen = resolveLocale(url.searchParams.get("lang"));
+    return privacyPage(chosen ?? requestLocale(request), requestTheme(request), chosen ? [localeCookie(chosen, url.protocol === "https:")] : []);
+  }
   const identity = await verifiedSession(request, env, (deps.now ?? Date.now)());
   if (!identity) {
     if (url.pathname.startsWith("/api/") || (request.method !== "GET" && request.method !== "HEAD")) {
@@ -526,10 +533,6 @@ async function routeRequest(request: Request, env: AuthEnv, next: Next, deps: Au
 // -------------------------------------------------------------- login page
 
 
-function escapeHtml(value: string): string {
-  return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]!);
-}
-
 export function loginPage(url: URL, env: AuthEnv, error?: string, status = 200, cookies: string[] = [], locale: Locale = DEFAULT_LOCALE, theme: LoginTheme | null = null): Response {
   const text = loginMessages[locale];
   const returnTo = safeReturnTo(url.searchParams.get("return_to"));
@@ -551,13 +554,7 @@ export function loginPage(url: URL, env: AuthEnv, error?: string, status = 200, 
 <title>${escapeHtml(text.title)} · ${escapeHtml(text.appName)}</title>
 <link rel="icon" href="/favicon.svg">
 <style>
-/* Same values and self-hosted fonts as app/globals.css (Paper, Carbon & Slate). */
-@font-face{font-family:"Source Serif 4";font-style:normal;font-weight:400 600;font-display:swap;src:url("/fonts/source-serif-4-latin.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
-@font-face{font-family:"Source Serif 4";font-style:italic;font-weight:400 600;font-display:swap;src:url("/fonts/source-serif-4-italic-latin.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
-@font-face{font-family:"Source Sans 3";font-style:normal;font-weight:400 600;font-display:swap;src:url("/fonts/source-sans-3-latin.woff2") format("woff2");unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
-:root{color-scheme:light;--bg:#f7f6f2;--card:#ffffff;--text:#191a18;--muted:#5c5c56;--brand:#1c1e1c;--brand-text:#fafaf7;--accent:#2b455c;--line:#e2dfd7;--control:#7d7a71;--error-bg:#fcf0f0;--error:#a13232;--notice-bg:#ebeff2}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#111211;--card:#181a18;--text:#f0efea;--muted:#a0a098;--brand:#ecebe4;--brand-text:#151614;--accent:#88a8c4;--line:#2b2d29;--control:#7a7b73;--error-bg:#2b1717;--error:#e58080;--notice-bg:#1a232b}
-@media (prefers-color-scheme:dark){:root:not([data-theme]){color-scheme:dark;--bg:#111211;--card:#181a18;--text:#f0efea;--muted:#a0a098;--brand:#ecebe4;--brand-text:#151614;--accent:#88a8c4;--line:#2b2d29;--control:#7a7b73;--error-bg:#2b1717;--error:#e58080;--notice-bg:#1a232b}}
+${PAGE_THEME_CSS}
 *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg);color:var(--text);font:16px/1.5 "Source Sans 3",system-ui,-apple-system,"Segoe UI",sans-serif}
 main{width:100%;max-width:380px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:32px 28px}
 .mark{font:italic 600 28px/1 "Source Serif 4",Georgia,serif;color:var(--accent)}h1{font:600 26px/1.2 "Source Serif 4",Georgia,serif;margin:12px 0 4px;text-wrap:balance}p{margin:0 0 20px;color:var(--muted)}
@@ -567,7 +564,7 @@ form.demo{margin:12px 0 0}button.secondary{display:flex;align-items:center;justi
 a.secondary:hover,button.secondary:hover{border-color:var(--control)}
 a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.alert{border-radius:8px;padding:10px 12px;margin-bottom:20px;font-size:15px}
 .alert.error{background:var(--error-bg);color:var(--error)}.alert.notice{background:var(--notice-bg);color:var(--text)}.hint{margin:6px 0 0;font-size:13px;text-align:center}
-a.language{margin:16px auto 0;min-height:44px;width:max-content;font-weight:500;font-size:14px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
+.links{display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px;margin-top:16px}.links a{min-height:44px;padding:0 8px;font-weight:500;font-size:14px;color:var(--muted);text-decoration:underline;text-underline-offset:3px}
 </style>
 </head>
 <body>
@@ -580,7 +577,7 @@ ${message ? `<div class="alert ${isNotice ? "notice" : "error"}" role="${isNotic
 <form method="post" action="/auth/demo" class="demo"><button type="submit" class="secondary">${escapeHtml(text.demo)}</button></form>
 <p class="hint">${escapeHtml(text.demoHint)}</p>
 ${devLink}
-<a class="language" href="/auth/login?${escapeHtml(switchParams.toString())}" lang="${other}" hreflang="${other}" aria-label="${escapeHtml(text.switchLanguageLabel)}">${escapeHtml(text.switchLanguage)}</a>
+<div class="links"><a class="language" href="/auth/login?${escapeHtml(switchParams.toString())}" lang="${other}" hreflang="${other}" aria-label="${escapeHtml(text.switchLanguageLabel)}">${escapeHtml(text.switchLanguage)}</a><a href="${PRIVACY_PATH}">${escapeHtml(text.privacy)}</a></div>
 </main>
 </body>
 </html>`;
