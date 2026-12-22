@@ -1,4 +1,4 @@
-// Hourly check of the public pages (.github/workflows/monitor.yml).
+// Check of the public pages, scheduled by .github/workflows/monitor.yml.
 // usage: node scripts/monitor.mjs <site url>
 // Fails when an answer is not the expected one or when the p95 passes 1 s.
 // One demo sign-in per run (the limit is 5 per minute per IP) and about 50 requests in total.

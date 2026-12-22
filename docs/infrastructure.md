@@ -149,7 +149,7 @@ To restore into a **new, empty** database: `wrangler d1 execute <new database> -
 
 ## Monitoring
 
-- **Hourly check** (`.github/workflows/monitor.yml`, `scripts/monitor.mjs`): one demo sign-in and 45 page requests, about 1,100 requests a day out of the 100,000 of the Free plan. It fails, and GitHub sends an e-mail, when an answer is not the expected one or the p95 passes 1 s. GitHub turns the schedule off after 60 days without activity in the repository; turn it on again in the Actions tab.
+- **Scheduled check** (`.github/workflows/monitor.yml`, `scripts/monitor.mjs`): one demo sign-in and 45 page requests. The schedule asks for one run an hour, but GitHub decides when it runs, and it delays or skips many of them; `gh run list --workflow monitor.yml` shows the real ones. That makes at most 1,100 requests a day out of the 100,000 of the Free plan. It fails, and GitHub sends an e-mail, when an answer is not the expected one or the p95 passes 1 s. GitHub turns the schedule off after 60 days without activity in the repository; turn it on again in the Actions tab.
 - **Logs** (`observability` in both `wrangler.jsonc`): one line per request from `lib/request-log.ts`, with the route without identifiers, the method, the status, the duration and an id that joins the two Workers. Cloudflare's invocation logs are off and query strings are redacted, because they would store the visitor's IP and headers.
 - **Traces:** on in the API Worker, where they show the time of each D1 and R2 call; off in the Site, where they would store the visitor's city and browser.
 - Logs and traces share 0.5 GB a day on the Free plan and last 7 days. Nothing is exported to another service.

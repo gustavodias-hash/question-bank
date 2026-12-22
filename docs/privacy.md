@@ -35,7 +35,7 @@ An e-mail other than the owner's is compared in memory during the sign-in and di
 | Cloudflare | Hosting, D1, R2, rate limiting, logs. Data in Eastern North America (ENAM) | [Data processing addendum](https://www.cloudflare.com/cloudflare-customer-dpa/) |
 | Google | Confirms the owner's identity (OAuth, scopes `openid email`) | [Privacy policy](https://policies.google.com/privacy) |
 
-GitHub hosts the code and runs the hourly check of the public pages, without personal data.
+GitHub hosts the code and runs the scheduled check of the public pages, without personal data.
 
 ## Requests
 

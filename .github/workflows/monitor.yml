@@ -1,10 +1,11 @@
 name: Monitor
 
-# Measures the public pages in production every hour. GitHub e-mails the owner when a scheduled
-# run fails, and turns the schedule off after 60 days without activity in the repository.
+# Measures the public pages in production. The schedule asks for one run an hour, but GitHub decides
+# when it runs: it delays scheduled runs and skips many of them. It e-mails the owner when one fails,
+# and turns the schedule off after 60 days without activity in the repository.
 on:
   schedule:
-    # Not at minute 0, when GitHub delays or drops scheduled runs.
+    # Not at minute 0, when GitHub is busiest.
     - cron: "23 * * * *"
   workflow_dispatch:
 
