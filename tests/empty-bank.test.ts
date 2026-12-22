@@ -84,6 +84,31 @@ test("Bank: no question at all leads to import or create, without another reques
   assert.ok(!requests.includes("/api/questions?count=1"));
 });
 
+test("Practice: no question at all replaces the setup, with the count the page already makes; a search without results does not", async () => {
+  const { QuestionSolver } = load<typeof import("../components/practice/question-solver")>("components/practice/question-solver.tsx");
+  const counts = () => requests.filter((url) => new URL(url, "https://bank.test").searchParams.get("count") === "1");
+  const setup = () => env.document.querySelectorAll(".solver-configuration, .solver-start-bar").length;
+  await mount(QuestionSolver, withoutQuestions());
+  assert.match(text(), /Your bank has no questions yet/);
+  assert.deepEqual(links(), ["/import", "/questions/new"]);
+  assert.equal(setup(), 0);
+  assert.equal(counts().length, 1, "no request besides the page's own count");
+  await act(async () => { root!.unmount(); });
+
+  await mount(QuestionSolver, withoutAnswers());
+  assert.match(text(), /[1-9]\d* questions available/);
+  assert.deepEqual(links(), []);
+  const search = env.document.querySelector<HTMLInputElement>("#solver-question-search")!;
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(env.window.HTMLInputElement.prototype, "value")!.set!.call(search, "zzzz");
+    search.dispatchEvent(new env.window.Event("input", { bubbles: true }));
+  });
+  await settle(() => /0 questions available for the search/.test(text()));
+  assert.match(text(), /0 questions available for the search/);
+  assert.equal(setup(), 2, "the search stays on the screen to be changed");
+  assert.deepEqual(links(), []);
+});
+
 test("Dashboard: without questions it leads to import or create", async () => {
   await mount(load<typeof import("../components/dashboard/dashboard")>("components/dashboard/dashboard.tsx").Dashboard, withoutQuestions());
   assert.match(text(), /No active questions in the bank/);

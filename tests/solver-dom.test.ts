@@ -12,7 +12,7 @@ const query=(url:string)=>new URL(url,"https://fixture.test").searchParams;
 test("Practice: the counter uses the API total, and zero/invalid values disable the start",async()=>{
   await mountSolver({count:321}); assert.match(text(),/321 questões disponíveis/);
   await setInput('[aria-label="Quantidade de questões"]',"101");assert.equal(el<HTMLButtonElement>(".solver-start-bar > button").disabled,true);
-  await mountSolver({count:0});assert.match(text(),/0 questões disponíveis/);assert.equal(el<HTMLButtonElement>(".solver-start-bar > button").disabled,true);
+  await mountSolver({count:0,query:"review=1"});assert.match(text(),/0 questões disponíveis/);assert.equal(el<HTMLButtonElement>(".solver-start-bar > button").disabled,true);
 });
 
 test("Practice: hierarchical multi-selection removes incompatible children when subjects and topics change",async()=>{

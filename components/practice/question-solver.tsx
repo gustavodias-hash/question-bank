@@ -24,6 +24,7 @@ import { filterKeepingSelected, searchTerms } from "@/lib/settings-search";
 import { addMultiFilter } from "@/lib/catalog-selection";
 import { getMeta } from "@/lib/client-meta";
 import { MediaGallery } from "@/components/shared/media-gallery";
+import { EmptyBank } from "@/components/shared/empty-bank";
 import { QuestionDeleteDialog } from "@/components/shared/question-delete-dialog";
 import { ReadingSettings, useReadingPreferences } from "@/components/shared/reading-settings";
 import { readingCssVars } from "@/lib/reading-preferences";
@@ -367,13 +368,18 @@ export function QuestionSolver() {
   }
 
   if (!sessionStarted) {
+    const optionalFilters = Boolean([boardIds,organizationIds,contestIds,roleIds,difficultyIds,years].some((ids)=>ids.length) || reviewOnly || officialOnly || commentFilter!=="all" || attemptHistory!=="all");
+    const filtered = Boolean(requestedIds || questionSearch.trim() || disciplineMode==="custom" || topicIds.length || subtopicIds.length || optionalFilters);
+    const heading = <PageHeading
+      eyebrow={sessionType === "Estudo" ? S.eyebrowStudy : enumLabel(t, "sessionType", sessionType)}
+      title={sessionType === "Estudo" ? S.titleStudy : S.titleReview}
+      description={S.description}
+    />;
+    // Nothing available without any filter: there is nothing to set up yet.
+    if (available === 0 && !filtered && !error) return <div className="solver-setup">{heading}<EmptyBank /></div>;
     return (
       <div className="solver-setup">
-        <PageHeading
-          eyebrow={sessionType === "Estudo" ? S.eyebrowStudy : enumLabel(t, "sessionType", sessionType)}
-          title={sessionType === "Estudo" ? S.titleStudy : S.titleReview}
-          description={S.description}
-        />
+        {heading}
         {error ? <Alert variant="destructive" className="mb-6"><CircleAlert /><AlertTitle>{S.filtersUnavailable}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
         <section className="solver-configuration" aria-labelledby="solver-content-title">
           <header className="solver-section-heading">
@@ -405,7 +411,7 @@ export function QuestionSolver() {
           </div>
         </section>
         <details className="solver-optional">
-          <summary>{S.optional} <span>{boardIds.length || organizationIds.length || contestIds.length || roleIds.length || difficultyIds.length || years.length || reviewOnly || officialOnly || commentFilter!=="all" || attemptHistory!=="all" ? S.withFilters : S.optionalHint}</span></summary>
+          <summary>{S.optional} <span>{optionalFilters ? S.withFilters : S.optionalHint}</span></summary>
           <div className="solver-optional-content">
             <div className="solver-catalog-grid">
               <CatalogMultiFilter label={C.boards} items={catalog?.boards||[]} selected={boardIds} onChange={(ids)=>{setBoardIds(ids);setAvailable(null);}}/>
