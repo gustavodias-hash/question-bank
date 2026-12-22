@@ -3,6 +3,7 @@ import test, { after, afterEach } from "node:test";
 import { act } from "react";
 import { solverQuestion, longSolverQuestion, literalBase, literalStatement, literalComment, rolesCatalog } from "./fixtures/solver.ts";
 import { solverEnv, solverDocument as d, solverElement as el, mountSolver, closeSolver, checkLabel, clickText, answerOption, certainty, clickElement, keyElement, selectValue, setInput, readingPreferencesStore } from "./helpers/solver-dom.ts";
+import { assertBusy } from "./helpers/busy.ts";
 
 afterEach(closeSolver); after(()=>solverEnv.cleanup());
 const text=()=>d.querySelector("#test-root")!.textContent??"";
@@ -70,7 +71,7 @@ test("Practice: a selected option does not anticipate the answer key, comment or
 for(const [label,conf,result,tone] of [["B","Seguro","ACERTO","tone-success"],["B","Dúvida","ACERTO COM DÚVIDA","tone-warning"],["B","Chute","ACERTO POR CHUTE","tone-warning"],["A","Seguro","ERRO","tone-error"]]){
   test(`Practice: confirming ${result} preserves the payload and reveals the correction only afterwards`,async()=>{
     const h=await mountSolver({holdAnswer:true});await clickText("Iniciar questões");await answerOption(label);await certainty(conf);await clickText("Confirmar resposta");
-    assert.equal(d.querySelector(".solver-correction"),null);assert.equal(el<HTMLButtonElement>('.solver-question-actions button:last-child').disabled,true);
+    assert.equal(d.querySelector(".solver-correction"),null);assertBusy(el<HTMLButtonElement>('.solver-question-actions button:last-child'));
     const post=h.requests.find(r=>r.url==="/api/attempts")!;assert.deepEqual(JSON.parse(String(post.init?.body)),{questionId:401,selectedOption:label,confidence:conf,sessionType:"Estudo"});
     await h.releaseAnswer();assert.match(el(".solver-correction").textContent??"",new RegExp(`Resultado: ${result}`));assert.ok(el(".solver-correction").querySelector(`.${tone}`));
     assert.equal(d.querySelectorAll('.answer-option [role="radio"][disabled]').length,3);assert.equal(d.querySelector('[data-answer-state="correct"] .answer-marker')?.textContent,"B)");

@@ -4,6 +4,7 @@ import {act} from "react";
 import {historyRows,manyHistoryRows,worstHistoryRows,worstHistoryDisciplines} from "./fixtures/history.ts";
 import {historyEnv,historyDocument as d,mountHistory,closeHistory,el,click,button,key,select} from "./helpers/history-dom.ts";
 import {focusReturnsTo} from "./helpers/settle.ts";
+import { assertBusy } from "./helpers/busy.ts";
 afterEach(closeHistory);after(()=>historyEnv.cleanup());
 const row=(id=601)=>el(`[data-attempt-id="${id}"]`);
 const count=()=>d.querySelectorAll(".history-entry").length;
@@ -82,7 +83,7 @@ test("History: a pre-check with an error or zero does not open the confirmation"
  for(const options of [{preflightError:true},{preflightTotal:0}]){const api=await mountHistory(options);await button("Limpar todo o histórico");assert.equal(d.querySelector('[role="alertdialog"]'),null);assert.equal(api.mutations().length,0);assert.equal(api.notices.length,1);}
 });
 test("History: a pending DELETE does not remove optimistically and blocks confirm/cancel",async()=>{
- const api=await mountHistory({holdDelete:true});await button("Excluir",row());await button("Excluir 1");assert.equal(count(),3);for(const n of d.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button'))assert.ok(n.disabled);assert.equal(api.notices.length,0);await api.release("delete");assert.equal(count(),2);assert.equal(d.querySelector('[role="alertdialog"]'),null);
+ const api=await mountHistory({holdDelete:true});await button("Excluir",row());await button("Excluir 1");assert.equal(count(),3);const [cancel,confirm]=d.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button');assert.ok(cancel.disabled);assertBusy(confirm);assert.equal(api.requests.filter((r)=>r.method==="DELETE").length,1);assert.equal(api.notices.length,0);await api.release("delete");assert.equal(count(),2);assert.equal(d.querySelector('[role="alertdialog"]'),null);
 });
 test("History: a DELETE failure keeps the selection/confirmation and shows the original cause",async()=>{
  const api=await mountHistory({deleteError:"O Histórico mudou: 2 tentativa(s) correspondem agora à seleção."});await click(el("#history-select-601"));await button("Excluir selecionadas");await button("Excluir 1");assert.equal(count(),3);assert.ok(d.querySelector('[role="alertdialog"]'));assert.equal(el("#history-select-601").getAttribute("data-state"),"checked");assert.match(api.notices[0].text,/O Histórico mudou/);assert.equal(api.loads(),2);

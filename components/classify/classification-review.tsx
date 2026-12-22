@@ -19,6 +19,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { firstById, useFocusAfter } from "@/hooks/use-focus-after";
 
 type ReviewQuestion = {
   id: number;
@@ -52,6 +53,7 @@ export function ClassificationReview() {
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
   const dataLocale = useDataLocale();
+  const focusAfter = useFocusAfter(!working);
 
   useEffect(() => {
     let active = true;
@@ -75,7 +77,7 @@ export function ClassificationReview() {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, [dataLocale]);
 
-  async function patch(body: Record<string, unknown>, success: string) {
+  async function patch(body: Record<string, unknown>, success: string, focusNext?: () => HTMLElement | null) {
     setWorking(true);
     setError("");
     try {
@@ -88,6 +90,7 @@ export function ClassificationReview() {
       if (!response.ok) throw new Error(payload.error || K.updateFailed);
       setQuestions(payload.questions ?? []);
       setSelected([]);
+      if (focusNext) focusAfter(focusNext);
       toast.success(success.replace("{n}", String(payload.updated ?? selected.length)));
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : K.updateFailed);
@@ -113,6 +116,7 @@ export function ClassificationReview() {
         setDisciplineId(String(payload.discipline.id));
       }
       setNewDiscipline("");
+      focusAfter(() => firstById("new-discipline"));
       invalidateMeta();
       toast.success(K.created);
     } catch (reason) {
@@ -123,6 +127,13 @@ export function ClassificationReview() {
   }
 
   const { shown, pager } = useListPage(questions, 50);
+
+  // A saved question leaves the queue: go to the same button of the next one, or to the title.
+  function afterQuestion(id: number) {
+    const next = shown[shown.findIndex((question) => question.id === id) + 1]?.id;
+    return () => firstById(next ? `classification-save-${next}` : null, "classification-queue-title");
+  }
+  const queueTitle = () => firstById("classification-queue-title");
 
   function toggle(id: number, checked: boolean) {
     setSelected((current) => checked ? [...new Set([...current, id])] : current.filter((value) => value !== id));
@@ -135,7 +146,7 @@ export function ClassificationReview() {
       <PageHeading
         title={K.title}
         description={K.description}
-        actions={<Button variant="outline" disabled={working} onClick={() => patch({ action: "reclassify-automatic" }, K.reclassified)}>{working ? <Loader2 className="animate-spin" /> : <RefreshCw />} {K.reclassify}</Button>}
+        actions={<Button variant="outline" busy={working} onClick={() => patch({ action: "reclassify-automatic" }, K.reclassified)}>{working ? <Loader2 className="animate-spin" /> : <RefreshCw />} {K.reclassify}</Button>}
       />
       {error ? <Alert variant="destructive" className="classification-error" id="classification-error"><AlertTriangle /><AlertTitle>{K.actionFailed}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
       {working ? <p role="status" className="classification-working">{K.waiting}</p> : null}
@@ -151,8 +162,8 @@ export function ClassificationReview() {
                 <Field label={K.confidence} htmlFor="classification-batch-confidence"><Select value={confidence} onValueChange={setConfidence}><SelectTrigger id="classification-batch-confidence"><SelectValue /></SelectTrigger><SelectContent data-classification-select="">{CLASSIFICATION_CONFIDENCES.map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "level", item)}</SelectItem>)}</SelectContent></Select></Field>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Button disabled={working || !selected.length} onClick={() => patch({ action: "confirm", ids: selected }, K.confirmed)}><Check /> {K.confirm(selected.length)}</Button>
-                <Button variant="secondary" disabled={working || !selected.length || !disciplineId} onClick={() => patch({ action: "batch-apply", ids: selected, disciplineId: Number(disciplineId), topicName, subtopic, classificationConfidence: confidence }, K.applied)}><Save /> {K.apply}</Button>
+                <Button disabled={!selected.length} busy={working} onClick={() => patch({ action: "confirm", ids: selected }, K.confirmed, queueTitle)}><Check /> {K.confirm(selected.length)}</Button>
+                <Button variant="secondary" disabled={!selected.length || !disciplineId} busy={working} onClick={() => patch({ action: "batch-apply", ids: selected, disciplineId: Number(disciplineId), topicName, subtopic, classificationConfidence: confidence }, K.applied, queueTitle)}><Save /> {K.apply}</Button>
               </div>
       </section>
       <details className="classification-catalog">
@@ -161,15 +172,15 @@ export function ClassificationReview() {
             <form onSubmit={createDiscipline} className="space-y-3">
               <Label htmlFor="new-discipline">{K.newSubject}</Label>
               <Input id="new-discipline" value={newDiscipline} onChange={(event) => setNewDiscipline(event.target.value)} placeholder={K.newSubjectPlaceholder} />
-              <Button type="submit" variant="outline" disabled={working || newDiscipline.trim().length < 2}><Plus /> {K.addSubject}</Button>
+              <Button type="submit" variant="outline" disabled={newDiscipline.trim().length < 2} busy={working}><Plus /> {K.addSubject}</Button>
             </form>
             <ul className="classification-disciplines" aria-label={K.availableSubjects}>{disciplines.map((item) => <li key={item.id}>{item.name}</li>)}</ul>
       </details>
       <section className="classification-queue" aria-labelledby="classification-queue-title">
-        <header className="classification-section-heading"><h2 id="classification-queue-title">{K.queue}</h2>
+        <header className="classification-section-heading"><h2 id="classification-queue-title" tabIndex={-1}>{K.queue}</h2>
           {!error ? <p>{K.queueHint(questions.length)}</p> : null}
         </header>
-          {shown.map((question) => <QuestionClassification key={question.id} question={question} disciplines={disciplines} selected={selected.includes(question.id)} disabled={working} onSelect={(checked) => toggle(question.id, checked)} onSave={(values) => patch({ action: "update-one", ids: [question.id], ...values }, K.classified(question.id))} />)}
+          {shown.map((question) => <QuestionClassification key={question.id} question={question} disciplines={disciplines} selected={selected.includes(question.id)} busy={working} onSelect={(checked) => toggle(question.id, checked)} onSave={(values) => patch({ action: "update-one", ids: [question.id], ...values }, K.classified(question.id), afterQuestion(question.id))} />)}
         <ListPager {...pager} />
         {!questions.length && !error ? <div className="classification-empty"><p>{K.emptyTitle}</p><p>{K.emptyHint}</p></div> : null}
       </section>
@@ -177,7 +188,7 @@ export function ClassificationReview() {
   );
 }
 
-function QuestionClassification({ question, disciplines, selected, disabled, onSelect, onSave }: { question: ReviewQuestion; disciplines: Discipline[]; selected: boolean; disabled: boolean; onSelect: (checked: boolean) => void; onSave: (values: Record<string, unknown>) => void }) {
+function QuestionClassification({ question, disciplines, selected, busy, onSelect, onSave }: { question: ReviewQuestion; disciplines: Discipline[]; selected: boolean; busy: boolean; onSelect: (checked: boolean) => void; onSave: (values: Record<string, unknown>) => void }) {
   const [disciplineId, setDisciplineId] = useState(String(question.disciplineId));
   const [topicName, setTopicName] = useState(question.topicName || "");
   const [subtopic, setSubtopic] = useState(question.subtopic || "");
@@ -209,7 +220,7 @@ function QuestionClassification({ question, disciplines, selected, disabled, onS
           <Field label={K.subtopic} htmlFor={`classification-${question.id}-subtopic`}><Input id={`classification-${question.id}-subtopic`} value={subtopic} onChange={(event) => setSubtopic(event.target.value)} /></Field>
           <Field label={K.confidence} htmlFor={`classification-${question.id}-confidence`}><Select value={confidence} onValueChange={setConfidence}><SelectTrigger id={`classification-${question.id}-confidence`}><SelectValue /></SelectTrigger><SelectContent data-classification-select="">{CLASSIFICATION_CONFIDENCES.map((item) => <SelectItem key={item} value={item}>{enumLabel(t, "level", item)}</SelectItem>)}</SelectContent></Select></Field>
         </div>
-        <div className="flex justify-end"><Button size="sm" variant="outline" disabled={disabled} onClick={() => onSave({ disciplineId: Number(disciplineId), topicName, subtopic, classificationConfidence: confidence })}><Save /> {K.save}</Button></div>
+        <div className="flex justify-end"><Button id={`classification-save-${question.id}`} size="sm" variant="outline" busy={busy} onClick={() => onSave({ disciplineId: Number(disciplineId), topicName, subtopic, classificationConfidence: confidence })}><Save /> {K.save}</Button></div>
       </section>
     </article>
   );

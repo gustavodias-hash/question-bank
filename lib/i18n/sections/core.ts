@@ -83,8 +83,9 @@ export const en = {
     label: "Language",
     english: "English",
     portuguese: "Português",
-    switchTo: (name: string) => `Switch language to ${name}`,
-    current: (name: string) => `Language: ${name}`,
+    // Both start with the visible text of the button (WCAG 2.5.3).
+    switchTo: (code: string, name: string) => `${code}: switch language to ${name}`,
+    current: (code: string, name: string) => `${code}: current language, ${name}`,
     notSaved: "Language changed for this session only: your browser blocked saving the preference.",
   },
   common: {
@@ -213,7 +214,7 @@ export const ptBR: Widen<typeof en> = {
     signOutLabel: "Sair da conta",
     demoBanner: "Workspace de demonstração — questões de exemplo de Computação, Matemática e Física. Suas alterações ficam salvas apenas neste navegador.",
     exitDemo: "Sair do demo",
-    exitDemoLabel: "Sair do modo demo e voltar à tela de entrada",
+    exitDemoLabel: "Sair do demo e voltar à tela de entrada",
     resetDemo: "Restaurar demo",
     resetDemoLabel: "Restaurar demo: voltar aos dados de exemplo iniciais",
     resetDemoTitle: "Restaurar o workspace de demonstração?",
@@ -240,8 +241,8 @@ export const ptBR: Widen<typeof en> = {
     label: "Idioma",
     english: "English",
     portuguese: "Português",
-    switchTo: (name) => `Mudar o idioma para ${name}`,
-    current: (name) => `Idioma: ${name}`,
+    switchTo: (code, name) => `${code}: mudar o idioma para ${name}`,
+    current: (code, name) => `${code}: idioma atual, ${name}`,
     notSaved: "Idioma alterado só nesta sessão: o navegador bloqueou a gravação da preferência.",
   },
   common: {

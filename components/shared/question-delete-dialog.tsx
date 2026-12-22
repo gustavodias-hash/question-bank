@@ -63,12 +63,12 @@ function DeleteQuestionDialog({ questionId, onClose, onDeleted }: { questionId: 
         <AlertDialogTitle>{finalStep ? d.titleFinal(questionId) : d.title(questionId)}</AlertDialogTitle>
         <AlertDialogDescription>{finalStep ? d.descriptionFinal : busy && !impact ? d.checking : impact?.dependencies.length ? d.review : d.noHistory}</AlertDialogDescription>
       </AlertDialogHeader>
-      {impact ? <blockquote className="question-delete-excerpt max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-[var(--border)] bg-muted px-3 py-2 text-sm">{excerpt}</blockquote> : null}
+      {impact ? <blockquote className="question-delete-excerpt whitespace-pre-wrap break-words rounded-md border border-[var(--border)] bg-muted px-3 py-2 text-sm">{excerpt}</blockquote> : null}
       {impact && !finalStep ? <p className="question-delete-warning rounded-md border border-[var(--warning-border)] bg-[var(--warning-bg)] px-3 py-2 text-sm text-[var(--warning)]" role="note">{d.warning}{impact.dependencies.length ? d.warningMore : ""}</p> : null}
-      {!finalStep && impact?.dependencies.length ? <ul className="max-h-56 space-y-2 overflow-y-auto text-sm">{impact.dependencies.map((entry) => <li key={entry.label} className="rounded-lg border p-2"><strong>{entry.count} {entry.label.toLowerCase()}</strong><span className="block text-muted-foreground">{entry.consequence}</span></li>)}</ul> : null}
+      {!finalStep && impact?.dependencies.length ? <ul className="space-y-2 text-sm">{impact.dependencies.map((entry) => <li key={entry.label} className="rounded-lg border p-2"><strong>{entry.count} {entry.label.toLowerCase()}</strong><span className="block text-muted-foreground">{entry.consequence}</span></li>)}</ul> : null}
       <AlertDialogFooter>
         <AlertDialogCancel disabled={busy}>{t.common.cancel}</AlertDialogCancel>
-        <AlertDialogAction disabled={busy || !impact} onClick={(event) => { event.preventDefault(); if (impact?.requiresPermanent && !finalStep) setFinalStep(true); else void remove(); }} className="bg-[var(--error)] text-[var(--error-bg)] hover:bg-[var(--error)]/90">{impact?.requiresPermanent && !finalStep ? d.continue : d.deletePermanently}</AlertDialogAction>
+        <AlertDialogAction disabled={!impact} busy={busy} onClick={(event) => { event.preventDefault(); if (impact?.requiresPermanent && !finalStep) setFinalStep(true); else void remove(); }} className="bg-[var(--error)] text-[var(--error-bg)] hover:bg-[var(--error)]/90">{impact?.requiresPermanent && !finalStep ? d.continue : d.deletePermanently}</AlertDialogAction>
       </AlertDialogFooter>
     </AlertDialogContent>
   </AlertDialog>;

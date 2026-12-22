@@ -40,6 +40,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { Discipline, ReviewItem, Topic } from "@/lib/types";
+import { firstById, useFocusAfter } from "@/hooks/use-focus-after";
 
 type Meta = { disciplines: Discipline[]; topics: Topic[] };
 
@@ -100,6 +101,7 @@ export function ErrorNotebook() {
   const error = listError || catalogError;
   // Text filters wait for a pause in typing; selects are one choice and load at once.
   const typing = useRef(false);
+  const focusAfter = useFocusAfter();
 
   const language = useQuestionLanguageFilter();
   const dataLocale = useDataLocale();
@@ -171,7 +173,15 @@ export function ErrorNotebook() {
     }));
   }
 
+  function clearFilters() {
+    setFilters(initialFilters);
+    // Both buttons that call this go away or turn off with the filters.
+    document.getElementById("notebook-filters")?.focus();
+  }
+
   async function unmark(questionId: number) {
+    const next = shown.slice(shown.findIndex((item) => item.id === questionId) + 1).find((item) => item.manualMarked);
+    focusAfter(() => firstById(next && `notebook-unmark-${next.id}`, "page-title"));
     // Optimistic: the mark leaves the screen at once and comes back if the server refuses.
     const setMarked = (manualMarked: boolean) => setItems((current) => current.map((item) => item.id === questionId ? { ...item, manualMarked } : item));
     setMarked(false);
@@ -227,7 +237,7 @@ export function ErrorNotebook() {
 
       <div className="mt-6 empty:hidden"><QuestionLanguageFilter filter={language} /></div>
       <details className="my-6 border-y py-1">
-        <summary className="control-focus min-h-11 cursor-pointer content-center text-sm font-semibold">{N.filters}{activeFilters ? <span className="ml-2 font-normal text-muted-foreground">{N.activeFilters(activeFilters)}</span> : null}</summary>
+        <summary id="notebook-filters" className="control-focus min-h-11 cursor-pointer content-center text-sm font-semibold">{N.filters}{activeFilters ? <span className="ml-2 font-normal text-muted-foreground">{N.activeFilters(activeFilters)}</span> : null}</summary>
         <div className="grid gap-4 pt-2 pb-5 sm:grid-cols-2 xl:grid-cols-4">
           <FilterSelect label={N.subject} value={filters.disciplineId} onChange={(value) => updateFilter("disciplineId", value)} options={[{ value: "all", label: N.allFemale }, ...meta.disciplines.map((item) => ({ value: String(item.id), label: item.name }))]} />
           <FilterSelect label={N.topic} value={filters.topicId} onChange={(value) => updateFilter("topicId", value)} options={[{ value: "all", label: N.allMale }, ...topics.map((item) => ({ value: String(item.id), label: item.name }))]} />
@@ -238,7 +248,7 @@ export function ErrorNotebook() {
           <FilterSelect label={N.period} value={filters.period} onChange={(value) => updateFilter("period", value)} options={[{ value: "all", label: N.general }, { value: "today", label: N.today }, { value: "7d", label: N.days7 }, { value: "30d", label: N.days30 }]} />
           <FilterSelect label={N.reason} value={filters.reason} onChange={(value) => updateFilter("reason", value)} options={["all", "Erro", "Dúvida", "Chute", "Manual"].map((value) => ({ value, label: value === "all" ? N.allMale : N.reasons[value] ?? value }))} />
           <FilterSelect label={N.progress} value={filters.status} onChange={(value) => updateFilter("status", value)} options={["all", "Em revisão", "Melhorando", "Dominada"].map((value) => ({ value, label: value === "all" ? N.allFemale : enumLabel(t, "reviewStatus", value) }))} />
-          <div className="flex items-end"><Button variant="outline" className="w-full" disabled={!activeFilters} onClick={() => setFilters(initialFilters)}><RotateCcw /> {N.clearFilters}</Button></div>
+          <div className="flex items-end"><Button variant="outline" className="w-full" disabled={!activeFilters} onClick={clearFilters}><RotateCcw /> {N.clearFilters}</Button></div>
         </div>
       </details>
 
@@ -256,7 +266,7 @@ export function ErrorNotebook() {
                   <TableCell data-label={N.colLastAttempt} className="text-sm"><p>{formatDate(item.lastAttemptAt)}</p><p className="text-xs text-muted-foreground">{item.lastResult ? enumLabel(t, "result", item.lastResult) : N.manualOnly}</p><p className="mt-1 text-xs text-muted-foreground">{N.reviewed(formatDate(item.lastReviewedAt))}</p></TableCell>
                   <TableCell data-label={N.colHistory} className="text-xs tabular-nums">{N.attempts(item.attemptCount)}<br />{N.counts(item.errorCount, item.doubtCount, item.guessCount)}</TableCell>
                   <TableCell data-label={N.colState}><div className="flex flex-col items-start gap-1"><Badge variant="outline" className={statusTone(item.reviewStatus)}>{enumLabel(t, "reviewStatus", item.reviewStatus)}</Badge><Badge variant="outline" className={priorityTone(item.priorityLevel)}>{N.priority(enumLabel(t, "level", item.priorityLevel), item.priorityScore)}</Badge></div></TableCell>
-                  <TableCell data-col="action" data-label={N.colAction} className="text-right">{item.manualMarked ? <Button size="sm" variant="ghost" onClick={() => unmark(item.id)}><StarOff /> {N.unmark}</Button> : <span className="text-xs text-muted-foreground">{N.automatic}</span>}</TableCell>
+                  <TableCell data-col="action" data-label={N.colAction} className="text-right">{item.manualMarked ? <Button id={`notebook-unmark-${item.id}`} size="sm" variant="ghost" onClick={() => unmark(item.id)}><StarOff /> {N.unmark}</Button> : <span className="text-xs text-muted-foreground">{N.automatic}</span>}</TableCell>
                 </TableRow>
               ))}</TableBody>
             </Table>
@@ -264,7 +274,7 @@ export function ErrorNotebook() {
           <div className="border-t px-4 empty:hidden"><ListPager {...pager} /></div>
         </Card>
       ) : emptyBank ? <EmptyBank /> : (
-        <section className="border-y py-6"><h2 className="font-semibold">{N.emptyTitle}</h2><p className="mt-1 text-sm text-muted-foreground">{N.emptyHint}</p><div className="mt-4 flex flex-wrap gap-2"><SeeAllLanguages filter={language} />{activeFilters ? <Button variant="outline" onClick={() => setFilters(initialFilters)}><RotateCcw /> {N.clearFilters}</Button> : <Button asChild variant="outline"><a href="/practice">{t.titles.practice}</a></Button>}</div></section>
+        <section className="border-y py-6"><h2 className="font-semibold">{N.emptyTitle}</h2><p className="mt-1 text-sm text-muted-foreground">{N.emptyHint}</p><div className="mt-4 flex flex-wrap gap-2"><SeeAllLanguages filter={language} />{activeFilters ? <Button variant="outline" onClick={clearFilters}><RotateCcw /> {N.clearFilters}</Button> : <Button asChild variant="outline"><a href="/practice">{t.titles.practice}</a></Button>}</div></section>
       )}
     </>
   );

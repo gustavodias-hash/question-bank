@@ -4,7 +4,8 @@ import * as React from "react"
 import { AlertDialog as AlertDialogPrimitive } from "radix-ui"
 
 import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
+import { Button, busyProps } from "@/components/ui/button"
+import { useDialogFocus } from "@/components/ui/use-dialog-focus"
 
 function AlertDialog({
   ...props
@@ -47,10 +48,13 @@ function AlertDialogOverlay({
 function AlertDialogContent({
   className,
   size = "default",
+  onOpenAutoFocus,
+  onCloseAutoFocus,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Content> & {
   size?: "default" | "sm"
 }) {
+  const focus = useDialogFocus({ onOpenAutoFocus, onCloseAutoFocus })
   return (
     <AlertDialogPortal>
       <AlertDialogOverlay />
@@ -61,6 +65,7 @@ function AlertDialogContent({
           "group/alert-dialog-content fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-lg border bg-popover text-popover-foreground p-6 shadow-[var(--elevation-dialog)] data-[size=sm]:max-w-xs data-[size=default]:sm:max-w-lg",
           className
         )}
+        {...focus}
         {...props}
       />
     </AlertDialogPortal>
@@ -148,15 +153,18 @@ function AlertDialogAction({
   className,
   variant = "default",
   size = "default",
+  busy,
+  onClick,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Action> &
-  Pick<React.ComponentProps<typeof Button>, "variant" | "size">) {
+  Pick<React.ComponentProps<typeof Button>, "variant" | "size" | "busy">) {
   return (
     <Button variant={variant} size={size} asChild>
       <AlertDialogPrimitive.Action
         data-slot="alert-dialog-action"
         className={cn(className)}
         {...props}
+        {...busyProps(busy, onClick)}
       />
     </Button>
   )

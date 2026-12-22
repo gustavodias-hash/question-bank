@@ -49,6 +49,7 @@ import {
 } from "@/components/ui/select";
 import type { Discipline, ManagedEntity, MetaCatalog, Question, Topic } from "@/lib/types";
 import { StudyText } from "@/components/shared/study-text";
+import { useFocusAfter } from "@/hooks/use-focus-after";
 
 type AnswerResult = {
   attempt: {
@@ -133,6 +134,9 @@ export function QuestionSolver() {
   const questionRequest = useRef<AbortController | null>(null);
   const dataLocale = useDataLocale();
   useEffect(() => () => questionRequest.current?.abort(), []);
+  // What had the focus leaves with the previous question: continue from the start of what comes.
+  const focusAfter = useFocusAfter(!loading);
+  const focusLanding = () => focusAfter(() => document.querySelector<HTMLElement>("[data-solver-landing]"));
   function newQuestionRequest() {
     questionRequest.current?.abort();
     return (questionRequest.current = new AbortController()).signal;
@@ -332,6 +336,7 @@ export function QuestionSolver() {
   }
 
   async function nextQuestion() {
+    focusLanding();
     const nextSeen = seenIds;
     if (nextSeen.length >= total) {
       setFinished(true);
@@ -342,6 +347,7 @@ export function QuestionSolver() {
   }
 
   async function questionDeleted(id: number) {
+    focusLanding();
     setDeletingId(null);
     window.dispatchEvent(new Event("bank-meta-changed"));
     // The deleted question's attempt was deleted too: it leaves the score and the total.
@@ -357,6 +363,8 @@ export function QuestionSolver() {
     if (viewMode === "continuous") {
       const remaining = continuousQuestions.filter((item) => item.id !== id);
       setContinuousQuestions(remaining);
+      const next = continuousQuestions[continuousQuestions.findIndex((item) => item.id === id) + 1]?.id;
+      if (next) focusAfter(() => document.getElementById(`questao-${next}`));
       if (!remaining.length && (continuousDone || remainingTotal === 0)) setFinished(true);
       return;
     }
@@ -366,6 +374,7 @@ export function QuestionSolver() {
   }
 
   function reset() {
+    focusAfter(() => document.getElementById("page-title"));
     questionRequest.current?.abort();
     setLoading(false);
     setSessionStarted(false);
@@ -394,7 +403,7 @@ export function QuestionSolver() {
     return (
       <div className="solver-setup">
         {heading}
-        {error ? <Alert variant="destructive" className="mb-6"><CircleAlert /><AlertTitle>{S.filtersUnavailable}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
+        {error ? <Alert data-solver-landing="" tabIndex={-1} variant="destructive" className="mb-6"><CircleAlert /><AlertTitle>{S.filtersUnavailable}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
         <section className="solver-configuration" aria-labelledby="solver-content-title">
           <header className="solver-section-heading">
             <h2 id="solver-content-title">{S.content}</h2>
@@ -486,7 +495,7 @@ export function QuestionSolver() {
         </section>
           <div className="solver-start-bar">
             <span role="status" aria-live="polite" className="text-sm text-muted-foreground">{available===null?S.chooseFilters:S.available(available,searchingQuestions)}{available!==null&&Number(quantity)>available?<span className="block text-[var(--warning)]">{S.lower} <Button size="sm" variant="link" onClick={()=>setQuantity(String(available))}>{S.applyCount(available)}</Button></span>:null}{available===0&&languageShown?<SeeAllLanguages filter={language} variant="link" size="sm" className="ml-1"/>:null}</span>
-            <Button size="lg" className="ml-auto" onClick={startSession} disabled={Boolean(error) || loading || !Number.isSafeInteger(Number(quantity)) || Number(quantity)<1 || Number(quantity)>100 || (!requestedIds&&(available===null || (disciplineMode==="custom"&&!disciplineIds.length) || Number(quantity)>available)) || available===0}>
+            <Button size="lg" className="ml-auto" onClick={() => { focusLanding(); void startSession(); }} busy={loading} disabled={Boolean(error) || !Number.isSafeInteger(Number(quantity)) || Number(quantity)<1 || Number(quantity)>100 || (!requestedIds&&(available===null || (disciplineMode==="custom"&&!disciplineIds.length) || Number(quantity)>available)) || available===0}>
               {S.start} <ArrowRight />
             </Button>
           </div>
@@ -520,18 +529,18 @@ export function QuestionSolver() {
       </div>
 
       {viewMode==="continuous" ? <div className="space-y-6">
-        {error?<Alert variant="destructive"><CircleAlert/><AlertTitle>{S.cannotContinue}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>:null}
+        {error?<Alert data-solver-landing="" tabIndex={-1} variant="destructive"><CircleAlert/><AlertTitle>{S.cannotContinue}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>:null}
         {continuousQuestions.map((item,index)=><ContinuousStudyCard key={item.id} question={item} index={index} sessionType={sessionType} onDelete={()=>setDeletingId(item.id)} onAnswered={(isCorrect)=>{
           setSeenIds((ids)=>ids.includes(item.id)?ids:[...ids,item.id]);
           outcomes.current.set(item.id,isCorrect);
           if(isCorrect)setCorrect((value)=>value+1);else setWrong((value)=>value+1);
         }}/>) }
         {!continuousDone && continuousQuestions.length<total?<div ref={sentinel} className="py-5 text-center text-sm text-muted-foreground">{loading?S.loadingMore:S.scrollMore}</div>:null}
-        {continuousQuestions.length ? <Button variant="outline" onClick={()=>setFinished(true)}>{S.endStudy}</Button> : loading?<SolverLoading />:null}
+        {continuousQuestions.length ? <Button variant="outline" onClick={()=>{focusLanding();setFinished(true);}}>{S.endStudy}</Button> : loading?<SolverLoading />:null}
       </div> : loading && !question ? <SolverLoading /> : error ? (
-        <Alert variant="destructive"><CircleAlert /><AlertTitle>{S.cannotContinue}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>
+        <Alert data-solver-landing="" tabIndex={-1} variant="destructive"><CircleAlert /><AlertTitle>{S.cannotContinue}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>
       ) : question ? (
-        <Card className="solver-question study-sheet">
+        <Card data-solver-landing="" role="group" aria-label={S.questionOf(Math.min(answered + (result ? 0 : 1), total), total)} tabIndex={-1} className="solver-question study-sheet control-focus">
           <CardHeader className="solver-question-meta"><SolverMetadata question={question} /><SolverQuestionTools questionId={question.id} onDelete={() => setDeletingId(question.id)} /></CardHeader>
           <CardContent className="solver-question-content space-y-6">
             {question.baseTextContent ? (
@@ -588,8 +597,8 @@ export function QuestionSolver() {
           <CardFooter className="solver-question-actions">
             {!result ? (
               <>
-                <Button variant="ghost" onClick={() => submitAnswer(true)} disabled={loading}>{S.leaveBlank}</Button>
-                <Button onClick={() => submitAnswer(false)} disabled={loading || !selectedOption}>{S.confirm}</Button>
+                <Button variant="ghost" onClick={() => submitAnswer(true)} busy={loading}>{S.leaveBlank}</Button>
+                <Button onClick={() => submitAnswer(false)} disabled={!selectedOption} busy={loading}>{S.confirm}</Button>
               </>
             ) : (
               <Button className="ml-auto" onClick={nextQuestion}>{S.nextQuestion} <ArrowRight /></Button>
@@ -630,7 +639,7 @@ function ContinuousStudyCard({question,index,sessionType,onAnswered,onDelete}:{q
     }catch(reason){toast.error(reason instanceof Error?reason.message:S.answerFailed);}
     finally{savingGate.current=false;setSaving(false);}
   }
-  return <Card className="solver-question study-sheet" id={`questao-${question.id}`}>
+  return <Card data-solver-landing="" role="group" aria-label={S.position(index + 1)} tabIndex={-1} className="solver-question study-sheet control-focus" id={`questao-${question.id}`}>
     <CardHeader className="solver-question-meta"><SolverMetadata question={question} index={index} /><SolverQuestionTools questionId={question.id} onDelete={onDelete} /></CardHeader>
     <CardContent className="solver-question-content space-y-6">
       {question.baseTextContent?<section className="study-base"><h2 className="mb-3 text-sm font-semibold">{question.baseTextTitle?<span lang={question.language}>{question.baseTextTitle}</span>:S.passage}</h2><StudyText className="study-prose" text={question.baseTextContent} lang={question.language} /><MediaGallery images={question.baseTextImages} label={S.passageImages} lang={question.language}/></section>:null}
@@ -648,7 +657,7 @@ function ContinuousStudyCard({question,index,sessionType,onAnswered,onDelete}:{q
       </RadioGroup>
       {result?<Correction result={result} lang={question.language}/>:<div className="border-t pt-5"><Label className="mb-3 block">{S.howSure}</Label><RadioGroup aria-label={S.confidence} value={confidence} onValueChange={setConfidence} className="solver-confidence confidence-options">{ANSWER_CONFIDENCES.map((value)=><label key={value} className={`flex gap-3 rounded-xl border p-3 ${confidence===value?"border-primary bg-secondary":"bg-card"}`}><RadioGroupItem value={value}/><span>{enumLabel(t, "confidence", value)}</span></label>)}</RadioGroup></div>}
     </CardContent>
-    {!result?<CardFooter className="solver-question-actions"><Button variant="ghost" disabled={saving} onClick={()=>answer(true)}>{S.leaveBlank}</Button><Button disabled={saving||!selectedOption} onClick={()=>answer(false)}>{S.confirm}</Button></CardFooter>:null}
+    {!result?<CardFooter className="solver-question-actions"><Button variant="ghost" busy={saving} onClick={()=>answer(true)}>{S.leaveBlank}</Button><Button disabled={!selectedOption} busy={saving} onClick={()=>answer(false)}>{S.confirm}</Button></CardFooter>:null}
   </Card>;
 }
 
@@ -698,7 +707,7 @@ function SessionFinished({ answered, correct, onReset }: { answered: number; cor
     <Card className="solver-finished mx-auto max-w-2xl text-center shadow-none">
       <CardContent className="flex flex-col items-center py-12">
         <span className="grid size-16 place-items-center rounded-lg bg-secondary text-secondary-foreground"><Flag className="size-8" /></span>
-        <h1 className="mt-5 text-2xl font-bold">{S.finished}</h1>
+        <h1 data-solver-landing="" tabIndex={-1} className="mt-5 text-2xl font-bold">{S.finished}</h1>
         <p className="mt-2 text-muted-foreground">{S.finishedHint}</p>
         <div className="mt-8 grid w-full grid-cols-3 divide-x rounded-lg border bg-muted/25 py-5">
           <div><strong className="block text-2xl">{answered}</strong><span className="text-xs text-muted-foreground">{S.answered}</span></div>

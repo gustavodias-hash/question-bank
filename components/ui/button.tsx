@@ -38,15 +38,26 @@ const buttonVariants = cva(
   }
 )
 
+/**
+ * A button whose action is running: it ignores clicks but keeps the focus, which the browser takes
+ * from a `disabled` one. Use `disabled` for what is not available, and this for what is under way.
+ */
+function busyProps(busy: boolean | undefined, onClick: React.MouseEventHandler<HTMLButtonElement> | undefined) {
+  return busy ? { "aria-disabled": true, onClick: (event: React.MouseEvent) => event.preventDefault() } : { onClick }
+}
+
 function Button({
   className,
   variant = "default",
   size = "default",
   asChild = false,
+  busy,
+  onClick,
   ...props
 }: React.ComponentProps<"button"> &
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean
+    busy?: boolean
   }) {
   const Comp = asChild ? Slot.Root : "button"
 
@@ -58,8 +69,9 @@ function Button({
       data-size={size}
       className={cn(buttonVariants({ variant, size, className }))}
       {...props}
+      {...busyProps(busy, onClick)}
     />
   )
 }
 
-export { Button, buttonVariants }
+export { Button, busyProps, buttonVariants }

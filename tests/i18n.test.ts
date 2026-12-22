@@ -151,7 +151,7 @@ test("i18n: the sidebar EN / PT switch changes the locale of the whole screen", 
   clearCookie();
   await mountSettings({ locale: "en", shell: true });
   assert.equal(sidebarButton("EN").getAttribute("aria-pressed"), "true");
-  assert.equal(sidebarButton("PT").getAttribute("aria-label"), "Switch language to Português");
+  assert.equal(sidebarButton("PT").getAttribute("aria-label"), "PT: switch language to Português");
   assert.ok(d.querySelector('a[href="/practice"]')?.textContent?.includes("Practice"));
   await press(sidebarButton("PT"));
   assert.equal(sidebarButton("PT").getAttribute("aria-pressed"), "true");

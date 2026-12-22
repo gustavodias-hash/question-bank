@@ -60,13 +60,13 @@ export function EntityEditDialog({ entity, entities, busy, error, onCancel, onSa
   }
 
   return <AlertDialog open onOpenChange={(open) => { if (!open && !busy) onCancel(); }}>
-    <AlertDialogContent data-settings-dialog="" onEscapeKeyDown={keepEscapeForSearch}>
+    <AlertDialogContent data-settings-dialog="" onEscapeKeyDown={keepEscapeForSearch} onOpenAutoFocus={(event) => { event.preventDefault(); document.getElementById("settings-edit-name")?.focus(); }}>
       <AlertDialogHeader>
         <AlertDialogTitle>{E.title(entity.name)}</AlertDialogTitle>
         <AlertDialogDescription>{E.description}</AlertDialogDescription>
       </AlertDialogHeader>
       <form className="settings-edit-form" onSubmit={(event) => { event.preventDefault(); submit(); }}>
-        <div><Label htmlFor="settings-edit-name">{E.name}</Label><Input id="settings-edit-name" value={name} onChange={(event) => setName(event.target.value)} disabled={busy} autoFocus aria-invalid={!validName} />{!validName ? <p className="settings-edit-hint">{E.nameHint}</p> : null}</div>
+        <div><Label htmlFor="settings-edit-name">{E.name}</Label><Input id="settings-edit-name" value={name} onChange={(event) => setName(event.target.value)} disabled={busy} aria-invalid={!validName} />{!validName ? <p className="settings-edit-hint">{E.nameHint}</p> : null}</div>
         {entity.kind === "topic" || entity.kind === "subtopic" ? <div><Label htmlFor="settings-edit-discipline">{E.subject}</Label><SearchableSelect id="settings-edit-discipline" label={t.catalog.subjectNoun} value={disciplineId} items={disciplines} placeholder={E.selectSubject} disabled={busy} itemLabel={(entry) => `${entry.name}${entry.active ? "" : E.inactiveSubject}`} triggerProps={{ "aria-label": E.subjectOf(kindLabel) }} contentProps={{ "data-settings-select": "" }} onChange={(value) => { setDisciplineId(value); setTopicId(""); }} /></div> : null}
         {entity.kind === "subtopic" ? <div><Label htmlFor="settings-edit-topic">{E.topic}</Label><SearchableSelect key={`topic-${disciplineId}`} id="settings-edit-topic" label={t.catalog.topicNoun} value={topicId} items={topics} placeholder={E.selectTopic} disabled={busy || !disciplineId} itemLabel={(entry) => `${entry.name}${entry.active ? "" : E.inactiveTopic}`} triggerProps={{ "aria-label": E.subtopicTopic }} contentProps={{ "data-settings-select": "" }} onChange={setTopicId} />{disciplineId && !topics.length ? <p className="settings-edit-hint">{E.noActiveTopics}</p> : null}</div> : null}
         <div><Label htmlFor="settings-edit-status">{E.status}</Label><Select value={active ? "active" : "inactive"} onValueChange={(value) => setActive(value === "active")} disabled={busy}><SelectTrigger id="settings-edit-status" aria-label={E.statusLabel}><SelectValue /></SelectTrigger><SelectContent data-settings-select=""><SelectItem value="active">{E.active}</SelectItem><SelectItem value="inactive">{E.inactive}</SelectItem></SelectContent></Select></div>
@@ -75,7 +75,7 @@ export function EntityEditDialog({ entity, entities, busy, error, onCancel, onSa
           ? E.moveTopic(entity.relatedCount)
           : E.moveSubtopic(entity.relatedCount)}</p> : null}
         {error ? <Alert variant="destructive" role="alert"><AlertDescription>{error}</AlertDescription></Alert> : null}
-        <AlertDialogFooter className="flex-wrap"><AlertDialogCancel type="button" disabled={busy}>{E.cancel}</AlertDialogCancel><Button type="submit" disabled={!canSave}>{busy ? E.saving : E.save}</Button></AlertDialogFooter>
+        <AlertDialogFooter className="flex-wrap"><AlertDialogCancel type="button" disabled={busy}>{E.cancel}</AlertDialogCancel><Button type="submit" busy={busy} disabled={!busy && !canSave}>{busy ? E.saving : E.save}</Button></AlertDialogFooter>
       </form>
     </AlertDialogContent>
   </AlertDialog>;

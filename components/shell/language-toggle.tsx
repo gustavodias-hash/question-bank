@@ -17,7 +17,7 @@ export function LanguageToggle() {
       {OPTIONS.map((option) => {
         const active = option.locale === locale;
         return <button key={option.locale} type="button" className="shell-language-option control-focus" aria-pressed={active}
-          aria-label={active ? t.language.current(names[option.locale]) : t.language.switchTo(names[option.locale])}
+          aria-label={active ? t.language.current(option.short, names[option.locale]) : t.language.switchTo(option.short, names[option.locale])}
           title={names[option.locale]} lang={option.locale}
           onClick={() => { if (!active && !setLocale(option.locale)) toast.warning(t.language.notSaved); }}>
           {option.short}

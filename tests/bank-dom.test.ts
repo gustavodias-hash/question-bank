@@ -5,6 +5,7 @@ import {bankQuestion,longBankQuestion} from './fixtures/bank.ts';
 import {rolesCatalog} from './fixtures/solver.ts';
 import {literalBase,literalStatement,literalComment} from './fixtures/solver.ts';
 import {bankEnv,bankDocument as d,el,mountBank,closeBank,button,click,key,select,input,submit,check,rowSelect} from './helpers/bank-dom.ts';
+import { assertBusy } from "./helpers/busy.ts";
 afterEach(closeBank);after(()=>bankEnv.cleanup());
 const text=()=>d.querySelector('#test-root')!.textContent??'';
 const params=(url:string)=>new URL(url,'https://fixture.test').searchParams;
@@ -57,7 +58,7 @@ test('Bank: deletion without history does not become permanent, and canceling do
  const h=await mountBank();await click(el('[aria-label="Excluir questão 401"]'));assert.match(el('[role=alertdialog]').textContent??'',/Nenhum relacionamento histórico/);await button('Cancelar');assert.equal(mutations(h).length,0);await click(el('[aria-label="Excluir questão 401"]'));await button('Excluir permanentemente');assert.equal(mutations(h)[0].url,'/api/questions/401');
 });
 test('Bank: a pending deletion does not announce success, and an error keeps the dialog for a retry',async()=>{
- const opts={holdDelete:true,deleteError:true};const h=await mountBank(opts);await click(el('[aria-label="Excluir questão 401"]'));await button('Excluir permanentemente');assert.equal(el<HTMLButtonElement>('[data-bank-deletion] button:last-child').disabled,true);await button('Excluir permanentemente');assert.equal(mutations(h).length,1);assert.equal(h.notices.length,0);await h.release('delete');assert.match(h.notices.join(),/Falha local ao excluir/);assert.ok(d.querySelector('[role=alertdialog]'));await button('Cancelar');assert.equal(d.querySelector('[data-slot=alert-dialog-overlay]'),null);
+ const opts={holdDelete:true,deleteError:true};const h=await mountBank(opts);await click(el('[aria-label="Excluir questão 401"]'));await button('Excluir permanentemente');assertBusy(el<HTMLButtonElement>('[data-bank-deletion] button:last-child'));await button('Excluir permanentemente');assert.equal(mutations(h).length,1);assert.equal(h.notices.length,0);await h.release('delete');assert.match(h.notices.join(),/Falha local ao excluir/);assert.ok(d.querySelector('[role=alertdialog]'));await button('Cancelar');assert.equal(d.querySelector('[data-slot=alert-dialog-overlay]'),null);
 });
 test('Bank: a lower total after deletion returns to the previous valid page',async()=>{
  const h=await mountBank({count:26});await button('Próxima');await click(el('[aria-label="Excluir questão 426"]'));await button('Excluir permanentemente');assert.equal(params(h.lists().at(-1)!.url).get('page'),'1');assert.equal(d.querySelectorAll('tbody tr').length,25);

@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import type { Discipline, MediaAsset, MetaCatalog, Question, QuestionOption } from "@/lib/types";
+import { firstById, useFocusAfter } from "@/hooks/use-focus-after";
 
 type FormState = {
   statement: string;
@@ -133,6 +134,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
   const [existingBaseImages, setExistingBaseImages] = useState<MediaAsset[]>([]);
   const [loadedBaseId, setLoadedBaseId] = useState<number | null>(null);
   const [error, setError] = useState("");
+  const focusAfter = useFocusAfter();
   const [creating,setCreating]=useState<"discipline"|"topic"|"subtopic"|"board"|"organization"|"contest"|"role"|null>(null);
   const [entityName,setEntityName]=useState("");
   const [entityBusy,setEntityBusy]=useState(false);
@@ -274,6 +276,8 @@ export function QuestionForm({ editId }: { editId?: number }) {
   }
 
   function removeOption(index: number) {
+    // The next option takes this letter; without one, or with the minimum left, go to the title.
+    focusAfter(() => firstById(`qf-remove-option-${index}`, "qf-options-title"));
     setForm((current) => {
       const next = removeQuestionOption(current.options, index, current.answerKey);
       return { ...current, ...next, answerKey: next.answerKey || "" };
@@ -334,8 +338,8 @@ export function QuestionForm({ editId }: { editId?: number }) {
         description={Q.description}
         actions={
           <>
-            {editId ? <Button type="button" variant="outline" className="qf-delete" disabled={saving} onClick={()=>setDeleting(editId)}><Trash2 /> {Q.deleteQuestion}</Button> : null}
-            <Button type="submit" disabled={saving}>
+            {editId ? <Button type="button" variant="outline" className="qf-delete" busy={saving} onClick={()=>setDeleting(editId)}><Trash2 /> {Q.deleteQuestion}</Button> : null}
+            <Button type="submit" busy={saving}>
               <Save /> {saving ? Q.saving : editId ? Q.saveChanges : Q.saveQuestion}
             </Button>
           </>
@@ -490,7 +494,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
 <section className="qf-section qf-response" aria-labelledby="qf-response-title">
         <header className="qf-section-heading"><h2 id="qf-response-title">{Q.response}</h2></header>              <div>
                 <div className="qf-options-heading">
-                  <p>{Q.optionsContent} <span aria-hidden="true">*</span></p>
+                  <p id="qf-options-title" tabIndex={-1}>{Q.optionsContent} <span aria-hidden="true">*</span></p>
                   <span className="qf-hint">{Q.optionsCount(form.options.length)}</span>
                 </div>
                 <div className="space-y-3">
@@ -512,6 +516,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
                         type="button"
                         variant="ghost"
                         size="icon"
+                        id={`qf-remove-option-${index}`}
                         aria-label={Q.removeOption(option.label)}
                         disabled={form.options.length <= 2}
                         onClick={() => removeOption(index)}
@@ -603,7 +608,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
 </div>
       </section>
       <div className="qf-save-bar">
-        <Button type="submit" size="lg" disabled={saving}>
+        <Button type="submit" size="lg" busy={saving}>
           <Save /> {saving ? Q.saving : editId ? Q.saveChanges : Q.saveQuestion}
         </Button>
       </div>
@@ -612,7 +617,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
         <AlertDialogContent data-question-form-dialog="" className="min-w-0 max-w-lg"><AlertDialogHeader><AlertDialogTitle>{Q.createTitle(creating==="topic"?C.topic:creating==="subtopic"?C.subtopic:creating==="board"?C.board:creating==="organization"?C.organization:creating==="contest"?C.contest:creating==="role"?C.role:C.subject)}</AlertDialogTitle><AlertDialogDescription>{creating==="topic"?Q.inSubject(disciplines.find((entry)=>String(entry.id)===form.disciplineId)?.name||Q.noSubject):creating==="subtopic"?`${disciplines.find((entry)=>String(entry.id)===form.disciplineId)?.name||""} → ${topics.find((entry)=>String(entry.id)===form.topicId)?.name||""}`:Q.newEntryHint}</AlertDialogDescription></AlertDialogHeader>
           <Label htmlFor="new-entity-name">{Q.name}</Label><Input id="new-entity-name" value={entityName} onChange={(event)=>setEntityName(event.target.value)} onKeyDown={(event)=>{if(event.key==="Enter"){event.preventDefault();void createEntity();}}}/>
           {entityError?<p role="alert" className="text-sm text-destructive">{entityError}</p>:null}
-          <AlertDialogFooter><AlertDialogCancel disabled={entityBusy}>{Q.cancel}</AlertDialogCancel><Button type="button" disabled={entityBusy||entityName.trim().length<2} onClick={()=>void createEntity()}>{entityBusy?Q.creating:Q.createAndSelect}</Button></AlertDialogFooter>
+          <AlertDialogFooter><AlertDialogCancel disabled={entityBusy}>{Q.cancel}</AlertDialogCancel><Button type="button" disabled={entityName.trim().length<2} busy={entityBusy} onClick={()=>void createEntity()}>{entityBusy?Q.creating:Q.createAndSelect}</Button></AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </form>

@@ -57,6 +57,7 @@ import {
 import type { Discipline, ManagedEntity, MetaCatalog, Question, Topic } from "@/lib/types";
 import { StudyText } from "@/components/shared/study-text";
 import { apiFetch } from "@/lib/api-fetch";
+import { firstById, useFocusAfter } from "@/hooks/use-focus-after";
 
 export function QuestionBank() {
   const { t, locale } = useI18n();
@@ -90,6 +91,8 @@ export function QuestionBank() {
   const error = listError || catalogError;
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [detail, setDetail] = useState<Question | null>(null);
+  const searchField = useRef<HTMLInputElement>(null);
+  const focusAfter = useFocusAfter(!loading);
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [page, setPage] = useState(1);
   const [total, setTotal] = useState(0);
@@ -165,6 +168,7 @@ export function QuestionBank() {
   const filtered = Boolean(search || languages || [disciplineIds,topicIds,subtopicIds,boardIds,organizationIds,contestIds,roleIds,difficultyIds,years].some((ids)=>ids.length) || status !== "all" || commentFilter !== "all");
 
   function clearFilters() {
+    searchField.current?.focus();
     setSearch(""); setSearchInput(""); setDisciplineIds([]);setTopicIds([]);setSubtopicIds([]);setBoardIds([]);setOrganizationIds([]);setContestIds([]);setRoleIds([]);setDifficultyIds([]);setYears([]);setStatus("all"); setCommentFilter("all"); language.choose("all"); setPage(1);
   }
 
@@ -208,7 +212,9 @@ export function QuestionBank() {
 
   // Close the detail (if open) and open the delete dialog, which asks the server for the impact.
   function inspectDeletion(id:number){ setDetail(null); setDeleteId(id); }
-  async function questionDeleted(){
+  async function questionDeleted(id:number){
+    const next=questions[questions.findIndex((item)=>item.id===id)+1]?.id;
+    focusAfter(()=>firstById(`bank-delete-${next}`,"page-title"));
     setDeleteId(null);
     window.dispatchEvent(new Event("bank-meta-changed"));await load();
   }
@@ -276,6 +282,7 @@ export function QuestionBank() {
             <div className="bank-search-field relative min-w-0">
               <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
+                ref={searchField}
                 aria-label={B.searchLabel}
                 className="pl-9"
                 placeholder={B.searchPlaceholder}
@@ -371,7 +378,7 @@ export function QuestionBank() {
                         <Button variant="ghost" size="icon" aria-label={B.view(question.id)} onClick={() => showDetail(question.id)}><Eye /></Button>
                         <Button variant="ghost" size="icon" aria-label={B.edit(question.id)} asChild><a href={`/questions/${question.id}/edit`}><Pencil /></a></Button>
                         <Button variant="ghost" size="icon" aria-label={B.duplicate(question.id)} onClick={() => duplicateQuestion(question.id)}><Copy /></Button>
-                        <Button variant="ghost" size="icon" aria-label={B.remove(question.id)} onClick={() => void inspectDeletion(question.id)}><Trash2 className="text-destructive" /></Button>
+                        <Button id={`bank-delete-${question.id}`} variant="ghost" size="icon" aria-label={B.remove(question.id)} onClick={() => void inspectDeletion(question.id)}><Trash2 className="text-destructive" /></Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -396,10 +403,11 @@ export function QuestionBank() {
 
       {!error && total>25 ? <div className="bank-pagination"><p className="text-sm text-muted-foreground">{B.pageInfo(page, Math.ceil(total/25), total)}</p><div className="flex gap-2"><Button variant="outline" disabled={page<=1} onClick={()=>setPage((value)=>Math.max(1,value-1))}>{B.previous}</Button><Button variant="outline" disabled={page>=Math.ceil(total/25)} onClick={()=>setPage((value)=>value+1)}>{B.next}</Button></div></div>:null}
 
-      <QuestionDeleteDialog questionId={deleteId} onClose={()=>setDeleteId(null)} onDeleted={questionDeleted} />
+      <QuestionDeleteDialog questionId={deleteId} onClose={()=>setDeleteId(null)} onDeleted={({id})=>questionDeleted(id)} />
 
       <Sheet open={detail !== null} onOpenChange={(open) => !open && setDetail(null)}>
-        <SheetContent data-bank-detail="" className="bank-detail">
+        {/* The first control may be below a long question: start from the top of the panel. */}
+        <SheetContent data-bank-detail="" className="bank-detail outline-none" onOpenAutoFocus={(event)=>{event.preventDefault();(event.currentTarget as HTMLElement).focus();}}>
           {detail ? <QuestionDetail question={detail} markLanguage={language.shown} onDelete={()=>inspectDeletion(detail.id)} /> : null}
         </SheetContent>
       </Sheet>

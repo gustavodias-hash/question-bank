@@ -48,7 +48,7 @@ export function AppShell({ children, demoMode = false }: { children: React.React
       <a href="#conteudo" className="skip-link">{t.shell.skipToContent}</a>
       <Sidebar collapsible="icon" className="shell-sidebar">
         <SidebarHeader className="shell-sidebar-header">
-          <a href="/" className="shell-brand control-focus" aria-label={t.app.home} title={t.app.home}>
+          <a href="/" className="shell-brand control-focus" title={t.app.home}>
             <span className="shell-brand-mark" aria-hidden="true">bq</span>
             <span className="shell-brand-name">{t.app.name}</span>
           </a>

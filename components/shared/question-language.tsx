@@ -72,7 +72,12 @@ export function QuestionLanguageFilter({ filter }: { filter: QuestionLanguageFil
 export function SeeAllLanguages({ filter, variant = "outline", size, className }: { filter: QuestionLanguageFilterState; variant?: "outline" | "link"; size?: "sm"; className?: string }) {
   const { t } = useI18n();
   if (!filter.query) return null;
-  return <Button type="button" variant={variant} size={size} className={className} onClick={() => filter.choose("all")}>{t.questionLanguage.seeAll}</Button>;
+  function showAll() {
+    filter.choose("all");
+    // This button goes away with the choice: the focus goes to the same choice in the filter.
+    document.querySelector<HTMLElement>("[data-question-language-filter] input[value=all]")?.focus();
+  }
+  return <Button type="button" variant={variant} size={size} className={className} onClick={showAll}>{t.questionLanguage.seeAll}</Button>;
 }
 
 /** Discreet PT / EN mark of one question; the full name is for screen readers. */

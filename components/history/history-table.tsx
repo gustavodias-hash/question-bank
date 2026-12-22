@@ -26,6 +26,7 @@ import { EmptyBank, useEmptyBank } from "@/components/shared/empty-bank";
 import { QuestionLanguageFilter, QuestionLanguageMark, SeeAllLanguages, useQuestionLanguageFilter } from "@/components/shared/question-language";
 import type { Attempt, Discipline } from "@/lib/types";
 import { apiFetch } from "@/lib/api-fetch";
+import { firstById, useFocusAfter } from "@/hooks/use-focus-after";
 
 const resultStyles: Record<string, string> = {
   ACERTO: "tone-success",
@@ -57,10 +58,14 @@ export function HistoryTable() {
   const language = useQuestionLanguageFilter(() => { setLoading(true); setError(""); setPage(0); setSelectedIds([]); });
   const filtered = discipline !== "all" || result !== "all" || Boolean(language.query);
   const emptyBank = useEmptyBank(!loading && !error && !attempts.length && !filtered);
+  const focusAfter = useFocusAfter(!loading && emptyBank !== null);
 
   useEffect(() => {
     getMeta()
-      .then((payload) => setDisciplines(payload.disciplines || []));
+      .then((payload) => setDisciplines(payload.disciplines || []))
+      // The list still works: only the filter by subject stays without its options.
+      .catch((reason) => toast.error(reason instanceof Error && reason.message ? reason.message : t.notebook.filtersFailed));
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, [dataLocale]);
 
   useEffect(() => {
@@ -98,6 +103,8 @@ export function HistoryTable() {
       const payload=await response.json() as {error?:string;message?:string};
       if(!response.ok)throw new Error(payload.error||H.deleteFailed);
       toast.success(payload.message||H.updated);
+      const next=pending.ids?.length===1?attempts[attempts.findIndex((attempt)=>attempt.id===pending.ids![0])+1]?.id:undefined;
+      focusAfter(()=>firstById(`history-delete-${next}`,"history-records-title"));
       setSelectedIds([]);setPending(null);setLoading(true);setError("");setRevision((value)=>value+1);
       window.dispatchEvent(new Event("bank-study-changed"));
     }catch(reason){toast.error(reason instanceof Error?reason.message:H.deleteFailed);setLoading(true);setRevision((value)=>value+1);}
@@ -146,7 +153,7 @@ export function HistoryTable() {
       </section>:null}
 
       <section className="history-records" aria-labelledby="history-records-title" aria-busy={loading}>
-        <header className="history-section-heading"><h2 id="history-records-title">{H.records}</h2><p>{H.recordsHint}</p></header>
+        <header className="history-section-heading"><h2 id="history-records-title" tabIndex={-1}>{H.records}</h2><p>{H.recordsHint}</p></header>
         {loading || emptyBank === null ? <div className="history-loading"><p role="status">{H.loading}</p><Skeleton className="history-loading-placeholder" aria-hidden="true" /></div> : error ? (
           <div className="history-error" role="alert"><h3>{H.errorTitle}</h3><p>{error}</p></div>
         ) : attempts.length ? (
@@ -159,7 +166,7 @@ export function HistoryTable() {
                     <label className="history-checkbox-target" htmlFor={`history-select-${attempt.id}`}><Checkbox id={`history-select-${attempt.id}`} aria-label={H.selectAttempt(attempt.id)} checked={selectedIds.includes(attempt.id)} onCheckedChange={(checked)=>setSelectedIds((current)=>checked?[...current,attempt.id]:current.filter((id)=>id!==attempt.id))}/><span id={`history-attempt-${attempt.id}`}>{H.attempt(attempt.id)}</span></label>
                     <time dateTime={attempt.answeredAt}>{when(attempt.answeredAt)}</time>
                     <span className="history-origin">{attempt.sessionType?enumLabel(t, "sessionType", attempt.sessionType):H.unknownType}{attempt.simulationId!=null?<span>{H.mockExam(attempt.simulationId)}</span>:null}</span>
-                    <Button variant="ghost" size="sm" className="history-delete-entry" aria-label={H.deleteAttempt(attempt.id)} onClick={()=>setPending({mode:"selected",ids:[attempt.id],count:1})}><Trash2 /> {H.delete}</Button>
+                    <Button id={`history-delete-${attempt.id}`} variant="ghost" size="sm" className="history-delete-entry" aria-label={H.deleteAttempt(attempt.id)} onClick={()=>setPending({mode:"selected",ids:[attempt.id],count:1})}><Trash2 /> {H.delete}</Button>
                   </header>
                   <div className="history-entry-body">
                     <div className="history-question">
@@ -182,7 +189,7 @@ export function HistoryTable() {
         )}
       </section>
       {!loading&&!error&&total > 100 ? <nav className="history-pagination" aria-label={H.pages}><Button variant="outline" disabled={page === 0} onClick={() => { setLoading(true); setPage((value) => Math.max(0, value - 1)); }}>{H.previous}</Button><span>{H.page(page + 1, Math.ceil(total / 100))}</span><Button variant="outline" disabled={(page + 1) * 100 >= total} onClick={() => { setLoading(true); setPage((value) => value + 1); }}>{H.next}</Button></nav> : null}
-      <AlertDialog open={!!pending} onOpenChange={(open)=>{if(!open&&!deleting)setPending(null);}}><AlertDialogContent data-history-dialog=""><AlertDialogHeader><AlertDialogTitle>{H.confirmTitle(pending?.count ?? 0)}</AlertDialogTitle><AlertDialogDescription>{H.confirmBody}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={deleting}>{H.cancel}</AlertDialogCancel><AlertDialogAction disabled={deleting} onClick={(event)=>{event.preventDefault();void removePending();}} className="bg-[var(--error)] text-[var(--error-bg)]">{H.confirm(pending?.count ?? 0)}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+      <AlertDialog open={!!pending} onOpenChange={(open)=>{if(!open&&!deleting)setPending(null);}}><AlertDialogContent data-history-dialog=""><AlertDialogHeader><AlertDialogTitle>{H.confirmTitle(pending?.count ?? 0)}</AlertDialogTitle><AlertDialogDescription>{H.confirmBody}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={deleting}>{H.cancel}</AlertDialogCancel><AlertDialogAction busy={deleting} onClick={(event)=>{event.preventDefault();void removePending();}} className="bg-[var(--error)] text-[var(--error-bg)]">{H.confirm(pending?.count ?? 0)}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     </div>
   );
 }

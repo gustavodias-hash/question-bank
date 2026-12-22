@@ -20,6 +20,7 @@ import { useI18n } from "@/components/providers/i18n-provider";
 import { matchesSearch, searchHaystack, searchTerms } from "@/lib/settings-search";
 import { StudyText } from "@/components/shared/study-text";
 import { apiFetch } from "@/lib/api-fetch";
+import { firstById, useFocusAfter } from "@/hooks/use-focus-after";
 
 type BaseTextSummary={id:number;title:string|null;questionCount:number;imageCount?:number};
 type BaseTextDetail=BaseTextSummary&{content:string;images?:MediaAsset[]};
@@ -41,6 +42,7 @@ export function BaseTextSettings({query="",onClearQuery}:{query?:string;onClearQ
   const [busy,setBusy]=useState(false);
   const saving=useRef(false);
   const [error,setError]=useState("");
+  const focusAfter=useFocusAfter(!loading);
   const [editing,setEditing]=useState<EditDraft|null>(null);
   const [confirmContent,setConfirmContent]=useState(false);
   const [viewing,setViewing]=useState<BaseTextDetail|null>(null);
@@ -134,6 +136,7 @@ export function BaseTextSettings({query="",onClearQuery}:{query?:string;onClearQ
       setItems((current)=>current.map((item)=>item.id===original.id?{...item,title:payload.title??title}:item));
       setSearchIndex((current)=>current.map((item)=>item.id===original.id?{...item,title:payload.title??title,content:payload.content??item.content}:item));
       setViewing({ ...original,title:payload.title??title,content:payload.content??content,images:editImages??original.images });
+      focusAfter(()=>firstById(`base-text-edit-${original.id}`));
       setEditing(null);setConfirmContent(false);setEditImages(null);
       toast.success(T.updated);
       window.dispatchEvent(new Event("bank-base-texts-changed"));
@@ -157,6 +160,8 @@ export function BaseTextSettings({query="",onClearQuery}:{query?:string;onClearQ
       if(!response.ok)throw new Error(payload.error||T.deleteFailed);
       const remaining=items.filter((item)=>item.id!==target.id);
       setItems(remaining);
+      const next=results[results.findIndex((item)=>item.id===target.id)+1]?.id;
+      focusAfter(()=>firstById(`base-text-delete-${next}`,"base-texts-title"));
       setSearchIndex((current)=>current.filter((item)=>item.id!==target.id));
       setTotal((current)=>Math.max(0,current-1));
       if(!remaining.length&&page>1)setPage(page-1);
@@ -169,7 +174,7 @@ export function BaseTextSettings({query="",onClearQuery}:{query?:string;onClearQ
     finally{deleting.current=false;setBusy(false);}
   }
 
-  return <Card><CardHeader><CardTitle className="text-lg">{T.heading}</CardTitle></CardHeader><CardContent className="space-y-3">
+  return <Card><CardHeader><CardTitle id="base-texts-title" tabIndex={-1} className="text-lg">{T.heading}</CardTitle></CardHeader><CardContent className="space-y-3">
     <p className="text-sm text-muted-foreground">{T.intro}</p>
     {error?<Alert variant="destructive"><AlertDescription>{error} {!editing?<Button size="sm" variant="ghost" onClick={()=>void load()}>{T.refresh}</Button>:null}</AlertDescription></Alert>:null}
     {searching&&indexState==="loading"?<p role="status" className="text-xs text-muted-foreground">{T.indexLoading}</p>:null}
@@ -178,16 +183,16 @@ export function BaseTextSettings({query="",onClearQuery}:{query?:string;onClearQ
     {loading?<Skeleton className="h-28 w-full"/>:results.length?results.map((item)=><div key={item.id} className="rounded-xl border p-4">
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <div className="min-w-0 flex-1"><strong className="block break-words">{item.title||T.untitled} <span className="font-normal text-muted-foreground">#{item.id}</span></strong><p className="mt-1 text-xs text-muted-foreground">{T.linked(item.questionCount)}{item.imageCount?T.images(item.imageCount):""}</p></div>
-        <Button size="sm" variant="outline" disabled={busy||opening!==null||editing!==null} onClick={()=>void view(item.id)}><Eye/> {viewing?.id===item.id?T.hideContent:T.viewContent}</Button>
-        <Button size="sm" variant="outline" disabled={busy||opening!==null||editing!==null} onClick={()=>void edit(item.id)}><Pencil/> {T.edit}</Button>
-        <Button size="sm" variant="ghost" className="settings-danger" aria-label={T.deleteLabel(item.title||T.untitled,item.id)} disabled={busy||opening!==null||editing!==null} onClick={()=>{setDeleteError("");setDeleteTarget(item);}}><Trash2 aria-hidden="true"/> {T.delete}</Button>
+        <Button size="sm" variant="outline" disabled={editing!==null} busy={busy||opening!==null} onClick={()=>void view(item.id)}><Eye/> {viewing?.id===item.id?T.hideContent:T.viewContent}</Button>
+        <Button id={`base-text-edit-${item.id}`} size="sm" variant="outline" disabled={editing!==null} busy={busy||opening!==null} onClick={()=>void edit(item.id)}><Pencil/> {T.edit}</Button>
+        <Button id={`base-text-delete-${item.id}`} size="sm" variant="ghost" className="settings-danger" aria-label={T.deleteLabel(item.title||T.untitled,item.id)} disabled={editing!==null} busy={busy||opening!==null} onClick={()=>{setDeleteError("");setDeleteTarget(item);}}><Trash2 aria-hidden="true"/> {T.delete}</Button>
       </div>
       {editing?.original.id===item.id?<div className="mt-4 space-y-4 border-t pt-4">
         <div className="space-y-2"><Label htmlFor={`base-title-${item.id}`}>{T.title}</Label><Input id={`base-title-${item.id}`} value={editing.title} onChange={(event)=>{setEditing((current)=>current?{...current,title:event.target.value}:null);setConfirmContent(false);}} disabled={busy} autoFocus /></div>
         <div className="space-y-2"><Label htmlFor={`base-content-${item.id}`}>{T.content}</Label><Textarea id={`base-content-${item.id}`} value={editing.content} onChange={(event)=>{setEditing((current)=>current?{...current,content:event.target.value}:null);setConfirmContent(false);}} disabled={busy} className="min-h-72 max-h-[70vh] resize-y overflow-y-auto whitespace-pre-wrap break-words font-mono text-sm leading-relaxed" /></div>
         <MediaEditor owner="baseText" id={item.id} initialImages={editing.original.images} onImagesChange={(images)=>imagesChanged(item.id,images)} />
         <p className="text-xs text-muted-foreground">{T.imagesHint}{editing.content!==editing.original.content||editing.title.trim()!==(editing.original.title||"")?T.unsaved:""}{T.linkedHint(editing.original.questionCount)}</p>
-        {confirmContent?<div role="group" aria-label={T.confirmGroup} className="space-y-3 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-4 text-sm"><p>{T.confirmContent(editing.original.questionCount)}</p><div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy} onClick={()=>void save()}>{busy?T.saving:T.saveChanges}</Button><Button size="sm" variant="outline" disabled={busy} onClick={()=>setConfirmContent(false)}>{T.cancelConfirm}</Button></div></div>:<div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy||(!editing.title.trim()&&!!editing.original.title)||(!editing.content.trim()&&editing.content!==editing.original.content)||(editing.title.trim()===(editing.original.title||"")&&editing.content===editing.original.content)} onClick={()=>void save()}>{T.save}</Button><Button size="sm" variant="ghost" disabled={busy} onClick={()=>{setEditing(null);setEditImages(null);setError("");}}>{T.cancelEdit}</Button></div>}
+        {confirmContent?<div role="group" aria-label={T.confirmGroup} className="space-y-3 rounded-lg border border-[var(--warning-border)] bg-[var(--warning-bg)] p-4 text-sm"><p>{T.confirmContent(editing.original.questionCount)}</p><div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy} onClick={()=>void save()}>{busy?T.saving:T.saveChanges}</Button><Button size="sm" variant="outline" disabled={busy} onClick={()=>setConfirmContent(false)}>{T.cancelConfirm}</Button></div></div>:<div className="flex flex-wrap gap-2"><Button size="sm" disabled={busy||(!editing.title.trim()&&!!editing.original.title)||(!editing.content.trim()&&editing.content!==editing.original.content)||(editing.title.trim()===(editing.original.title||"")&&editing.content===editing.original.content)} onClick={()=>void save()}>{T.save}</Button><Button size="sm" variant="ghost" disabled={busy} onClick={()=>{focusAfter(()=>firstById(`base-text-edit-${item.id}`));setEditing(null);setEditImages(null);setError("");}}>{T.cancelEdit}</Button></div>}
       </div>:null}
       {viewing?.id===item.id?<div className="mt-4 space-y-3 border-t pt-4"><StudyText className="study-prose" text={viewing.content} /><MediaGallery images={viewing.images} label={T.passageImages}/></div>:null}
     </div>):searching&&items.length?<SettingsSearchEmpty query={query} noun={T.noun} onClear={()=>onClearQuery?.()}/>:<p className="text-sm text-muted-foreground">{T.empty}</p>}
@@ -198,7 +203,7 @@ export function BaseTextSettings({query="",onClearQuery}:{query?:string;onClearQ
       {deleteTarget?.questionCount?<p className="settings-delete-warning" role="note">{T.linkedWarning(deleteTarget.questionCount)}</p>:null}
       <p className="settings-delete-note">{T.imagesNote}</p>
       {deleteError?<Alert variant="destructive" role="alert"><AlertDescription>{deleteError}</AlertDescription></Alert>:null}
-      <AlertDialogFooter className="flex-wrap"><AlertDialogCancel disabled={busy}>{T.cancel}</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={(event)=>{event.preventDefault();void confirmDelete();}} className="bg-[var(--error)] text-[var(--error-bg)]">{busy?T.deleting:T.deletePermanently}</AlertDialogAction></AlertDialogFooter>
+      <AlertDialogFooter className="flex-wrap"><AlertDialogCancel disabled={busy}>{T.cancel}</AlertDialogCancel><AlertDialogAction busy={busy} onClick={(event)=>{event.preventDefault();void confirmDelete();}} className="bg-[var(--error)] text-[var(--error-bg)]">{busy?T.deleting:T.deletePermanently}</AlertDialogAction></AlertDialogFooter>
     </AlertDialogContent></AlertDialog>
   </CardContent></Card>;
 }

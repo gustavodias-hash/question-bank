@@ -28,6 +28,7 @@ import { filterBySearch, searchTerms } from "@/lib/settings-search";
 import type { ManagedEntity } from "@/lib/types";
 import type { DeletionImpact } from "@/lib/server/deletion";
 import { apiFetch } from "@/lib/api-fetch";
+import { firstById, useFocusAfter } from "@/hooks/use-focus-after";
 
 type SettingsPayload = {
   entities: ManagedEntity[];
@@ -90,6 +91,7 @@ export function SettingsPanel() {
 
   const selected = useMemo(() => data?.entities.filter((entry) => entry.kind === kind) ?? [], [data, kind]);
   const visible = useMemo(() => filterBySearch(selected, query, (entry) => [entry.name, entry.parentName]), [selected, query]);
+  const focusAfter = useFocusAfter();
   const { shown, pager } = useListPage(visible, 200, `${kind}:${query}`);
   const searching = searchTerms(query).length > 0;
   const isBaseTextTab = kind === BASE_TEXT_TAB;
@@ -128,6 +130,11 @@ export function SettingsPanel() {
     if (await request("POST", { kind, name, parentId: Number(parentId) || undefined })) setName("");
   }
 
+  function clearSearch() {
+    setQuery("");
+    document.getElementById("settings-search")?.focus();
+  }
+
   function openEdit(entity: ManagedEntity) {
     setError("");
     setEditEntity(entity);
@@ -155,7 +162,7 @@ export function SettingsPanel() {
   async function confirmDelete(){
     if(!deleteEntity||!deleteImpact)return;
     const success=await request("DELETE",undefined,`?kind=${deleteEntity.kind}&id=${deleteEntity.id}${deleteImpact.requiresPermanent?"&permanent=1":""}`);
-    if(success){const removedId=deleteEntity.id;setDeleteEntity(null);setDeleteImpact(null);setSelectedIds((ids)=>ids.filter((id)=>id!==removedId));setBulkFailures((items)=>items.filter((item)=>item.id!==removedId));}
+    if(success){const removedId=deleteEntity.id;const next=shown[shown.findIndex((item)=>item.id===removedId)+1]?.id;focusAfter(()=>firstById(`settings-delete-${next}`,"settings-catalog-title"));setDeleteEntity(null);setDeleteImpact(null);setSelectedIds((ids)=>ids.filter((id)=>id!==removedId));setBulkFailures((items)=>items.filter((item)=>item.id!==removedId));}
   }
 
   async function deleteSelected(){
@@ -219,32 +226,32 @@ export function SettingsPanel() {
           {tabs.map(([value,label]) => <Button key={value} aria-pressed={kind===value} variant={kind===value?"secondary":"ghost"} onClick={()=>{setKind(value);setQuery("");setParentId("");setParentDisciplineId("");setSelectedIds([]);setBulkFailures([]);}}>{C[label]}</Button>)}
         </nav>
         <div className="settings-catalog">
-          <h3>{tabLabel}</h3>
+          <h3 id="settings-catalog-title" tabIndex={-1}>{tabLabel}</h3>
           {isBaseTextTab ? <SettingsSearch query={query} onQueryChange={setQuery} label={tabLabel} placeholder={S.searchPassages} /> : <>
           <form onSubmit={create} className="settings-create" aria-describedby="settings-create-description">
             <p id="settings-create-description">{S.createHint}</p>
             <div><Label htmlFor="entity-name">{S.name}</Label><Input id="entity-name" value={name} onChange={(e)=>setName(e.target.value)} placeholder={S.namePlaceholder} /></div>
             {kind==="subtopic"?<div><Label htmlFor="settings-parent-discipline">{S.subject}</Label><SearchableSelect id="settings-parent-discipline" label={C.subjectNoun} value={parentDisciplineId} items={activeDisciplines} placeholder={S.selectSubject} triggerProps={{"aria-label":S.subtopicSubject}} contentProps={{"data-settings-select":""}} onChange={(value)=>{setParentDisciplineId(value);setParentId("");}}/></div>:null}
             {(kind==="topic"||kind==="subtopic") ? <div><Label htmlFor="settings-parent">{kind==="topic"?S.subject:S.topic}</Label><SearchableSelect key={`${kind}-${parentDisciplineId}`} id="settings-parent" label={kind==="topic"?C.subjectNoun:C.topicNoun} value={parentId} items={parents} disabled={kind==="subtopic"&&!parentDisciplineId} triggerProps={{"aria-label":kind==="topic"?S.topicSubject:S.subtopicTopic}} contentProps={{"data-settings-select":""}} onChange={setParentId}/></div> : <div className="settings-parent-placeholder" />}
-            <Button type="submit" disabled={busy || !data || !name.trim() || ((kind==="topic"||kind==="subtopic")&&!parentId)}><Plus aria-hidden="true" /> {S.create}</Button>
+            <Button type="submit" busy={busy} disabled={!data || !name.trim() || ((kind==="topic"||kind==="subtopic")&&!parentId)}><Plus aria-hidden="true" /> {S.create}</Button>
           </form>
           {<SettingsSearch query={query} onQueryChange={setQuery} label={tabLabel} placeholder={kind==="topic"?S.searchTopics:kind==="subtopic"?S.searchSubtopics:S.searchName} summary={searching&&selected.length?S.searchSummary(visible.length, selected.length):undefined} />}
           {visible.length?<div className="settings-selection"><label className="settings-checkbox-target" htmlFor="settings-select-all"><Checkbox id="settings-select-all" aria-label={S.selectAllVisibleLabel} checked={shown.every((item)=>selectedIds.includes(item.id))?true:shown.some((item)=>selectedIds.includes(item.id))?"indeterminate":false} onCheckedChange={(checked)=>setSelectedIds((ids)=>checked===true?[...new Set([...ids,...shown.map((item)=>item.id)])]:ids.filter((id)=>!shown.some((item)=>item.id===id)))}/>{S.selectAllVisible}</label>{selectedIds.length?<><strong>{S.selectedCount(selectedIds.length)}</strong><Button size="sm" variant="outline" disabled={busy} onClick={()=>setBulkOpen(true)}><Trash2 aria-hidden="true"/> {S.deleteSelected}</Button><Button size="sm" variant="ghost" onClick={()=>setSelectedIds([])}>{S.deselect}</Button></>:null}</div>:null}
           {bulkFailures.length?<Alert variant="destructive" className="settings-error" role="alert"><AlertTitle>{S.preserved(bulkFailures.length)}</AlertTitle><AlertDescription><ul>{bulkFailures.map((item)=><li key={item.id}>{selected.find((entry)=>entry.id===item.id)?.name||`#${item.id}`}: {item.reason}</li>)}</ul></AlertDescription></Alert>:null}
-          {loading?<><p role="status" className="sr-only">{S.loading}</p><EntityListSkeleton /></>:!data?null:!selected.length?<p className="settings-empty">{S.emptyCategory}</p>:!visible.length?<SettingsSearchEmpty query={query} onClear={()=>setQuery("")} />:null}
+          {loading?<><p role="status" className="sr-only">{S.loading}</p><EntityListSkeleton /></>:!data?null:!selected.length?<p className="settings-empty">{S.emptyCategory}</p>:!visible.length?<SettingsSearchEmpty query={query} onClear={clearSearch} />:null}
           <div className="settings-entities">{shown.map((entity)=><article key={entity.id} className="settings-entity" data-entity-id={entity.id} data-entity-kind={entity.kind} aria-labelledby={`settings-entity-${kind}-${entity.id}`}>
             <div className="settings-entity-heading"><label className="settings-checkbox-target" htmlFor={`settings-check-${kind}-${entity.id}`}><Checkbox id={`settings-check-${kind}-${entity.id}`} aria-label={S.selectEntry(entity.name)} checked={selectedIds.includes(entity.id)} onCheckedChange={(checked)=>setSelectedIds((ids)=>checked===true?[...new Set([...ids,entity.id])]:ids.filter((id)=>id!==entity.id))}/><span className="sr-only">{entity.name}</span></label><div className="settings-entity-identity"><h4 id={`settings-entity-${kind}-${entity.id}`}>{entity.name}</h4><span className="settings-entity-state">{entity.active?S.active:S.inactive}</span>{entity.parentName?<p>{entity.parentName}</p>:null}</div></div>
             <div className="settings-entity-actions">
-              <Button size="sm" variant="outline" aria-label={S.editEntry(entity.name)} onClick={()=>openEdit(entity)} disabled={busy}><Pencil aria-hidden="true" /> {S.edit}</Button>
-              <Button size="sm" variant="outline" aria-label={S.toggleEntry(Boolean(entity.active), entity.name)} onClick={()=>request("PATCH",{kind:entity.kind,id:entity.id,action:"toggle",active:!entity.active})} disabled={busy}><CirclePower aria-hidden="true" /> {entity.active?S.deactivate:S.activate}</Button>
-              <Button size="sm" variant="ghost" aria-label={S.deleteEntry(entity.name)} className="settings-danger" onClick={()=>void inspectDelete(entity)} disabled={busy}><Trash2 aria-hidden="true" /> {S.delete}</Button>
+              <Button size="sm" variant="outline" aria-label={S.editEntry(entity.name)} onClick={()=>openEdit(entity)} busy={busy}><Pencil aria-hidden="true" /> {S.edit}</Button>
+              <Button size="sm" variant="outline" aria-label={S.toggleEntry(Boolean(entity.active), entity.name)} onClick={()=>request("PATCH",{kind:entity.kind,id:entity.id,action:"toggle",active:!entity.active})} busy={busy}><CirclePower aria-hidden="true" /> {entity.active?S.deactivate:S.activate}</Button>
+              <Button size="sm" variant="ghost" id={`settings-delete-${entity.id}`} aria-label={S.deleteEntry(entity.name)} className="settings-danger" onClick={()=>void inspectDelete(entity)} busy={busy}><Trash2 aria-hidden="true" /> {S.delete}</Button>
             </div>
             {selected.length>1 ? <details className="settings-merge"><summary>{S.mergeSummary}</summary><div><GitMerge className="size-4 text-muted-foreground" aria-hidden="true"/><SearchableSelect id={`settings-merge-${entity.id}`} label={S.mergeNoun} value={mergeTargets[entity.id]||""} items={selected.filter((entry)=>entry.id!==entity.id)} placeholder={S.mergeInto} fields={(entry)=>[entry.name,entry.parentName]} itemLabel={(entry)=>entry.parentName?`${entry.name} · ${entry.parentName}`:entry.name} searchPlaceholder={S.mergeSearch} triggerProps={{"aria-label":S.mergeTarget(entity.name)}} contentProps={{"data-settings-select":""}} onChange={(value)=>setMergeTargets((current)=>({...current,[entity.id]:value}))}/><Button size="sm" variant="secondary" onClick={()=>merge(entity)} disabled={busy||!mergeTargets[entity.id]}><Check aria-hidden="true" /> {S.confirmMergeButton}</Button></div></details>:null}
           </article>)}</div>
           <ListPager {...pager} />
           </>}
           {/* Always mounted (hidden outside its tab) so drafts survive switching tabs. */}
-          <div className="settings-base" hidden={!isBaseTextTab}><BaseTextSettings query={isBaseTextTab?query:""} onClearQuery={()=>setQuery("")} /></div>
+          <div className="settings-base" hidden={!isBaseTextTab}><BaseTextSettings query={isBaseTextTab?query:""} onClearQuery={clearSearch} /></div>
         </div>
       </div>
     </section>
@@ -261,12 +268,12 @@ export function SettingsPanel() {
     {bulkInUse.length?<p className={kind==="discipline"?"settings-delete-note":"settings-delete-warning"} role="note">{kind==="discipline"
       ?S.bulkSubjectsInUse(bulkInUse.length)
       :S.bulkInUse(bulkInUse.length, bulkInUse.reduce((total,entry)=>total+entry.relatedCount,0), kind==="topic")}</p>:null}
-    <AlertDialogFooter className="flex-wrap"><AlertDialogCancel disabled={busy}>{S.cancel}</AlertDialogCancel><AlertDialogAction disabled={busy} onClick={(event)=>{event.preventDefault();void deleteSelected();}} className="bg-[var(--error)] text-[var(--error-bg)]">{busy?S.deleting:S.deleteSelected}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialogFooter className="flex-wrap"><AlertDialogCancel disabled={busy}>{S.cancel}</AlertDialogCancel><AlertDialogAction busy={busy} onClick={(event)=>{event.preventDefault();void deleteSelected();}} className="bg-[var(--error)] text-[var(--error-bg)]">{busy?S.deleting:S.deleteSelected}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
     <AlertDialog open={!!deleteEntity} onOpenChange={(open)=>{if(!open&&!busy){setDeleteEntity(null);setDeleteImpact(null);}}}><AlertDialogContent data-settings-dialog=""><AlertDialogHeader><AlertDialogTitle>{deleteFinalStep?S.confirmPermanentTitle:S.deleteTitle(deleteEntity?.name ?? "")}</AlertDialogTitle><AlertDialogDescription>{deleteFinalStep?S.permanentBody:!deleteImpact?S.checkingRelations:S.reviewImpact}</AlertDialogDescription></AlertDialogHeader>
     {!deleteFinalStep&&deleteImpact?.dependencies.length?<ul className="settings-dependencies">{deleteImpact.dependencies.map((entry)=><li key={entry.label}><strong>{entry.count} {entry.label.toLowerCase()}</strong><span>{entry.consequence}</span></li>)}</ul>:null}
     {deleteImpact&&!deleteImpact.preservesQuestions&&deleteQuestionCount?<p className="settings-delete-warning" role="note">{S.requiredSubject(deleteQuestionCount)}<strong>{S.permanentlyDeleted}</strong>{S.requiredSubjectTail}</p>:null}
     {!deleteFinalStep&&deleteImpact?.preservesQuestions&&deleteImpact.dependencies.length?<p className="settings-delete-note">{S.noQuestionDeleted}</p>:null}
-    <AlertDialogFooter className="flex-wrap"><AlertDialogCancel disabled={busy}>{S.cancel}</AlertDialogCancel>{!deleteFinalStep&&deleteEntity?.active?<Button variant="outline" disabled={busy} onClick={async()=>{if(await request("PATCH",{kind:deleteEntity.kind,id:deleteEntity.id,action:"toggle",active:false}))setDeleteEntity(null);}}>{S.deactivate}</Button>:null}{!deleteFinalStep&&selected.length>1?<Button variant="outline" onClick={()=>{setDeleteEntity(null);toast.info(S.mergeHint);}}>{S.merge}</Button>:null}<AlertDialogAction disabled={busy||!deleteImpact} onClick={(event)=>{event.preventDefault();if(deleteImpact?.requiresPermanent&&!deleteFinalStep)setDeleteFinalStep(true);else void confirmDelete();}} className="bg-[var(--error)] text-[var(--error-bg)]">{deleteImpact?.requiresPermanent&&!deleteFinalStep?S.continue:S.deletePermanently}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialogFooter className="flex-wrap"><AlertDialogCancel disabled={busy}>{S.cancel}</AlertDialogCancel>{!deleteFinalStep&&deleteEntity?.active?<Button variant="outline" disabled={busy} onClick={async()=>{if(await request("PATCH",{kind:deleteEntity.kind,id:deleteEntity.id,action:"toggle",active:false}))setDeleteEntity(null);}}>{S.deactivate}</Button>:null}{!deleteFinalStep&&selected.length>1?<Button variant="outline" onClick={()=>{setDeleteEntity(null);toast.info(S.mergeHint);}}>{S.merge}</Button>:null}<AlertDialogAction disabled={!deleteImpact} busy={busy} onClick={(event)=>{event.preventDefault();if(deleteImpact?.requiresPermanent&&!deleteFinalStep)setDeleteFinalStep(true);else void confirmDelete();}} className="bg-[var(--error)] text-[var(--error-bg)]">{deleteImpact?.requiresPermanent&&!deleteFinalStep?S.continue:S.deletePermanently}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </div>;
 }
 

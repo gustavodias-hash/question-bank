@@ -17,7 +17,8 @@ export function PageHeading({
             {eyebrow}
           </p>
         ) : null}
-        <h1 className="heading-editorial">{title}</h1>
+        {/* Takes the focus when the last item of the page's list is gone. */}
+        <h1 id="page-title" tabIndex={-1} className="heading-editorial">{title}</h1>
         {description ? (
           <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground md:text-base">
             {description}

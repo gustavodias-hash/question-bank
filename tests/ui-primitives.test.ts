@@ -1,8 +1,15 @@
 import assert from "node:assert/strict";
-import test from "node:test";
-import { createElement as h, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
+import test, { after } from "node:test";
+import { act, createElement as h, isValidElement, type ComponentProps, type ReactElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { focusReturnsTo, settle } from "./helpers/settle.ts";
+import { installShellDom } from "./helpers/shell-dom.ts";
 import { loadUi } from "./helpers/ui-module.ts";
+import { assertBusy } from "./helpers/busy.ts";
+
+// Before the components: Radix looks for a document when it loads, and the dialogs render here.
+const env = installShellDom();
+after(() => env.cleanup());
 
 const { Button, buttonVariants } = loadUi<typeof import("../components/ui/button.tsx")>("components/ui/button.tsx");
 const { Input } = loadUi<typeof import("../components/ui/input.tsx")>("components/ui/input.tsx");
@@ -11,10 +18,10 @@ const { NativeSelect, NativeSelectOption } = loadUi<typeof import("../components
 const { Checkbox } = loadUi<typeof import("../components/ui/checkbox.tsx")>("components/ui/checkbox.tsx");
 const { RadioGroup, RadioGroupItem } = loadUi<typeof import("../components/ui/radio-group.tsx")>("components/ui/radio-group.tsx");
 const { Select, SelectTrigger, SelectValue } = loadUi<typeof import("../components/ui/select.tsx")>("components/ui/select.tsx");
-const { DialogContent, DialogHeader } = loadUi<typeof import("../components/ui/dialog.tsx")>("components/ui/dialog.tsx");
-const { SheetContent, SheetHeader } = loadUi<typeof import("../components/ui/sheet.tsx")>("components/ui/sheet.tsx");
+const { Dialog, DialogContent, DialogHeader } = loadUi<typeof import("../components/ui/dialog.tsx")>("components/ui/dialog.tsx");
+const { Sheet, SheetContent, SheetHeader } = loadUi<typeof import("../components/ui/sheet.tsx")>("components/ui/sheet.tsx");
 const { PopoverContent } = loadUi<typeof import("../components/ui/popover.tsx")>("components/ui/popover.tsx");
-const { AlertDialogContent } = loadUi<typeof import("../components/ui/alert-dialog.tsx")>("components/ui/alert-dialog.tsx");
+const { AlertDialog, AlertDialogContent } = loadUi<typeof import("../components/ui/alert-dialog.tsx")>("components/ui/alert-dialog.tsx");
 const { Card, CardContent } = loadUi<typeof import("../components/ui/card.tsx")>("components/ui/card.tsx");
 const { Badge } = loadUi<typeof import("../components/ui/badge.tsx")>("components/ui/badge.tsx");
 const { Alert, AlertTitle, AlertDescription } = loadUi<typeof import("../components/ui/alert.tsx")>("components/ui/alert.tsx");
@@ -128,22 +135,75 @@ test("Radix Select stays controlled and the trigger keeps aria and the disabled 
   assert.match(html, /disabled=""/);
 });
 
-test("Dialog, Sheet and AlertDialog forward focus/Escape callbacks to the same primitive", () => {
-  const onOpenAutoFocus = () => {};
-  const onCloseAutoFocus = () => {};
-  const onEscapeKeyDown = () => {};
-  const callbacks = { onOpenAutoFocus, onCloseAutoFocus, onEscapeKeyDown };
+/** Renders on the page, runs the check and unmounts. */
+async function onPage(element: ReactElement, check: () => Promise<void> | void) {
+  const { createRoot } = await import("react-dom/client");
+  const root = createRoot(env.document.querySelector("#test-root")!);
+  await act(async () => { root.render(element); });
+  try { await check(); } finally {
+    // Radix gives the focus back in a setTimeout(0) after the unmount.
+    await act(async () => { root.unmount(); await new Promise((resolve) => setTimeout(resolve, 0)); });
+  }
+}
+const pressEscape = (target: HTMLElement) => act(async () => {
+  target.dispatchEvent(new env.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+});
+const slotOnPage = (slot: string) => env.document.querySelector<HTMLElement>(`[data-slot=${slot}]`);
+
+test("Dialog, Sheet and AlertDialog forward focus/Escape callbacks to the same primitive", async () => {
+  const calls: string[] = [];
+  const callbacks = {
+    onOpenAutoFocus: () => { calls.push("open"); },
+    onCloseAutoFocus: () => { calls.push("close"); },
+    onEscapeKeyDown: () => { calls.push("escape"); },
+  };
   const cases = [
-    [DialogContent({ ...callbacks, children: "Texto" }), "dialog-content"],
-    [SheetContent({ ...callbacks, side: "left", children: "Menu" }), "sheet-content"],
-    [AlertDialogContent({ ...callbacks, size: "sm", children: "Confirmação" }), "alert-dialog-content"],
+    [h(Dialog, { defaultOpen: true }, h(DialogContent, { ...callbacks }, "Texto")), "dialog-content"],
+    [h(Sheet, { defaultOpen: true }, h(SheetContent, { ...callbacks, side: "left" }, "Menu")), "sheet-content"],
+    [h(AlertDialog, { defaultOpen: true }, h(AlertDialogContent, { ...callbacks, size: "sm" }, "Confirmação")), "alert-dialog-content"],
   ] as const;
   for (const [tree, slot] of cases) {
-    const element = findSlot(tree, slot);
-    assert.ok(element, slot);
-    for (const [name, callback] of Object.entries(callbacks)) assert.equal(element.props[name], callback, `${slot}/${name}`);
-    assert.doesNotMatch(String(element.props.className), /animate-|duration-500/);
+    calls.length = 0;
+    await onPage(tree, async () => {
+      const element = slotOnPage(slot);
+      assert.ok(element, slot);
+      assert.doesNotMatch(element.className, /animate-|duration-500/);
+      assert.deepEqual(calls, ["open"], slot);
+      await pressEscape(element);
+      await settle(() => calls.includes("close"));
+      assert.equal(slotOnPage(slot), null, slot);
+      assert.deepEqual(calls, ["open", "escape", "close"], slot);
+    });
   }
+});
+
+test("a dialog opened from state returns the focus to what had it, or to the content when it is gone", async () => {
+  const opener = env.document.createElement("button");
+  const content = Object.assign(env.document.createElement("div"), { id: "conteudo", tabIndex: -1 });
+  for (const [removeOpener, expected] of [[false, opener], [true, content]] as const) {
+    for (const element of [opener, content]) env.document.body.appendChild(element);
+    opener.focus();
+    await onPage(h(AlertDialog, { defaultOpen: true }, h(AlertDialogContent, null, "Confirmação")), async () => {
+      if (removeOpener) opener.remove();
+      await pressEscape(slotOnPage("alert-dialog-content")!);
+      await focusReturnsTo(expected);
+      assert.equal(env.document.activeElement, expected);
+    });
+  }
+  opener.remove();
+  content.remove();
+});
+
+test("a busy Button ignores the click and stays focusable, and does not submit", async () => {
+  let clicks = 0, submits = 0;
+  const onClick = () => { clicks++; };
+  await onPage(h("form", { onSubmit: (event) => { event.preventDefault(); submits++; } }, h(Button, { busy: true, type: "submit", onClick }, "Salvando")), () => {
+    const button = slotOnPage("button") as HTMLButtonElement;
+    assertBusy(button);
+    button.focus();
+    assert.equal(env.document.activeElement, button);
+    assert.deepEqual([clicks, submits], [0, 0]);
+  });
 });
 
 test("Popover preserves Radix collision/focus and origin, with width limited to the viewport", () => {
@@ -159,16 +219,23 @@ test("Popover preserves Radix collision/focus and origin, with width limited to 
   assert.match(String(content.props.className), /max-w-\[calc\(100vw-2rem\)\]/);
 });
 
-test("close has a 44px target and a conditional gap in the title, without changing showCloseButton", () => {
-  const dialog = DialogContent({ children: "Título longo" });
-  const close = findSlot(dialog, "dialog-close");
-  assert.ok(close);
-  assert.match(String(close.props.className), /size-11/);
-  assert.equal(findSlot(DialogContent({ showCloseButton: false }), "dialog-close"), undefined);
+test("close has a 44px target and a conditional gap in the title, without changing showCloseButton", async () => {
+  const page = (content: ReactElement) => h(Dialog, { defaultOpen: true }, content);
+  await onPage(page(h(DialogContent, null, "Título longo")), () => {
+    const close = slotOnPage("dialog-close");
+    assert.ok(close);
+    assert.match(close.className, /size-11/);
+  });
+  await onPage(page(h(DialogContent, { showCloseButton: false })), () => {
+    assert.ok(slotOnPage("dialog-content"));
+    assert.equal(slotOnPage("dialog-close"), null);
+  });
   assert.match(DialogHeader({}).props.className, /group-has-data-\[slot=dialog-close\]\/dialog-content:pr-10/);
-  const sheet = SheetContent({ children: "Navegação" });
-  assert.ok(findSlot(sheet, "sheet-close"));
-  assert.equal(findSlot(SheetContent({ showCloseButton: false }), "sheet-close"), undefined);
+  await onPage(h(Sheet, { defaultOpen: true }, h(SheetContent, null, "Navegação")), () => assert.ok(slotOnPage("sheet-close")));
+  await onPage(h(Sheet, { defaultOpen: true }, h(SheetContent, { showCloseButton: false })), () => {
+    assert.ok(slotOnPage("sheet-content"));
+    assert.equal(slotOnPage("sheet-close"), null);
+  });
   assert.match(SheetHeader({}).props.className, /group-has-data-\[slot=sheet-close\]\/sheet-content:pr-14/);
 });
 

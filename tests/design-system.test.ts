@@ -103,7 +103,7 @@ test("headings use the editorial scale with self-hosted fonts, without a CDN or 
   assert.equal(faces.filter((face) => /unicode-range: U\+0000-00FF/.test(face)).length, 4);
   for (const family of ["Source Serif 4", "Source Sans 3", "Source Code Pro"])
     assert.match(designCss, new RegExp(`--font-[a-z]+: "${family}"`));
-  assert.match(readFileSync("components/shell/page-heading.tsx", "utf8"), /<h1 className="heading-editorial"/);
+  assert.match(readFileSync("components/shell/page-heading.tsx", "utf8"), /<h1 [^>]*className="heading-editorial"/);
 });
 
 test("modified primitives do not reintroduce delays, transition-all or keyboard animations", () => {
