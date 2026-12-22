@@ -6,13 +6,14 @@ import "./simulations.css";
 import { useEffect, useRef, useState } from "react";
 import { ArrowRight, History, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { useDemoMode } from "@/components/demo/demo-mode-context";
+import { useDataLocale, useDemoMode } from "@/components/demo/demo-mode-context";
 import { getMeta } from "@/lib/client-meta";
 import { PageHeading } from "@/components/shell/page-heading";
 import { CatalogMultiFilter } from "@/components/shared/catalog-multi-filter";
 import { enumLabel } from "@/lib/i18n/labels";
 import { ATTEMPT_HISTORIES, type AttemptHistory } from "@/lib/attempt-history";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { inQuestionLanguage } from "@/lib/question-language";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -74,6 +75,7 @@ export function SimulationBuilder() {
   const emptyBank = useEmptyBank(!loading && !simulations.length);
   // One language for the whole mock exam, in both modes.
   const language = useQuestionLanguageFilter();
+  const dataLocale = useDataLocale();
 
   useEffect(() => {
     Promise.all([
@@ -86,7 +88,7 @@ export function SimulationBuilder() {
       setSimulations(history.simulations || []);
     }).catch(() => toast.error(B.loadFailed)).finally(() => setLoading(false));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
-  }, []);
+  }, [dataLocale]);
 
   function changeAllocation(key: number, field: "disciplineId" | "topicId" | "subtopicId" | "quantity", value: string) {
     setInsufficient([]);
@@ -191,10 +193,10 @@ export function SimulationBuilder() {
         <details className="sim-filter-panel" open><summary>{B.filters}</summary><div className="space-y-4">
           <div><Label className="mb-2">{B.source}</Label><Select value={filters.sourceMode} onValueChange={(value) => setFilters((current) => ({ ...current, sourceMode: value }))}><SelectTrigger className="w-full" aria-label={B.source}><SelectValue /></SelectTrigger><SelectContent><SelectItem value="official">{B.officialOnly}</SelectItem><SelectItem value="official-external">{B.officialExternal}</SelectItem><SelectItem value="all">{B.allSources}</SelectItem></SelectContent></Select></div>
           <div className="grid min-w-0 gap-3 sm:grid-cols-2">
-            <CatalogMultiFilter label={C.boards} items={catalog?.boards||[]} selected={filters.boardIds} onChange={(ids)=>setFilters((current)=>({...current,boardIds:ids}))}/>
-            <CatalogMultiFilter label={C.organizations} items={catalog?.organizations||[]} selected={filters.organizationIds} onChange={(ids)=>setFilters((current)=>({...current,organizationIds:ids}))}/>
-            <CatalogMultiFilter label={C.contests} items={catalog?.contests||[]} selected={filters.contestIds} onChange={(ids)=>setFilters((current)=>({...current,contestIds:ids}))}/>
-            <CatalogMultiFilter label={C.roles} items={catalog?.roles||[]} selected={filters.roleIds} onChange={(ids)=>setFilters((current)=>({...current,roleIds:ids}))}/>
+            <CatalogMultiFilter label={C.boards} items={inQuestionLanguage(catalog?.boards, language.query, filters.boardIds)} selected={filters.boardIds} onChange={(ids)=>setFilters((current)=>({...current,boardIds:ids}))}/>
+            <CatalogMultiFilter label={C.organizations} items={inQuestionLanguage(catalog?.organizations, language.query, filters.organizationIds)} selected={filters.organizationIds} onChange={(ids)=>setFilters((current)=>({...current,organizationIds:ids}))}/>
+            <CatalogMultiFilter label={C.contests} items={inQuestionLanguage(catalog?.contests, language.query, filters.contestIds)} selected={filters.contestIds} onChange={(ids)=>setFilters((current)=>({...current,contestIds:ids}))}/>
+            <CatalogMultiFilter label={C.roles} items={inQuestionLanguage(catalog?.roles, language.query, filters.roleIds)} selected={filters.roleIds} onChange={(ids)=>setFilters((current)=>({...current,roleIds:ids}))}/>
             <CatalogMultiFilter label={C.difficulties} items={catalog?.difficulties||[]} selected={filters.difficultyIds} onChange={(ids)=>setFilters((current)=>({...current,difficultyIds:ids}))}/>
             <CatalogMultiFilter label={C.years} items={(catalog?.years||[]).map((year)=>({id:year,name:String(year)}))} selected={filters.years} onChange={(ids)=>setFilters((current)=>({...current,years:ids}))} empty={t.filters.noYears}/>
           </div>
@@ -207,7 +209,7 @@ export function SimulationBuilder() {
       </div>
       <div className="sim-create-bar"><p>{B.availabilityNote}</p>          <Button size="lg" className="sim-create-button" disabled={working || (creationMode==="automatic"&&(!allDisciplines&&!automaticIds.length || !Number.isSafeInteger(Number(automaticQuantity)) || Number(automaticQuantity)<1 || Number(automaticQuantity)>100))} onClick={() => createSimulation(false)}>{working ? B.checking : B.create} <ArrowRight /></Button></div>
 
-      {insufficient.length ? <section className="sim-insufficient" role="status"><header className="sim-section-heading"><h2>{B.insufficient}</h2></header><div><div className="space-y-2">{insufficient.map((item,index) => <div key={`${item.disciplineId}-${item.topicId||0}-${index}`} className="flex flex-wrap justify-between gap-2 rounded-xl bg-muted p-3 text-sm"><span>{item.disciplineName}{item.topicId?` · ${topics.find((topic)=>topic.id===item.topicId)?.name||B.topicFallback}`:""}{item.subtopicId?` · ${subtopics.find((sub)=>sub.id===item.subtopicId)?.name||B.subtopicFallback}`:""}</span><span>{B.requestedValue} <strong>{item.quantity}</strong> · {B.availableValue} <strong>{item.available}</strong></span></div>)}</div><div className="mt-5 flex flex-wrap gap-2">{creationMode==="automatic"&&totalAvailable&&totalAvailable>0?<Button disabled={working} onClick={()=>{setAutomaticQuantity(String(totalAvailable));setInsufficient([]);}}>{B.reduceTo(totalAvailable)}</Button>:null}{creationMode==="custom"?<Button disabled={working} onClick={()=>{setAllocations((current)=>{const next=current.map((item)=>{const match=insufficient.find((entry)=>entry.disciplineId===Number(item.disciplineId)&&(entry.topicId||null)===(Number(item.topicId)||null)&&(entry.subtopicId||null)===(Number(item.subtopicId)||null));return match?{...item,quantity:String(match.available)}:item;}).filter((item)=>Number(item.quantity)>0);if(!next.length){toast.warning(B.noBlockAvailable);return current;}return next;});setInsufficient([]);}}>{B.reduceBlocks}</Button>:null}<Button variant="outline" disabled={working} onClick={() => setInsufficient([])}>{B.changeFilters}</Button>{filters.neverAnswered ? <Button variant="secondary" disabled={working} onClick={() => createSimulation(false, true)}>{B.includeAnswered}</Button> : null}<SeeAllLanguages filter={language} /></div></div></section> : null}
+      {insufficient.length ? <section className="sim-insufficient" role="status"><header className="sim-section-heading"><h2>{B.insufficient}</h2></header><div><div className="space-y-2">{insufficient.map((item,index) => <div key={`${item.disciplineId}-${item.topicId||0}-${index}`} className="flex flex-wrap justify-between gap-2 rounded-xl bg-muted p-3 text-sm"><span>{disciplines.find((entry)=>entry.id===item.disciplineId)?.name??item.disciplineName}{item.topicId?` · ${topics.find((topic)=>topic.id===item.topicId)?.name||B.topicFallback}`:""}{item.subtopicId?` · ${subtopics.find((sub)=>sub.id===item.subtopicId)?.name||B.subtopicFallback}`:""}</span><span>{B.requestedValue} <strong>{item.quantity}</strong> · {B.availableValue} <strong>{item.available}</strong></span></div>)}</div><div className="mt-5 flex flex-wrap gap-2">{creationMode==="automatic"&&totalAvailable&&totalAvailable>0?<Button disabled={working} onClick={()=>{setAutomaticQuantity(String(totalAvailable));setInsufficient([]);}}>{B.reduceTo(totalAvailable)}</Button>:null}{creationMode==="custom"?<Button disabled={working} onClick={()=>{setAllocations((current)=>{const next=current.map((item)=>{const match=insufficient.find((entry)=>entry.disciplineId===Number(item.disciplineId)&&(entry.topicId||null)===(Number(item.topicId)||null)&&(entry.subtopicId||null)===(Number(item.subtopicId)||null));return match?{...item,quantity:String(match.available)}:item;}).filter((item)=>Number(item.quantity)>0);if(!next.length){toast.warning(B.noBlockAvailable);return current;}return next;});setInsufficient([]);}}>{B.reduceBlocks}</Button>:null}<Button variant="outline" disabled={working} onClick={() => setInsufficient([])}>{B.changeFilters}</Button>{filters.neverAnswered ? <Button variant="secondary" disabled={working} onClick={() => createSimulation(false, true)}>{B.includeAnswered}</Button> : null}<SeeAllLanguages filter={language} /></div></div></section> : null}
 
       <section className="sim-recents"><header className="sim-section-heading"><h2>{B.recent}</h2><Button variant="ghost" size="sm" asChild><a href="/mock-exams/history">{B.viewAll} <ArrowRight /></a></Button></header><div className="sim-recent-list">{simulations.length ? simulations.map((simulation) => <a key={simulation.id} href={`/mock-exams/${simulation.id}`} className="sim-recent-link control-focus"><div className="min-w-0 flex-1"><p className="font-medium">{simulation.title || B.fallbackTitle(simulation.id)}</p><p className="text-xs text-muted-foreground">{B.recentDetail(simulation.totalQuestions, String(simulation.answeredCount ?? "—"))}</p></div><span className="sim-status">{enumLabel(t, "simulationStatus", simulation.status)}</span>{simulation.status === "Finalizado" ? <strong>{formatPercent(simulation.grossPercent)}</strong> : null}</a>) : <p className="py-8 text-center text-sm text-muted-foreground">{B.none}</p>}</div></section>
     </div>

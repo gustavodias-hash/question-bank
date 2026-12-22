@@ -38,6 +38,11 @@ export const pages = {
   review: () => load<typeof import("../../components/review/recommended-review")>("components/review/recommended-review.tsx").RecommendedReview,
   form: () => load<typeof import("../../components/questions/question-form")>("components/questions/question-form.tsx").QuestionForm,
   importer: () => load<typeof import("../../components/import/question-importer")>("components/import/question-importer.tsx").QuestionImporter,
+  dashboard: () => load<typeof import("../../components/dashboard/dashboard")>("components/dashboard/dashboard.tsx").Dashboard,
+  analytics: () => load<typeof import("../../components/analytics/statistics-dashboard")>("components/analytics/statistics-dashboard.tsx").StatisticsDashboard,
+  classify: () => load<typeof import("../../components/classify/classification-review")>("components/classify/classification-review.tsx").ClassificationReview,
+  settings: () => load<typeof import("../../components/settings/settings-panel")>("components/settings/settings-panel.tsx").SettingsPanel,
+  mockExam: () => { const { SimulationRunner } = load<typeof import("../../components/mock-exams/simulation-runner")>("components/mock-exams/simulation-runner.tsx"); return () => h(SimulationRunner, { simulationId: 1 }); },
   history: () => load<typeof import("../../components/history/history-table")>("components/history/history-table.tsx").HistoryTable,
 } satisfies Record<string, () => ComponentType<{ editId?: number }>>;
 export type PageName = keyof typeof pages;

@@ -8,6 +8,7 @@ import { ShieldCheck, Target } from "lucide-react";
 import { PageHeading } from "@/components/shell/page-heading";
 import { enumLabel, topicLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { useDataLocale } from "@/components/demo/demo-mode-context";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
@@ -36,6 +37,7 @@ export function StatisticsDashboard() {
   const [error, setError] = useState("");
   // A date field changes at every digit typed; the other filters are one choice and load at once.
   const typing = useRef(false);
+  const dataLocale = useDataLocale();
 
   const emptyBank = useEmptyBank(!loading && !error && data?.summary.considered === 0);
 
@@ -66,7 +68,7 @@ export function StatisticsDashboard() {
     typing.current = false;
     return () => { controller.abort(); window.clearTimeout(timer); };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
-  }, [period, sourceType, from, to]);
+  }, [period, sourceType, from, to, dataLocale]);
 
   return (
     <div data-statistics="">

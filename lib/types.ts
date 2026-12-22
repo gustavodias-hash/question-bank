@@ -28,6 +28,8 @@ export type ManagedEntity = {
   parentId?: number | null;
   parentName?: string | null;
   relatedCount: number;
+  /** Demo only: an exam entry used by the questions of a single language (see inQuestionLanguage). */
+  language?: QuestionLanguage;
 };
 
 export type MetaCatalog = {

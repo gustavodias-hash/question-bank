@@ -5,11 +5,13 @@ const ttl=45_000;
 // No imports (tests/client-meta.test.ts runs this file on its own): the locale comes from the
 // <html lang> that I18nProvider maintains; outside the browser the original Portuguese applies.
 function loadFailedMessage(){return typeof document!=="undefined"&&document.documentElement.lang==="en"?"Could not load the catalog entries.":"Não foi possível carregar os cadastros.";}
+// In the demo the names follow the interface language, so each language has its own entry.
+function localeKey(){return typeof document!=="undefined"?/(?:^|;\s*)locale=([^;]*)/.exec(document.cookie)?.[1]??"":"";}
 export function invalidateMeta(){entries.clear();}
 if(typeof window!=="undefined")window.addEventListener("bank-meta-changed",invalidateMeta);
 
 export function getMeta(includeInactive=false):Promise<MetaCatalog>{
-  const key=includeInactive?"inactive":"active";
+  const key=`${includeInactive?"inactive":"active"}:${localeKey()}`;
   const cached=entries.get(key);
   if(cached&&cached.until>Date.now())return cached.promise;
   const promise=fetch(`/api/meta${includeInactive?"?includeInactive=1":""}`,{cache:"no-store"}).then(async(response)=>{

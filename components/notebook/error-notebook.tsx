@@ -13,6 +13,7 @@ import { getMeta } from "@/lib/client-meta";
 import { PageHeading } from "@/components/shell/page-heading";
 import { enumLabel, topicLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { useDataLocale } from "@/components/demo/demo-mode-context";
 import { ListPager, useListPage } from "@/components/shared/list-pager";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -101,6 +102,7 @@ export function ErrorNotebook() {
   const typing = useRef(false);
 
   const language = useQuestionLanguageFilter();
+  const dataLocale = useDataLocale();
   const { shown, pager } = useListPage(items, PAGE_SIZE, JSON.stringify([filters, language.query]));
 
   const topics = useMemo(
@@ -115,7 +117,7 @@ export function ErrorNotebook() {
       })
       .catch((reason) => setCatalogError(reason instanceof Error ? reason.message : N.filtersFailed));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
-  }, []);
+  }, [dataLocale]);
 
   useEffect(() => {
     if (!language.ready) return;
@@ -158,7 +160,7 @@ export function ErrorNotebook() {
       window.clearTimeout(timeout);
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
-  }, [filters, language.ready, language.query]);
+  }, [filters, language.ready, language.query, dataLocale]);
 
   function updateFilter(name: keyof typeof initialFilters, value: string) {
     typing.current = name === "subtopic" || name === "board" || name === "contest";

@@ -49,9 +49,9 @@ test("Local workspace: the first visit seeds the initial bank, the same as the s
   const { call, storage } = workspace();
   assert.equal(await storage.loadState(), null);
   const bank = (await call("/api/questions?page=1&pageSize=50")).body!;
-  assert.equal(bank.total, 15);
+  assert.equal(bank.total, 30);
   const saved = await storage.loadState() as ReturnType<typeof createDemoState>;
-  assert.equal(saved.questions.length, 15);
+  assert.equal(saved.questions.length, 30);
   assert.equal(saved.attempts.length, createDemoState(NOW).attempts.length);
 });
 
@@ -88,7 +88,7 @@ test("Local workspace: question CRUD (create, edit with regrade, duplicate, dele
   assert.equal(created.status, 201);
   const id = created.body!.question.id as number;
   assert.ok(id > 115);
-  assert.equal((await call("/api/questions?page=1&pageSize=50")).body!.total, 16);
+  assert.equal((await call("/api/questions?page=1&pageSize=50")).body!.total, 31);
   assert.equal((await call(`/api/questions?q=%23${id}&page=1&pageSize=50`)).body!.questions[0].id, id);
   assert.equal((await call("/api/questions?q=binary%20search&page=1&pageSize=50")).body!.questions[0].id, id);
 
@@ -118,7 +118,7 @@ test("Local workspace: question CRUD (create, edit with regrade, duplicate, dele
   assert.equal(deleted.body!.deletedAttempts, 1);
   assert.equal(deleted.body!.message, `Question #${id} permanently deleted.`);
   assert.equal((await call(`/api/questions/${id}`)).status, 404);
-  assert.equal((await call("/api/questions?page=1&pageSize=50")).body!.total, 16);
+  assert.equal((await call("/api/questions?page=1&pageSize=50")).body!.total, 31);
 
   const invalid = await newQuestion(call, { answerKey: "Z" });
   assert.equal(invalid.status, 400);
@@ -275,7 +275,7 @@ test("Local workspace: a text import becomes candidates and, once reviewed, work
   assert.equal(confirmed.body!.import.status, "Importado");
   const question = (await call(`/api/questions/${questionId}`)).body!.question;
   assert.equal(question.answerKey, "B");
-  assert.equal((await call("/api/questions?page=1&pageSize=50")).body!.total, 16);
+  assert.equal((await call("/api/questions?page=1&pageSize=50")).body!.total, 31);
 });
 
 test("Local workspace: persists when the storage is reopened; another browser starts clean; Reset restores", async () => {
@@ -290,11 +290,11 @@ test("Local workspace: persists when the storage is reopened; another browser st
   assert.equal((await reopened.call("/api/attempts?limit=250")).body!.total, historyA);
 
   const otherBrowser = workspace(createMemoryStorage());
-  assert.equal((await otherBrowser.call("/api/questions?page=1&pageSize=50")).body!.total, 15, "another browser sees the clean seed");
+  assert.equal((await otherBrowser.call("/api/questions?page=1&pageSize=50")).body!.total, 30, "another browser sees the clean seed");
   assert.equal((await otherBrowser.call(`/api/questions/${created.body!.question.id}`)).status, 404);
 
   await reopened.client.reset();
-  assert.equal((await tabA.call("/api/questions?page=1&pageSize=50")).body!.total, 15, "reset brings the initial state back");
+  assert.equal((await tabA.call("/api/questions?page=1&pageSize=50")).body!.total, 30, "reset brings the initial state back");
   assert.equal((await tabA.call("/api/attempts?limit=250")).body!.total, createDemoState(NOW).attempts.length);
 });
 
@@ -302,7 +302,7 @@ test("Local workspace: a state with an unknown version or corrupted is reseeded"
   const storage = createMemoryStorage();
   await storage.saveState({ version: 999, questions: "broken" });
   const { call } = workspace(storage);
-  assert.equal((await call("/api/questions?page=1&pageSize=50")).body!.total, 15);
+  assert.equal((await call("/api/questions?page=1&pageSize=50")).body!.total, 30);
 });
 
 test("Local workspace: simultaneous writes in the same tab are serialized (nothing is lost)", async () => {

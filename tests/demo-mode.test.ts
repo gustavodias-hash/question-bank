@@ -9,7 +9,8 @@ import {
   buildDemoDataset, DEMO_BASE_TEXTS, DEMO_CATALOG, DEMO_DISCIPLINES, DEMO_QUESTION_SEEDS, DEMO_SIMULATION_TITLE,
   DEMO_SUBTOPICS, DEMO_TOPICS,
 } from "../lib/demo/dataset.ts";
-import { DEMO_GRAPH_EDGES, DEMO_MEDIA } from "../lib/demo/media.ts";
+import { DEMO_CATALOG_PT_BR } from "../lib/demo/dataset-pt-br.ts";
+import { DEMO_GRAPH_EDGES, DEMO_MEDIA, DEMO_MEDIA_PT_BR } from "../lib/demo/media.ts";
 import { calculateMetrics } from "../lib/study-metrics.ts";
 import { createUiLoader } from "./helpers/ui-module.ts";
 
@@ -55,7 +56,7 @@ test("Demo: consistent hierarchy, catalog entries and years", () => {
   }
   assert.deepEqual(DEMO_CATALOG.filter((e) => e.kind === "difficulty").map((e) => e.name), ["Easy", "Medium", "Hard"]);
   assert.deepEqual(DEMO_BASE_TEXTS.map((text) => DEMO_QUESTION_SEEDS.filter((q) => q.baseTextId === text.id).map((q) => q.disciplineId)), [[1, 1], [4, 4]]);
-  assert.deepEqual(data.questions.filter((q) => q.status === "Em revisão").map((q) => q.id), [111]);
+  assert.deepEqual(data.questions.filter((q) => q.status === "Em revisão").map((q) => q.id), []);
 });
 
 test("Demo: media exist, belong to real owners and cover questions and passages", () => {
@@ -198,7 +199,7 @@ test("Demo: the mock exam score and dashboard match the attempts (calculateMetri
 
   const all = calculateMetrics(data.attempts.filter((a) => a.isCorrect !== null));
   const { body: dashboard } = await call("/api/dashboard");
-  assert.equal(dashboard!.questionCount, 15);
+  assert.equal(dashboard!.questionCount, 30, "the dashboard adds up both languages");
   assert.equal(dashboard!.overallAttempts, all.considered);
   assert.equal(dashboard!.grossAccuracy, all.grossPercent);
   assert.equal(dashboard!.masteryRate, all.masteryPercent);
@@ -216,7 +217,7 @@ test("Demo: every read endpoint answers with the API contracts", async () => {
   assert.deepEqual(Object.keys(meta).sort(), ["boards", "contests", "difficulties", "disciplines", "languages", "organizations", "roles", "subtopics", "topics", "years"]);
   assert.deepEqual(meta.years, [2026, 2025, 2024, 2023]);
   const bank = (await call("/api/questions?page=1&pageSize=25")).body!;
-  assert.equal(bank.total, 15);
+  assert.equal(bank.total, 30);
   assert.equal(bank.questions[0].options, undefined, "list rows carry no options, as in the API");
   const detail = (await call("/api/questions/115")).body!.question;
   assert.equal(detail.options.length, 5);
@@ -225,13 +226,13 @@ test("Demo: every read endpoint answers with the API contracts", async () => {
   assert.equal((await call("/api/questions/999")).response.status, 404);
   assert.equal((await call("/api/attempts?limit=100")).body!.total, data.attempts.length);
   assert.ok((await call("/api/review?limit=100")).body!.items.length >= 5);
-  assert.equal((await call("/api/classifications")).body!.questions.length, 1);
+  assert.equal((await call("/api/classifications")).body!.questions.length, 2);
   assert.deepEqual((await call("/api/imports")).body, { imports: [] });
   const settings = (await call("/api/settings/entities")).body!;
-  assert.equal(settings.entities.length, DEMO_DISCIPLINES.length + DEMO_TOPICS.length + DEMO_SUBTOPICS.length + DEMO_CATALOG.length);
+  assert.equal(settings.entities.length, DEMO_DISCIPLINES.length + DEMO_TOPICS.length + DEMO_SUBTOPICS.length + DEMO_CATALOG.length + DEMO_CATALOG_PT_BR.length);
   assert.equal(settings.technicalLogCount, 0);
   const summary = (await call("/api/base-texts?summary=1&page=1")).body!;
-  assert.deepEqual(summary.baseTexts.map((t: any) => [t.id, t.questionCount, t.imageCount]), [[2, 2, 1], [1, 2, 1]]);
+  assert.deepEqual(summary.baseTexts.map((t: any) => [t.id, t.questionCount, t.imageCount]), [[4, 2, 1], [2, 2, 1], [3, 2, 1], [1, 2, 1]]);
   const passage = (await call("/api/base-texts?id=1")).body!.baseText;
   assert.equal(passage.images[0].id, 9001);
   assert.equal((await call("/api/media/audit")).body!.ok, true);
@@ -245,7 +246,7 @@ test("Demo: media by owner and SVG binaries with safe headers; 404 for unknown I
   assert.deepEqual((await call("/api/media?owner=question&id=101")).body!.images, []);
   assert.equal((await call("/api/media?owner=question&id=999")).response.status, 404);
   assert.equal((await call("/api/media?owner=candidate&id=1")).response.status, 404);
-  for (const item of DEMO_MEDIA) {
+  for (const item of [...DEMO_MEDIA, ...DEMO_MEDIA_PT_BR]) {
     const { response } = await call(`/api/media/${item.id}`);
     assert.equal(response.status, 200);
     assert.equal(response.headers.get("content-type"), "image/svg+xml");
@@ -262,7 +263,7 @@ test("Demo: media by owner and SVG binaries with safe headers; 404 for unknown I
 });
 
 test("Demo: real Bank and Practice filters (accent-insensitive search, #ID, catalog, count, session and batch)", async () => {
-  const ids = async (query: string) => ((await call(`/api/questions?${query}`)).body!.questions as Array<{ id: number }>).map((q) => q.id).sort((a, b) => a - b);
+  const ids = async (query: string) => ((await call(`/api/questions?languages=en&${query}`)).body!.questions as Array<{ id: number }>).map((q) => q.id).sort((a, b) => a - b);
   assert.deepEqual(await ids("q=D%C3%8DJKSTRA%20negative"), [103, 104]);
   assert.deepEqual(await ids("q=%23110"), [110]);
   assert.deepEqual(await ids("disciplineIds=4"), [113, 114, 115]);
@@ -271,14 +272,14 @@ test("Demo: real Bank and Practice filters (accent-insensitive search, #ID, cata
   assert.deepEqual(await ids("boardIds=2002&years=2026"), [103, 104, 113, 114]);
   assert.deepEqual(await ids("difficultyIds=2401"), [105, 107, 110]);
   assert.deepEqual(await ids("roleIds=2303&organizationIds=2103&contestIds=2203"), [105, 107]);
-  assert.deepEqual(await ids(`status=${encodeURIComponent("Em revisão")}`), [111]);
+  assert.deepEqual(await ids(`status=${encodeURIComponent("Em revisão")}`), []);
   assert.equal((await call("/api/questions?boardIds=999")).response.status, 400);
   assert.equal((await call("/api/questions?disciplineIds=1&topicIds=21")).response.status, 400);
-  assert.deepEqual((await call("/api/questions?random=1&count=1&disciplineIds=")).body, { total: 14 });
+  assert.deepEqual((await call("/api/questions?random=1&count=1&disciplineIds=")).body, { total: 30 });
+  assert.deepEqual((await call("/api/questions?random=1&count=1&disciplineIds=&languages=pt-BR")).body, { total: 15 });
   const session = (await call("/api/questions?random=1&disciplineIds=&session=1&quantity=8")).body!;
   assert.equal(session.ids.length, 8);
   assert.equal(new Set(session.ids).size, 8);
-  assert.ok(!session.ids.includes(111), "Under Review questions are not practiced");
   assert.equal(session.distribution.reduce((n: number, d: any) => n + d.quantity, 0), 8);
   assert.equal((await call("/api/questions?random=1&disciplineIds=&session=1&quantity=40")).response.status, 409);
   const batch = (await call(`/api/questions?random=1&batch=1&pageSize=3&ids=${session.ids.join(",")}`)).body!;

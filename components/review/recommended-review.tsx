@@ -5,6 +5,7 @@ import { ArrowRight, CircleAlert } from "lucide-react";
 import { PageHeading } from "@/components/shell/page-heading";
 import { enumLabel, topicLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { useDataLocale } from "@/components/demo/demo-mode-context";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -21,6 +22,7 @@ export function RecommendedReview() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const language = useQuestionLanguageFilter(() => { setLoading(true); setError(""); });
+  const dataLocale = useDataLocale();
   useEffect(() => {
     if (!language.ready) return;
     const controller = new AbortController();
@@ -35,7 +37,7 @@ export function RecommendedReview() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
-  }, [language.ready, language.query]);
+  }, [language.ready, language.query, dataLocale]);
 
   const active = items.filter((item) => item.priorityLevel !== "Dominada" && item.status !== "Anulada");
   const emptyBank = useEmptyBank(!loading && !error && !active.length && !language.query);

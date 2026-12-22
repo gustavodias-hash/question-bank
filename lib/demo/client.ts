@@ -9,7 +9,7 @@
 import { localeFromCookieHeader, type Locale } from "../i18n/config.ts";
 import { DEFAULT_LOCALE } from "../i18n/default-locale.ts";
 import { workspaceResponse } from "./handler.ts";
-import { createDemoState, DEMO_STATE_VERSION, isDemoState, type DemoState } from "./state.ts";
+import { createDemoState, DEMO_STATE_VERSION, isDemoState, localizeNames, type DemoState } from "./state.ts";
 import type { DemoStorage } from "./storage.ts";
 import { runWorkspace } from "./workspace.ts";
 
@@ -40,7 +40,7 @@ export function createDemoClient({ storage, now = Date.now, locale = browserLoca
 
   const seed = async () => {
     await storage.clear();
-    const state = createDemoState(now());
+    const state = createDemoState(now(), locale());
     await storage.saveState(state);
     return state;
   };
@@ -54,10 +54,12 @@ export function createDemoClient({ storage, now = Date.now, locale = browserLoca
   return {
     handle: (request) => serial(async () => {
       const state = await load();
+      const active = locale();
+      localizeNames(state, active);
       const nowMs = now();
       const result = await runWorkspace({ state, nowMs, blobs: storage.blobs }, request);
       if (result.changed) await storage.saveState(state);
-      return workspaceResponse(result, locale());
+      return workspaceResponse(result, active);
     }),
     reset: () => serial(async () => { await seed(); }),
   };

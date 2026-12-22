@@ -755,6 +755,8 @@ const entityUpdate: Route = (ctx, { body }) => {
     : hierarchical ? children(state, kind, parentId).some((entry) => entry.id !== id && sameName(entry, normalized))
       : state.entities.some((entry) => entry.kind === kind && entry.id !== id && sameName(entry, normalized));
   if (duplicate) return fail(kind === "topic" ? "Já existe um assunto com este nome nesta disciplina." : kind === "subtopic" ? "Já existe um subassunto com este nome neste assunto." : "Já existe uma entidade cadastrada com este nome.", 409);
+  // A renamed entry is the visitor's own: it stops following the interface language.
+  if (name !== source.name) { delete source.names; delete source.language; }
   Object.assign(source, { name, active, sortOrder, ...(kind === "discipline" ? { slug: slugifyEntity(name) } : {}), ...(hierarchical ? { parentId } : {}) });
   let movedQuestions = 0;
   if (kind === "topic") {

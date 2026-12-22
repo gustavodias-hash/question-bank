@@ -19,6 +19,9 @@ import { PageHeading } from "@/components/shell/page-heading";
 import { CatalogMultiFilter } from "@/components/shared/catalog-multi-filter";
 import { enumLabel, topicLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { inQuestionLanguage } from "@/lib/question-language";
+import { useDataLocale } from "@/components/demo/demo-mode-context";
+import { useCatalogNames } from "@/components/shared/catalog-names";
 import { FilterSearchInput } from "@/components/shared/filter-search-input";
 import { filterKeepingSelected, searchTerms } from "@/lib/settings-search";
 import { addMultiFilter } from "@/lib/catalog-selection";
@@ -128,6 +131,7 @@ export function QuestionSolver() {
   const outcomes = useRef(new Map<number, boolean>());
   // The question request in flight: ending the session or leaving the page cancels it.
   const questionRequest = useRef<AbortController | null>(null);
+  const dataLocale = useDataLocale();
   useEffect(() => () => questionRequest.current?.abort(), []);
   function newQuestionRequest() {
     questionRequest.current?.abort();
@@ -144,7 +148,7 @@ export function QuestionSolver() {
       })
       .catch((reason) => setCatalogError(reason.message || S.filtersFailed));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
-  }, []);
+  }, [dataLocale]);
 
   useEffect(() => {
     const timer = setTimeout(() => setCountedSearch(questionSearch.trim()), 300);
@@ -425,10 +429,10 @@ export function QuestionSolver() {
           <summary>{S.optional} <span>{optionalFilters ? S.withFilters : S.optionalHint}</span></summary>
           <div className="solver-optional-content">
             <div className="solver-catalog-grid">
-              <CatalogMultiFilter label={C.boards} items={catalog?.boards||[]} selected={boardIds} onChange={(ids)=>{setBoardIds(ids);setAvailable(null);}}/>
-              <CatalogMultiFilter label={C.organizations} items={catalog?.organizations||[]} selected={organizationIds} onChange={(ids)=>{setOrganizationIds(ids);setAvailable(null);}}/>
-              <CatalogMultiFilter label={C.contests} items={catalog?.contests||[]} selected={contestIds} onChange={(ids)=>{setContestIds(ids);setAvailable(null);}}/>
-              <CatalogMultiFilter label={C.roles} items={catalog?.roles||[]} selected={roleIds} onChange={(ids)=>{setRoleIds(ids);setAvailable(null);}}/>
+              <CatalogMultiFilter label={C.boards} items={inQuestionLanguage(catalog?.boards, language.query, boardIds)} selected={boardIds} onChange={(ids)=>{setBoardIds(ids);setAvailable(null);}}/>
+              <CatalogMultiFilter label={C.organizations} items={inQuestionLanguage(catalog?.organizations, language.query, organizationIds)} selected={organizationIds} onChange={(ids)=>{setOrganizationIds(ids);setAvailable(null);}}/>
+              <CatalogMultiFilter label={C.contests} items={inQuestionLanguage(catalog?.contests, language.query, contestIds)} selected={contestIds} onChange={(ids)=>{setContestIds(ids);setAvailable(null);}}/>
+              <CatalogMultiFilter label={C.roles} items={inQuestionLanguage(catalog?.roles, language.query, roleIds)} selected={roleIds} onChange={(ids)=>{setRoleIds(ids);setAvailable(null);}}/>
               <CatalogMultiFilter label={C.difficulties} items={catalog?.difficulties||[]} selected={difficultyIds} onChange={(ids)=>{setDifficultyIds(ids);setAvailable(null);}}/>
               <CatalogMultiFilter label={C.years} items={(catalog?.years||[]).map((year)=>({id:year,name:String(year)}))} selected={years} onChange={(ids)=>{setYears(ids);setAvailable(null);}} empty={t.filters.noYears}/>
             </div>
@@ -719,14 +723,15 @@ function SolverMetadata({ question, index }: { question: Question; index?: numbe
   const { t } = useI18n();
   const S = t.solver;
   const languages = useBankLanguages();
+  const names = useCatalogNames()(question);
   const exam = [question.board, question.organization, question.contest, question.role, question.year, question.originalNumber ? S.originalNumber(String(question.originalNumber)) : null].filter(Boolean).join(" · ");
   return <div className="flex min-w-0 flex-wrap items-center gap-2">
     {index !== undefined ? <span className="solver-source">{S.position(index + 1)}</span> : null}
     <span className="solver-source">{enumLabel(t, "sourceType", question.sourceType)}</span>
     <QuestionLanguageMark language={question.language} shown={(languages?.length ?? 0) > 1} />
-    <strong className="solver-taxonomy">{question.disciplineName}</strong>
-    {question.topicName ? <span className="solver-taxonomy">{topicLabel(t, question.topicName)}</span> : null}
-    {question.subtopic ? <span className="solver-taxonomy">{question.subtopic}</span> : null}
+    <strong className="solver-taxonomy">{names.disciplineName}</strong>
+    {names.topicName ? <span className="solver-taxonomy">{topicLabel(t, names.topicName)}</span> : null}
+    {names.subtopic ? <span className="solver-taxonomy">{names.subtopic}</span> : null}
     {exam ? <span className="solver-exam">{exam}</span> : null}
   </div>;
 }

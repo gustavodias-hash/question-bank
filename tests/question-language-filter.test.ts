@@ -7,7 +7,7 @@ import { closePage, closePages, doc, mountPage, type PageName } from "./helpers/
 afterEach(closePage);
 after(closePages);
 
-/** Half of the bank in each language: odd ids in English, even ids in Portuguese. */
+/** Another split than the demo's own, so each subject and the history have both: odd ids in English, even ids in Portuguese. */
 const languageOf = (id: number) => (id % 2 ? "en" : "pt-BR");
 function mixedBank() {
   const state = createDemoState();
@@ -101,7 +101,7 @@ test("Question language filter: one control for the whole mock exam changes the 
   const page = await mountPage("mockExams", { state: mixedBank() });
   const quantity = doc.querySelector<HTMLInputElement>('main input[type="number"]')!;
   await page.act(() => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(quantity, "15");
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(quantity, "20");
     quantity.dispatchEvent(new Event("input", { bubbles: true }));
   });
   const create = () => page.act(() => doc.querySelector<HTMLButtonElement>(".sim-create-button")!.click());
@@ -117,7 +117,7 @@ test("Question language filter: one control for the whole mock exam changes the 
   assert.notEqual(notice()!.textContent, english, "the numbers follow the language");
   assert.deepEqual([posts()[1].body!.checkOnly, (posts()[1].body!.filters as { languages: string[] }).languages], [true, ["pt-BR"]]);
   await page.click("See all languages");
-  assert.equal(notice(), null, "15 questions exist in both languages together");
+  assert.equal(notice(), null, "both languages together have enough");
   assert.equal((await page.storage.loadState() as ReturnType<typeof createDemoState>).simulations.length, 1, "checking creates nothing");
 
   // The control belongs to the exam, not to a mode.
@@ -127,7 +127,9 @@ test("Question language filter: one control for the whole mock exam changes the 
 });
 
 test("Question language filter: the Bank lists it among the applied filters, clears it and edits it in bulk", async () => {
-  const page = await mountPage("bank", { state: mixedBank() });
+  const state = mixedBank();
+  state.questions = state.questions.filter((question) => question.id < 200);
+  const page = await mountPage("bank", { state });
   const applied = () => doc.querySelector(".bank-applied-filters")?.textContent ?? "";
   const marks = () => page.all(".bank-table [data-question-language]").map((node) => node.getAttribute("data-question-language"));
   assert.match(applied(), /Question language: English/);
@@ -139,7 +141,7 @@ test("Question language filter: the Bank lists it among the applied filters, cle
   assert.equal(applied(), "");
   assert.deepEqual([...new Set(marks())].sort(), ["en", "pt-BR"]);
 
-  // Bulk edit: everything becomes English, so the filter and the marks leave the page.
+  // Bulk edit: everything on the page becomes English, so the filter and the marks leave it.
   await page.act(() => doc.querySelector<HTMLElement>('.bank-table th [role="checkbox"]')!.click());
   await page.pick(".bank-bulk-choice", "Set language: English");
   await page.act(() => doc.querySelector<HTMLButtonElement>(".bank-bulk > button:not([role])")!.click());

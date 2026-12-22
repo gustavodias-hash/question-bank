@@ -5,7 +5,7 @@ import "./question-form.css";
 
 import { removeQuestionOption } from "@/lib/question-options";
 import { CLASSIFICATION_CONFIDENCES, QUESTION_LANGUAGES } from "@/lib/canonical-values";
-import { questionLanguageName } from "@/lib/question-language";
+import { inQuestionLanguage, questionLanguageName } from "@/lib/question-language";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Plus, Save, Trash2, Unlink } from "lucide-react";
 import { toast } from "sonner";
@@ -16,6 +16,7 @@ import { QuestionDeleteDialog } from "@/components/shared/question-delete-dialog
 import { SearchableSelect } from "@/components/shared/searchable-select";
 import { enumLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { useDataLocale } from "@/components/demo/demo-mode-context";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
@@ -139,6 +140,7 @@ export function QuestionForm({ editId }: { editId?: number }) {
   // Saved state of the question being edited: the basis for the warning about changing an answer key that already has attempts.
   const [original,setOriginal]=useState<{answerKey:string|null;attemptCount:number}|null>(null);
   const [deleting,setDeleting]=useState<number|null>(null);
+  const dataLocale = useDataLocale();
 
   useEffect(() => {
     let active = true;
@@ -181,11 +183,29 @@ export function QuestionForm({ editId }: { editId?: number }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, [editId]);
 
+  // The demo names follow the interface language; nothing else in the form changes.
+  useEffect(() => {
+    if (!dataLocale || loading) return;
+    let active = true;
+    getMeta(true).then((catalog) => {
+      if (!active) return;
+      setMeta(catalog); setDisciplines(catalog.disciplines);
+      const named = (items: Array<{id:number;name:string}>, id: string, name: string) => items.find((entry) => String(entry.id) === id)?.name ?? name;
+      setForm((current) => ({ ...current,
+        topicName: named(catalog.topics, current.topicId, current.topicName),
+        subtopic: named(catalog.subtopics, current.subtopicId, current.subtopic),
+        difficulty: named(catalog.difficulties, current.difficultyId, current.difficulty) }));
+    }).catch(() => { /* the current names stay */ });
+    return () => { active = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the first load already comes in the right language
+  }, [dataLocale]);
+
   const availableLabels = useMemo(() => form.options.map((option) => option.label), [form.options]);
   const topics = useMemo(() => meta?.topics.filter((topic)=>topic.disciplineId===Number(form.disciplineId)&&(topic.active!==false||String(topic.id)===form.topicId)) ?? [], [meta,form.disciplineId,form.topicId]);
   const subtopics = useMemo(() => meta?.subtopics.filter((entry)=>entry.parentId===Number(form.topicId)&&(entry.active!==false||String(entry.id)===form.subtopicId)) ?? [], [meta,form.topicId,form.subtopicId]);
-  const selectable=(items:Array<{id:number;name:string;active?:boolean}>,value:string)=>items.filter((entry)=>entry.active!==false||String(entry.id)===value);
-  const baseTextOptions = useMemo(() => baseTexts.map((item) => ({ ...item, name: item.title || `Texto ${item.id}` })), [baseTexts]);
+  const selectable=<T extends {id:number;name:string;active?:boolean}>(items:T[],value:string)=>items.filter((entry)=>entry.active!==false||String(entry.id)===value);
+  const exam=(items:MetaCatalog["boards"]|undefined,value:string)=>inQuestionLanguage(selectable(items??[],value),language,[Number(value)]);
+  const baseTextOptions = useMemo(() => baseTexts.map((item) => ({ ...item, name: item.title || Q.passageFallback(item.id) })), [baseTexts, Q]);
   const answerKeyChanged = !!original && original.attemptCount > 0 && effectiveKey(form.status, form.answerKey) !== original.answerKey;
 
   function unlinkBaseText() {
@@ -349,10 +369,10 @@ export function QuestionForm({ editId }: { editId?: number }) {
                   <AlertDescription>{Q.officialHint}</AlertDescription>
                 </Alert>
               ) : null}
-              <EntitySelect label={C.board} noun={C.boardNoun} id="board" value={form.boardId} items={selectable(meta?.boards||[],form.boardId)} onChange={(value)=>selectManaged("boardId","board",value,meta?.boards||[])} onCreate={()=>openCreate("board")}/>
-              <EntitySelect label={C.organization} noun={C.organizationNoun} id="organization" value={form.organizationId} items={selectable(meta?.organizations||[],form.organizationId)} onChange={(value)=>selectManaged("organizationId","organization",value,meta?.organizations||[])} onCreate={()=>openCreate("organization")}/>
-              <EntitySelect label={C.contest} noun={C.contestNoun} id="contest" value={form.contestId} items={selectable(meta?.contests||[],form.contestId)} onChange={(value)=>selectManaged("contestId","contest",value,meta?.contests||[])} onCreate={()=>openCreate("contest")}/>
-              <EntitySelect label={C.role} noun={C.roleNoun} id="role" value={form.roleId} items={selectable(meta?.roles||[],form.roleId)} onChange={(value)=>selectManaged("roleId","role",value,meta?.roles||[])} onCreate={()=>openCreate("role")}/>
+              <EntitySelect label={C.board} noun={C.boardNoun} id="board" value={form.boardId} items={exam(meta?.boards,form.boardId)} onChange={(value)=>selectManaged("boardId","board",value,meta?.boards||[])} onCreate={()=>openCreate("board")}/>
+              <EntitySelect label={C.organization} noun={C.organizationNoun} id="organization" value={form.organizationId} items={exam(meta?.organizations,form.organizationId)} onChange={(value)=>selectManaged("organizationId","organization",value,meta?.organizations||[])} onCreate={()=>openCreate("organization")}/>
+              <EntitySelect label={C.contest} noun={C.contestNoun} id="contest" value={form.contestId} items={exam(meta?.contests,form.contestId)} onChange={(value)=>selectManaged("contestId","contest",value,meta?.contests||[])} onCreate={()=>openCreate("contest")}/>
+              <EntitySelect label={C.role} noun={C.roleNoun} id="role" value={form.roleId} items={exam(meta?.roles,form.roleId)} onChange={(value)=>selectManaged("roleId","role",value,meta?.roles||[])} onCreate={()=>openCreate("role")}/>
               <div className="qf-year-fields">
                 <Field label={Q.year} htmlFor="year"><Input id="year" aria-describedby="qf-year-help" inputMode="numeric" pattern="[1-9][0-9]{3}" maxLength={4} placeholder={Q.yearPlaceholder} value={form.year} onChange={(event) => update("year", event.target.value)} /><span id="qf-year-help" className="mt-1 block text-xs text-muted-foreground">{Q.yearHint}</span></Field>
                 <Field label={Q.originalNumber} htmlFor="original-number"><Input id="original-number" value={form.originalNumber} onChange={(event) => update("originalNumber", event.target.value)} /></Field>

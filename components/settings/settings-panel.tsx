@@ -10,6 +10,7 @@ import { PageHeading } from "@/components/shell/page-heading";
 import { LOCALES, type Locale } from "@/lib/i18n/config";
 import { enumLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { useDataLocale } from "@/components/demo/demo-mode-context";
 import { AccessHistory } from "@/components/settings/access-history";
 import { BaseTextSettings } from "@/components/settings/base-text-settings";
 import { SettingsSearch, SettingsSearchEmpty } from "@/components/settings/settings-search";
@@ -72,6 +73,7 @@ export function SettingsPanel() {
   const [query,setQuery]=useState("");
   const [editEntity,setEditEntity]=useState<ManagedEntity|null>(null);
   const [bulkOpen,setBulkOpen]=useState(false);
+  const dataLocale = useDataLocale();
 
   const load = useCallback(async () => {
     const response = await fetch("/api/settings/entities", { cache: "no-store" });
@@ -84,7 +86,7 @@ export function SettingsPanel() {
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void load().catch((reason) => setError(reason.message));
-  }, [load]);
+  }, [load, dataLocale]);
 
   const selected = useMemo(() => data?.entities.filter((entry) => entry.kind === kind) ?? [], [data, kind]);
   const visible = useMemo(() => filterBySearch(selected, query, (entry) => [entry.name, entry.parentName]), [selected, query]);

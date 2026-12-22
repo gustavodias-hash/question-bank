@@ -22,6 +22,13 @@ export function questionLanguageName(locale: "en" | "pt-BR", language: string) {
 /** "PT", "EN": the mark shown beside a question. */
 export const questionLanguageCode = (language: string) => language.split("-")[0].toUpperCase();
 
+/**
+ * Choices of an exam filter (board, organization...) for the chosen language: without the entries that
+ * belong to another one, except those already selected. An empty `language` keeps them all.
+ */
+export const inQuestionLanguage = <T extends { id: number; language?: QuestionLanguage }>(items: readonly T[] | undefined, language: string, selected: readonly number[]) =>
+  (items ?? []).filter((item) => !language || !item.language || item.language === language || selected.includes(item.id));
+
 /** The languages in `values` that exist, in canonical order (GET /api/meta). */
 export const sortQuestionLanguages = (values: unknown[]) => QUESTION_LANGUAGES.filter((language) => values.includes(language));
 

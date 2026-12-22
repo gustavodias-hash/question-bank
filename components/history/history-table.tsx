@@ -9,6 +9,7 @@ import { getMeta } from "@/lib/client-meta";
 import { PageHeading } from "@/components/shell/page-heading";
 import { enumLabel, topicLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { useDataLocale } from "@/components/demo/demo-mode-context";
 import { Button } from "@/components/ui/button";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Label } from "@/components/ui/label";
@@ -51,6 +52,7 @@ export function HistoryTable() {
   const [pending, setPendingState] = useState<{mode:"selected"|"filtered"|"all";ids?:number[];count:number;disciplineId:number|null;result:string|null;languages?:string[]}|null>(null);
   const [deleting, setDeleting] = useState(false);
   const [revision, setRevision] = useState(0);
+  const dataLocale = useDataLocale();
 
   const language = useQuestionLanguageFilter(() => { setLoading(true); setError(""); setPage(0); setSelectedIds([]); });
   const filtered = discipline !== "all" || result !== "all" || Boolean(language.query);
@@ -59,7 +61,7 @@ export function HistoryTable() {
   useEffect(() => {
     getMeta()
       .then((payload) => setDisciplines(payload.disciplines || []));
-  }, []);
+  }, [dataLocale]);
 
   useEffect(() => {
     if (!language.ready) return;
@@ -81,7 +83,7 @@ export function HistoryTable() {
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
-  }, [discipline, result, language.ready, language.query, page, revision]);
+  }, [discipline, result, language.ready, language.query, page, revision, dataLocale]);
 
   function setPending(value:{mode:"selected"|"filtered"|"all";ids?:number[];count:number}|null){
     // Keep the confirmed scope even if the live filters change before sending.

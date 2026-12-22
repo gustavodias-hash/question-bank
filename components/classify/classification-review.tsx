@@ -11,6 +11,7 @@ import type { Discipline } from "@/lib/types";
 import { PageHeading } from "@/components/shell/page-heading";
 import { enumLabel, topicLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { useDataLocale } from "@/components/demo/demo-mode-context";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { ListPager, useListPage } from "@/components/shared/list-pager";
 import { Button } from "@/components/ui/button";
@@ -50,6 +51,7 @@ export function ClassificationReview() {
   const [loading, setLoading] = useState(true);
   const [working, setWorking] = useState(false);
   const [error, setError] = useState("");
+  const dataLocale = useDataLocale();
 
   useEffect(() => {
     let active = true;
@@ -71,7 +73,7 @@ export function ClassificationReview() {
       .finally(() => active && setLoading(false));
     return () => { active = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
-  }, []);
+  }, [dataLocale]);
 
   async function patch(body: Record<string, unknown>, success: string) {
     setWorking(true);

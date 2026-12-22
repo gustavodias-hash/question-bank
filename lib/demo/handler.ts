@@ -76,7 +76,7 @@ export async function handleDemoRequest(request: Request, locale: Locale, nowMs:
   if (read && mediaMatch) return demoMediaResponse(Number(mediaMatch[1])) ?? json({ error: text.imageNotFound }, 404);
 
   // A fresh initial workspace per request: the attempt is graded and then thrown away.
-  const result = await runWorkspace({ state: createDemoState(nowMs), nowMs }, request);
+  const result = await runWorkspace({ state: createDemoState(nowMs, locale), nowMs }, request);
   if (method === "POST" && result.status === 201 && result.body && typeof result.body === "object") {
     return json({ ...localizePayload(result.body as Record<string, unknown>, locale), persisted: false }, 201);
   }

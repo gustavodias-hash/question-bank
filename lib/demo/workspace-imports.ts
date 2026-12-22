@@ -12,7 +12,7 @@ import { questionMetadataError, questionOptionsError } from "../question-validat
 import type { QuestionLanguage } from "../question-language.ts";
 import type { ImportCandidate, ImportDetail, ImportSummary } from "../types.ts";
 import { parseQuestionYear } from "../year.ts";
-import { entity, nextId, ownerMedia, type DemoCandidateRow, type DemoEntity, type DemoImportRow, type DemoMissingEntity, type DemoState } from "./state.ts";
+import { answersTo, entity, nextId, ownerMedia, type DemoCandidateRow, type DemoEntity, type DemoImportRow, type DemoMissingEntity, type DemoState } from "./state.ts";
 import { clean, done, fail, hierarchyError, now, removeMedia, type RouteInput, type WorkspaceContext, type WorkspaceResult } from "./workspace-core.ts";
 
 type Route = (ctx: WorkspaceContext, input: RouteInput) => Promise<WorkspaceResult> | WorkspaceResult;
@@ -37,7 +37,7 @@ async function contentHash(text: string): Promise<string | null> {
 }
 
 const byName = (state: DemoState, kind: DemoEntity["kind"], name: string | null, parentId?: number | null) =>
-  name ? state.entities.find((entry) => entry.kind === kind && normalizeEntityName(entry.name) === normalizeEntityName(name) && (parentId === undefined || entry.parentId === parentId)) : undefined;
+  name ? state.entities.find((entry) => entry.kind === kind && answersTo(entry, name) && (parentId === undefined || entry.parentId === parentId)) : undefined;
 
 // ------------------------------------------------------------------ reads
 

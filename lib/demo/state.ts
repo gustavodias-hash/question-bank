@@ -4,14 +4,16 @@
 // Nothing here touches the network, D1 or R2.
 // No "@/" alias: Node loads this module directly in the tests.
 
-import type { EntityKind } from "../entities.ts";
+import { normalizeEntityName, slugifyEntity, type EntityKind } from "../entities.ts";
+import type { Locale } from "../i18n/config.ts";
 import type { QuestionLanguage } from "../question-language.ts";
 import type { MediaAsset, Question, QuestionOption } from "../types.ts";
 import {
   buildDemoDataset, DEMO_BASE_TEXTS, DEMO_CATALOG, DEMO_DISCIPLINES, DEMO_SUBTOPICS, DEMO_TOPICS,
-  sqlTimestamp, type DemoAttempt, type DemoSimulationQuestion,
+  demoName, sqlTimestamp, type DemoAttempt, type DemoSimulationQuestion,
 } from "./dataset.ts";
-import { DEMO_MEDIA, demoMediaAsset } from "./media.ts";
+import { DEMO_BASE_TEXTS_PT_BR, DEMO_CATALOG_PT_BR, DEMO_NAMES_PT_BR } from "./dataset-pt-br.ts";
+import { DEMO_MEDIA, DEMO_MEDIA_PT_BR, demoMediaAsset } from "./media.ts";
 
 /** Bump when the shape changes: an older saved workspace is then reseeded. */
 export const DEMO_STATE_VERSION = 2;
@@ -25,6 +27,10 @@ export type DemoEntity = {
   /** Discipline of a topic, topic of a subtopic; null otherwise. */
   parentId: number | null;
   slug: string | null;
+  /** Seeded entries that the visitor has not renamed: `name` follows the interface language (localizeNames). */
+  names?: Record<Locale, string>;
+  /** Seeded exam entries (board, organization, exam, role): the language of their proper names. */
+  language?: QuestionLanguage;
 };
 
 export type DemoBaseText = { id: number; title: string | null; content: string; createdAt: string };
@@ -217,15 +223,17 @@ export function sqlToMs(value: string): number {
   return Date.parse(`${value.replace(" ", "T")}Z`);
 }
 
-/** Fresh workspace seeded from lib/demo/dataset.ts, with timestamps fixed at `nowMs`. */
-export function createDemoState(nowMs: number = Date.now()): DemoState {
-  const data = buildDemoDataset(nowMs);
+/** Fresh workspace seeded from lib/demo/dataset.ts, with timestamps fixed at `nowMs` and the history in `locale`. */
+export function createDemoState(nowMs: number = Date.now(), locale: Locale = "en"): DemoState {
+  const data = buildDemoDataset(nowMs, locale);
   const entities: DemoEntity[] = [
     ...DEMO_DISCIPLINES.map((entry, index) => ({ id: entry.id, kind: "discipline" as const, name: entry.name, active: 1, sortOrder: index, parentId: null, slug: entry.slug })),
     ...DEMO_TOPICS.map((entry) => ({ id: entry.id, kind: "topic" as const, name: entry.name, active: 1, sortOrder: 0, parentId: entry.disciplineId, slug: null })),
     ...DEMO_SUBTOPICS.map((entry) => ({ id: entry.id, kind: "subtopic" as const, name: entry.name, active: 1, sortOrder: 0, parentId: entry.topicId, slug: null })),
-    ...DEMO_CATALOG.map((entry) => ({ id: entry.id, kind: entry.kind, name: entry.name, active: 1, sortOrder: entry.sortOrder, parentId: null, slug: null })),
-  ];
+    ...([["en", DEMO_CATALOG], ["pt-BR", DEMO_CATALOG_PT_BR]] as const).flatMap(([language, catalog]) => catalog.map((entry) => ({
+      id: entry.id, kind: entry.kind, name: entry.name, active: 1, sortOrder: entry.sortOrder, parentId: null, slug: null, ...(entry.kind === "difficulty" ? {} : { language }),
+    }))),
+  ].map((entry): DemoEntity => (DEMO_NAMES_PT_BR[entry.id] ? { ...entry, names: { en: entry.name, "pt-BR": demoName(entry, "pt-BR") } } : entry));
   const questions: DemoQuestionRow[] = data.questions.map((question) => ({
     id: question.id,
     statement: question.statement,
@@ -264,7 +272,7 @@ export function createDemoState(nowMs: number = Date.now()): DemoState {
     options: (question.options ?? []).map((option) => ({ ...option })),
     audits: [],
   }));
-  const baseTexts: DemoBaseText[] = DEMO_BASE_TEXTS.map((entry) => ({ id: entry.id, title: entry.title, content: entry.content, createdAt: sqlTimestamp(nowMs - entry.createdDaysAgo * 86_400_000) }));
+  const baseTexts: DemoBaseText[] = [...DEMO_BASE_TEXTS, ...DEMO_BASE_TEXTS_PT_BR].map((entry) => ({ id: entry.id, title: entry.title, content: entry.content, createdAt: sqlTimestamp(nowMs - entry.createdDaysAgo * 86_400_000) }));
   const simulation = data.simulation;
   const startedAtMs = sqlToMs(simulation.startedAt);
   const simulations: DemoSimulationRow[] = [{
@@ -276,12 +284,12 @@ export function createDemoState(nowMs: number = Date.now()): DemoState {
     grossPercent: simulation.metrics.grossPercent, masteryPercent: simulation.metrics.masteryPercent, createdAtMs: startedAtMs,
     questions: simulation.questions.map((item) => ({ ...item })),
   }];
-  const media: DemoMediaRow[] = DEMO_MEDIA.map((item) => {
+  const media: DemoMediaRow[] = [...DEMO_MEDIA, ...DEMO_MEDIA_PT_BR].map((item) => {
     const asset = demoMediaAsset(item);
     return { id: item.id, owner: item.owner, ownerId: item.ownerId, originalName: asset.originalName, mimeType: asset.mimeType, sizeBytes: asset.sizeBytes, sortOrder: item.sortOrder, altText: item.altText, builtIn: true };
   });
   const options = questions.flatMap((question) => question.options.map((option) => option.id ?? 0));
-  return {
+  const state: DemoState = {
     version: DEMO_STATE_VERSION,
     seededAtMs: nowMs,
     seq: {
@@ -293,7 +301,7 @@ export function createDemoState(nowMs: number = Date.now()): DemoState {
       attempt: nextAfter(data.attempts.map((entry) => entry.id), 1_000),
       simulation: nextAfter(simulations.map((entry) => entry.id), 100),
       simulationQuestion: nextAfter(simulations.flatMap((entry) => entry.questions.map((item) => item.simulationQuestionId)), 10_000),
-      // Above the built-in figures (9001–9004), so a visitor upload never shadows one.
+      // Above the built-in figures (9001–9008), so a visitor upload never shadows one.
       media: nextAfter(media.map((entry) => entry.id), 20_000),
       import: 1,
       importBaseText: 1,
@@ -310,6 +318,33 @@ export function createDemoState(nowMs: number = Date.now()): DemoState {
     importBaseTexts: [],
     candidates: [],
   };
+  localizeNames(state, locale);
+  return state;
+}
+
+/**
+ * Shows the seeded subjects, topics, subtopics and difficulties in `locale`. Entries that the visitor
+ * created or renamed have no `names` and are never touched. Questions get the names from these entries
+ * on read; import candidates keep a copy, so the linked ones are updated here.
+ */
+export function localizeNames(state: DemoState, locale: Locale): void {
+  for (const entry of state.entities) {
+    if (!entry.names) continue;
+    entry.name = entry.names[locale];
+    if (entry.kind === "discipline") entry.slug = slugifyEntity(entry.name);
+  }
+  for (const row of state.candidates) {
+    for (const [kind, nameKey, idKey] of [["topic", "topicName", "topicId"], ["subtopic", "subtopic", "subtopicId"], ["difficulty", "difficulty", "difficultyId"]] as const) {
+      const linked = entity(state, kind, row[idKey]);
+      if (linked?.names) row[nameKey] = linked.name;
+    }
+  }
+}
+
+/** True when a written name means this entry; a seeded one answers by its name in either language. */
+export function answersTo(entry: DemoEntity, name: string): boolean {
+  const wanted = normalizeEntityName(name);
+  return [entry.name, ...Object.values(entry.names ?? {})].some((own) => normalizeEntityName(own) === wanted);
 }
 
 /** Takes the next id of one table and advances its sequence. */

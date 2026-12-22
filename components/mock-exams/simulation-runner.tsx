@@ -18,6 +18,7 @@ import { enumLabel, topicLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { MediaGallery } from "@/components/shared/media-gallery";
 import { QuestionLanguageMark, useBankLanguages } from "@/components/shared/question-language";
+import { useCatalogNames } from "@/components/shared/catalog-names";
 import { ReadingSettings, useReadingPreferences } from "@/components/shared/reading-settings";
 import { readingCssVars } from "@/lib/reading-preferences";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -57,6 +58,7 @@ export function SimulationRunner({ simulationId }: { simulationId: number }) {
   const R = t.simRunner;
   const readingPreferences = useReadingPreferences();
   const languages = useBankLanguages();
+  const namesOf = useCatalogNames();
   const [simulation, setSimulation] = useState<SimulationDetail | null>(null);
   const [position, setPosition] = useState(0);
   const [selectedOption, setSelectedOption] = useState("");
@@ -199,6 +201,7 @@ export function SimulationRunner({ simulationId }: { simulationId: number }) {
   if (error || !simulation || !question) return <Alert variant="destructive"><CircleAlert /><AlertTitle>{R.unavailable}</AlertTitle><AlertDescription>{error || R.noQuestions}</AlertDescription></Alert>;
 
   const finished = simulation.status === "Finalizado";
+  const names = namesOf(question);
   return <AlertDialog open={confirmFinish} onOpenChange={setConfirmFinish}><div className="question-reading mx-auto max-w-6xl" data-simulation-runner="" data-status={simulation.status} style={readingCssVars(readingPreferences)}>
     <header className="sim-run-heading"><p>{finished ? R.resultHeading : R.inProgress}</p><h1 className="heading-editorial">{simulation.title || t.simBuilder.fallbackTitle(simulation.id)}</h1></header>
     <div className="sim-run-toolbar">
@@ -212,7 +215,7 @@ export function SimulationRunner({ simulationId }: { simulationId: number }) {
 
       <details className="sim-question-map" open><summary>{R.map}</summary><div><div className="sim-map-grid">{simulation.questions.map((item, index) => <button type="button" key={item.simulationQuestionId} disabled={saving} aria-label={R.goTo(index+1, item.answeredAt ? item.selectedOption ? R.answered : R.savedBlankState : R.unanswered)} aria-current={index===position ? "step" : undefined} onClick={() => goTo(index)} title={R.mapTitle(index+1, index===position, item.answeredAt ? item.selectedOption ? R.answered : R.savedBlankState : R.unanswered)} className={`sim-map-item control-focus ${index === position ? "border-primary bg-primary text-primary-foreground" : item.answeredAt ? item.selectedOption ? "bg-secondary" : "sim-map-blank" : "bg-card hover:bg-muted"}`}>{index + 1}{item.answeredAt ? <span aria-hidden="true" className="absolute right-1 top-0.5 text-[10px]">{item.selectedOption ? "✓" : "—"}</span> : null}</button>)}</div><div className="sim-map-legend"><p><span className="mr-2 inline-block size-3 rounded-sm bg-secondary">✓</span>{R.legendAnswered}</p><p><span className="sim-map-blank mr-2 inline-block size-3 rounded-sm border" />{R.legendBlank}</p><p><span className="mr-2 inline-block size-3 rounded-sm border bg-card" />{R.legendUnanswered}</p></div></div></details>
     <div className="sim-question-layout">
-      <Card className="sim-question study-sheet"><CardHeader className="sim-question-meta"><div className="flex flex-wrap items-center gap-2"><span className="sim-source">{enumLabel(t, "sourceType", question.sourceType)}</span><QuestionLanguageMark language={question.language} shown={(languages?.length ?? 0) > 1} /><strong className="sim-taxonomy">{question.disciplineName}</strong>{question.topicName ? <span className="sim-taxonomy">{topicLabel(t, question.topicName)}</span> : null}<span className="sim-exam">{[question.board, question.organization, question.contest, question.role, question.year, question.originalNumber ? R.originalNumber(String(question.originalNumber)) : null].filter(Boolean).join(" · ")}</span></div></CardHeader><CardContent className="sim-question-content space-y-6">
+      <Card className="sim-question study-sheet"><CardHeader className="sim-question-meta"><div className="flex flex-wrap items-center gap-2"><span className="sim-source">{enumLabel(t, "sourceType", question.sourceType)}</span><QuestionLanguageMark language={question.language} shown={(languages?.length ?? 0) > 1} /><strong className="sim-taxonomy">{names.disciplineName}</strong>{names.topicName ? <span className="sim-taxonomy">{topicLabel(t, names.topicName)}</span> : null}<span className="sim-exam">{[question.board, question.organization, question.contest, question.role, question.year, question.originalNumber ? R.originalNumber(String(question.originalNumber)) : null].filter(Boolean).join(" · ")}</span></div></CardHeader><CardContent className="sim-question-content space-y-6">
         {question.baseTextContent ? <section className="study-base"><h2 className="mb-3 text-sm font-semibold">{question.baseTextTitle ? <span lang={question.language}>{question.baseTextTitle}</span> : R.passage}</h2><StudyText className="study-prose" text={question.baseTextContent} lang={question.language} /><MediaGallery images={question.baseTextImages} label={R.passageImages} lang={question.language}/></section> : null}
         <StudyText className="study-prose study-statement" text={question.statement} lang={question.language} />
         <MediaGallery images={question.images} label={R.questionImages} lang={question.language} />
@@ -236,8 +239,9 @@ export function SimulationRunner({ simulationId }: { simulationId: number }) {
 function FinalSummary({ simulation }: { simulation: SimulationDetail }) {
   const { t, formatPercent } = useI18n();
   const R = t.simRunner;
+  const namesOf = useCatalogNames();
   const byDiscipline=new Map<string,{correct:number;total:number}>();
-  for(const question of simulation.questions){const current=byDiscipline.get(question.disciplineName)||{correct:0,total:0};current.total++;if(question.isCorrect===true)current.correct++;byDiscipline.set(question.disciplineName,current);}
+  for(const question of simulation.questions){const name=namesOf(question).disciplineName;const current=byDiscipline.get(name)||{correct:0,total:0};current.total++;if(question.isCorrect===true)current.correct++;byDiscipline.set(name,current);}
   return <section className="sim-final-summary" aria-labelledby="sim-results-title"><h2 id="sim-results-title">{R.results}</h2><div className="sim-summary-strip"><Summary label={R.correct} value={simulation.correctCount} detail={R.correctDetail(simulation.errorCount, simulation.blankCount)} /><Summary label={R.gross} value={formatPercent(simulation.grossPercent)} detail={R.questions(simulation.totalQuestions)} /><Summary label={R.mastery} value={formatPercent(simulation.masteryPercent)} detail={R.masteryDetail} /><Summary label={R.confident} value={simulation.safeCorrectCount} detail={R.unsureCount(simulation.doubtCorrectCount)} /><Summary label={R.totalTime} value={formatClock(simulation.elapsedSeconds)} detail={R.guessCount(simulation.guessCorrectCount)} /></div><div className="sim-discipline-results"><strong>{R.bySubject}</strong>{[...byDiscipline].map(([name,result])=><span key={name}>{name}: <strong>{result.correct}/{result.total}</strong></span>)}</div></section>;
 }
 

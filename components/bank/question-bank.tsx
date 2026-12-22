@@ -22,9 +22,10 @@ import { CatalogMultiFilter } from "@/components/shared/catalog-multi-filter";
 import { addMultiFilter, childrenForDiscipline, childrenForTopic, keepValidIds } from "@/lib/catalog-selection";
 import { QuestionDeleteDialog } from "@/components/shared/question-delete-dialog";
 import { difficultyLabel, enumLabel, topicLabel } from "@/lib/i18n/labels";
-import { questionLanguageName } from "@/lib/question-language";
+import { inQuestionLanguage, questionLanguageName } from "@/lib/question-language";
 import { QUESTION_LANGUAGES } from "@/lib/canonical-values";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { useDataLocale } from "@/components/demo/demo-mode-context";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -97,6 +98,7 @@ export function QuestionBank() {
 
   const language = useQuestionLanguageFilter(() => setPage(1));
   const languages = language.query;
+  const dataLocale = useDataLocale();
 
   const load = useCallback(async () => {
     const version = ++loadVersion.current;
@@ -133,7 +135,7 @@ export function QuestionBank() {
       if (version === loadVersion.current) setLoading(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
-  }, [search, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, roleIds, difficultyIds, years, languages, status, commentFilter, page]);
+  }, [search, disciplineIds, topicIds, subtopicIds, boardIds, organizationIds, contestIds, roleIds, difficultyIds, years, languages, status, commentFilter, page, dataLocale]);
 
   useEffect(() => {
     if (!language.ready) return;
@@ -152,7 +154,7 @@ export function QuestionBank() {
       setRoleIds((ids)=>prune(ids,meta.roles??[]));setDifficultyIds((ids)=>prune(ids,meta.difficulties??[]));}}).catch((reason)=>{if(active)setCatalogError(reason.message);});};
     refresh();window.addEventListener("bank-meta-changed",refresh);
     return ()=>{active=false;window.removeEventListener("bank-meta-changed",refresh);};
-  },[]);
+  },[dataLocale]);
 
   function submitSearch(event: FormEvent) {
     event.preventDefault();
@@ -308,10 +310,10 @@ export function QuestionBank() {
             <CatalogMultiFilter label={C.subjects} items={disciplines} selected={disciplineIds} onChange={(ids)=>{setDisciplineIds(ids);const validTopics=childrenForDiscipline(topics,ids);const kept=keepValidIds(topicIds,validTopics);setTopicIds(kept);setSubtopicIds(keepValidIds(subtopicIds,childrenForTopic(subtopics,kept)));filtersChanged();}}/>
             <CatalogMultiFilter label={C.topics} items={childrenForDiscipline(topics,disciplineIds)} selected={topicIds} onChange={(ids)=>{setTopicIds(ids);setSubtopicIds(keepValidIds(subtopicIds,childrenForTopic(subtopics,ids)));filtersChanged();}}/>
             <CatalogMultiFilter label={C.subtopics} items={childrenForTopic(subtopics,topicIds)} selected={subtopicIds} onChange={(ids)=>{setSubtopicIds(ids);filtersChanged();}} empty={t.filters.selectTopicFirst}/>
-            <CatalogMultiFilter label={C.boards} items={catalog?.boards||[]} selected={boardIds} onChange={(ids)=>{setBoardIds(ids);filtersChanged();}}/>
-            <CatalogMultiFilter label={C.organizations} items={catalog?.organizations||[]} selected={organizationIds} onChange={(ids)=>{setOrganizationIds(ids);filtersChanged();}}/>
-            <CatalogMultiFilter label={C.contests} items={catalog?.contests||[]} selected={contestIds} onChange={(ids)=>{setContestIds(ids);filtersChanged();}}/>
-            <CatalogMultiFilter label={C.roles} items={catalog?.roles||[]} selected={roleIds} onChange={(ids)=>{setRoleIds(ids);filtersChanged();}}/>
+            <CatalogMultiFilter label={C.boards} items={inQuestionLanguage(catalog?.boards, language.query, boardIds)} selected={boardIds} onChange={(ids)=>{setBoardIds(ids);filtersChanged();}}/>
+            <CatalogMultiFilter label={C.organizations} items={inQuestionLanguage(catalog?.organizations, language.query, organizationIds)} selected={organizationIds} onChange={(ids)=>{setOrganizationIds(ids);filtersChanged();}}/>
+            <CatalogMultiFilter label={C.contests} items={inQuestionLanguage(catalog?.contests, language.query, contestIds)} selected={contestIds} onChange={(ids)=>{setContestIds(ids);filtersChanged();}}/>
+            <CatalogMultiFilter label={C.roles} items={inQuestionLanguage(catalog?.roles, language.query, roleIds)} selected={roleIds} onChange={(ids)=>{setRoleIds(ids);filtersChanged();}}/>
             <CatalogMultiFilter label={C.difficulties} items={catalog?.difficulties||[]} selected={difficultyIds} onChange={(ids)=>{setDifficultyIds(ids);filtersChanged();}}/>
             <CatalogMultiFilter label={C.years} items={(catalog?.years||[]).map((year)=>({id:year,name:String(year)}))} selected={years} onChange={(ids)=>{setYears(ids);filtersChanged();}} empty={t.filters.noYears}/>
           </div>

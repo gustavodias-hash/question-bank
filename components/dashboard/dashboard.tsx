@@ -7,6 +7,7 @@ import { PageHeading } from "@/components/shell/page-heading";
 import { Button } from "@/components/ui/button";
 import type { DashboardData, TopicPerformance } from "@/lib/types";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { useDataLocale } from "@/components/demo/demo-mode-context";
 import { enumLabel, topicLabel } from "@/lib/i18n/labels";
 const resultTone: Record<string, string> = {
   ACERTO: "success",
@@ -19,6 +20,7 @@ const resultTone: Record<string, string> = {
 
 export function Dashboard() {
   const loadFailed = useI18n().t.dashboard.loadFailed;
+  const dataLocale = useDataLocale();
   const [data, setData] = useState<DashboardData | null>(null);
   const [error, setError] = useState("");
 
@@ -31,7 +33,7 @@ export function Dashboard() {
       })
       .catch((reason) => setError(reason.message || loadFailed));
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
-  }, []);
+  }, [dataLocale]);
 
   return <DashboardView data={data} error={error} />;
 }

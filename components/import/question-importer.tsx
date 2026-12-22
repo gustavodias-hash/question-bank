@@ -39,6 +39,7 @@ import { PageHeading } from "@/components/shell/page-heading";
 import { localizeMessage } from "@/lib/i18n/server-messages";
 import { difficultyLabel, enumLabel, topicLabel } from "@/lib/i18n/labels";
 import { useI18n } from "@/components/providers/i18n-provider";
+import { useDataLocale } from "@/components/demo/demo-mode-context";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -101,6 +102,7 @@ export function QuestionImporter() {
   const drafts = useRef(new Map<number, DraftHandle>());
   const [batchResults,setBatchResults]=useState<Array<{id:number;ok:boolean;reason?:string}>>([]);
   const [batchProgress,setBatchProgress]=useState("");
+  const dataLocale = useDataLocale();
   const [completion, setCompletion] = useState<{added:number;pending:number;failed:boolean}|null>(null);
 
   async function loadImports(selectId?: number) {
@@ -175,6 +177,16 @@ export function QuestionImporter() {
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- only the error text depends on the locale; switching locale does not reload the data
   }, []);
+
+  // The demo names follow the interface language: the entries and the open import are read again.
+  useEffect(() => {
+    if (!dataLocale || loading) return;
+    let active = true;
+    getMeta().then((payload) => { if (active) setDisciplines(payload.disciplines); }).catch(() => { /* the current names stay */ });
+    if (selectedImport) void loadImport(selectedImport.id).catch(() => { /* the current names stay */ });
+    return () => { active = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- the first load already comes in the right language
+  }, [dataLocale]);
 
   async function startImport(event: FormEvent) {
     event.preventDefault();
@@ -890,7 +902,7 @@ function CandidateEditor({
             <Label>{I.options}</Label>
             {!inactive ? (
               <Button type="button" variant="outline" size="sm" onClick={addOption} disabled={draft.options.length >= 26}>
-                <Plus /> Alternativa
+                <Plus /> {I.addOption}
               </Button>
             ) : null}
           </div>
@@ -990,7 +1002,7 @@ function CandidateEditor({
               <SelectTrigger aria-label={I.passage}><SelectValue /></SelectTrigger>
               <SelectContent data-import-select="">
                 <SelectItem value={EMPTY_VALUE}>{I.noPassage}</SelectItem>
-                {baseTexts.map((baseText) => <SelectItem key={baseText.id} value={String(baseText.id)}>{baseText.title || `Texto ${baseText.id}`}</SelectItem>)}
+                {baseTexts.map((baseText) => <SelectItem key={baseText.id} value={String(baseText.id)}>{baseText.title || t.form.passageFallback(baseText.id)}</SelectItem>)}
               </SelectContent>
             </Select>
           </SelectField>

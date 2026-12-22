@@ -1,13 +1,19 @@
-// Demo mode content: 15 original questions (Computer Science, Calculus,
-// Discrete Mathematics and Physics), 2 passages, catalog entries, an attempt
-// history and 1 finished mock exam. All content is in English; only the
-// canonical API values (Ativa, Seguro, ACERTO, Finalizado...) stay in
-// Portuguese. Nothing here touches D1 or R2: it all lives in memory.
+// Demo mode content: 30 original questions (Computer Science, Calculus,
+// Discrete Mathematics and Physics), 15 in English (here) and 15 in Portuguese
+// (dataset-pt-br.ts), each language with 2 passages, its figures and fictional
+// institutions. Subjects, topics, subtopics and difficulties are the same entries
+// for both, with a name in each language. The attempt history and the finished
+// mock exam use the questions of the interface language. The canonical API values
+// (Ativa, Seguro, ACERTO, Finalizado...) stay in Portuguese in both.
+// Nothing here touches D1 or R2: it all lives in memory.
 // No "@/" alias: Node loads this module directly in the tests.
 
 import { classifyAttempt } from "../attempt-result.ts";
 import { calculateMetrics } from "../study-metrics.ts";
-import { DEMO_MEDIA, demoMediaAsset } from "./media.ts";
+import type { Locale } from "../i18n/config.ts";
+import type { QuestionLanguage } from "../question-language.ts";
+import { DEMO_BASE_TEXTS_PT_BR, DEMO_CATALOG_PT_BR, DEMO_NAMES_PT_BR, DEMO_QUESTION_SEEDS_PT_BR, DEMO_SIMULATION_TITLE_PT_BR, DEMO_SOURCE_NAME_PT_BR } from "./dataset-pt-br.ts";
+import { DEMO_MEDIA, DEMO_MEDIA_PT_BR, demoMediaAsset } from "./media.ts";
 import type { MediaAsset, Question, QuestionOption } from "../types.ts";
 
 // ------------------------------------------------------------------ catalog
@@ -375,7 +381,6 @@ Why the distractors fail:
   },
   {
     id: 111, disciplineId: 3, topicId: 33, subtopicId: 331, boardId: 2002, organizationId: 2103, contestId: 2203, roleId: 2301, difficultyId: HARD, year: 2024, originalNumber: "27", createdDaysAgo: 20,
-    status: "Em revisão",
     notes: "Under peer review: a second reviewer is checking whether option C should state the one-vertex graph explicitly.",
     statement: "Which of the following statements about finite simple undirected graphs is true?",
     options: [
@@ -528,6 +533,7 @@ export const DEMO_SIMULATION_ANSWERS: ReadonlyArray<{ questionId: number; select
 
 export const DEMO_SIMULATION_ID = 1;
 export const DEMO_SIMULATION_TITLE = "Mixed STEM Mock Exam: Set 1";
+export const DEMO_SOURCE_NAME = "Original sample items (fictional exam metadata)";
 const SIMULATION_STARTED_MINUTES_AGO = 3 * DAY + 240;
 const SIMULATION_ELAPSED_SECONDS = 38 * 60;
 
@@ -583,46 +589,62 @@ export function sqlTimestamp(ms: number): string {
 const byId = <T extends { id: number }>(items: readonly T[], id: number | undefined | null) => items.find((item) => item.id === id);
 
 export function demoMediaFor(owner: "question" | "baseText", id: number): MediaAsset[] {
-  return DEMO_MEDIA.filter((item) => item.owner === owner && item.ownerId === id).sort((a, b) => a.sortOrder - b.sortOrder).map(demoMediaAsset);
+  return [...DEMO_MEDIA, ...DEMO_MEDIA_PT_BR].filter((item) => item.owner === owner && item.ownerId === id).sort((a, b) => a.sortOrder - b.sortOrder).map(demoMediaAsset);
 }
 
-/** Builds the whole demo state for "now". Timestamps are relative, so the history always looks recent. */
-export function buildDemoDataset(nowMs: number = Date.now()): DemoDataset {
+/** Question `id` (101–115) in the language of the study history: its Portuguese version is `id + 100`. */
+const inLocale = (locale: Locale, id: number) => (locale === "pt-BR" ? id + 100 : id);
+
+/** Name of a shared entry (subject, topic, subtopic, difficulty) in a locale; institutions have only one. */
+export const demoName = (entry: { id: number; name: string }, locale: Locale) => (locale === "pt-BR" ? DEMO_NAMES_PT_BR[entry.id] ?? entry.name : entry.name);
+
+/**
+ * Builds the whole demo state for "now". Timestamps are relative, so the history always looks recent.
+ * `locale` chooses the names and the questions of the history; the 30 questions are always there.
+ */
+export function buildDemoDataset(nowMs: number = Date.now(), locale: Locale = "en"): DemoDataset {
   const ago = (minutes: number) => nowMs - minutes * 60_000;
+  const seeds: ReadonlyArray<DemoQuestionSeed & { language: QuestionLanguage }> = [
+    ...DEMO_QUESTION_SEEDS.map((seed) => ({ ...seed, language: "en" as const })),
+    ...DEMO_QUESTION_SEEDS_PT_BR.map((seed) => ({ ...seed, language: "pt-BR" as const })),
+  ];
+  const attemptSeeds = ATTEMPT_SEEDS.map((seed) => ({ ...seed, questionId: inLocale(locale, seed.questionId) }));
+  const simulationAnswers = DEMO_SIMULATION_ANSWERS.map((answer) => ({ ...answer, questionId: inLocale(locale, answer.questionId) }));
+  const manualReviewIds = DEMO_MANUAL_REVIEW_IDS.map((id) => inLocale(locale, id));
 
   // Attempt ids follow chronological order, as autoincrement ids do in D1.
   const simulationFinishedMs = ago(SIMULATION_STARTED_MINUTES_AGO) + SIMULATION_ELAPSED_SECONDS * 1000;
-  const keyOf = (questionId: number) => DEMO_QUESTION_SEEDS.find((seed) => seed.id === questionId)!.answerKey;
+  const keyOf = (questionId: number) => seeds.find((seed) => seed.id === questionId)!.answerKey;
   const raw = [
-    ...ATTEMPT_SEEDS.map((seed) => ({ ...seed, simulationId: null as number | null, at: ago(seed.minutesAgo) })),
-    ...DEMO_SIMULATION_ANSWERS.map((answer) => ({ questionId: answer.questionId, selected: answer.selected, confidence: answer.selected ? answer.confidence : "Branco", sessionType: "Simulado", simulationId: DEMO_SIMULATION_ID as number | null, at: simulationFinishedMs, minutesAgo: 0 })),
+    ...attemptSeeds.map((seed) => ({ ...seed, simulationId: null as number | null, at: ago(seed.minutesAgo) })),
+    ...simulationAnswers.map((answer) => ({ questionId: answer.questionId, selected: answer.selected, confidence: answer.selected ? answer.confidence : "Branco", sessionType: "Simulado", simulationId: DEMO_SIMULATION_ID as number | null, at: simulationFinishedMs, minutesAgo: 0 })),
   ].sort((a, b) => a.at - b.at);
   const attempts: DemoAttempt[] = raw.map((entry, index) => {
     const { result, isCorrect } = classifyAttempt(entry.selected, keyOf(entry.questionId), entry.confidence);
     return { id: index + 1, questionId: entry.questionId, selectedOption: entry.selected, confidence: entry.confidence, result, isCorrect, sessionType: entry.sessionType, simulationId: entry.simulationId, answeredAt: sqlTimestamp(entry.at), answeredAtMs: entry.at };
   });
 
-  const questions: Question[] = DEMO_QUESTION_SEEDS.map((seed) => {
+  const questions: Question[] = seeds.map((seed) => {
     const discipline = byId(DEMO_DISCIPLINES, seed.disciplineId)!;
     const topic = byId(DEMO_TOPICS, seed.topicId)!;
     const subtopic = byId(DEMO_SUBTOPICS, seed.subtopicId)!;
-    const baseText = byId(DEMO_BASE_TEXTS, seed.baseTextId);
-    const catalog = (id: number) => byId(DEMO_CATALOG, id)!;
+    const baseText = byId([...DEMO_BASE_TEXTS, ...DEMO_BASE_TEXTS_PT_BR], seed.baseTextId);
+    const catalog = (id: number) => byId([...DEMO_CATALOG, ...DEMO_CATALOG_PT_BR], id)!;
     const own = attempts.filter((attempt) => attempt.questionId === seed.id);
     const options: QuestionOption[] = seed.options.map(([label, content], position) => ({ id: seed.id * 10 + position, label, content, position }));
     return {
       id: seed.id,
       statement: seed.statement,
-      language: "en",
+      language: seed.language,
       baseTextId: baseText?.id ?? null,
       baseTextTitle: baseText?.title ?? null,
       baseTextContent: baseText?.content ?? null,
       disciplineId: discipline.id,
-      disciplineName: discipline.name,
+      disciplineName: demoName(discipline, locale),
       topicId: topic.id,
-      topicName: topic.name,
+      topicName: demoName(topic, locale),
       subtopicId: subtopic.id,
-      subtopic: subtopic.name,
+      subtopic: demoName(subtopic, locale),
       classificationMethod: seed.classificationReviewRequired ? "Automática" : "Confirmada manualmente",
       classificationConfidence: seed.classificationReviewRequired ? "Média" : "Alta",
       classificationReviewRequired: Boolean(seed.classificationReviewRequired),
@@ -630,7 +652,7 @@ export function buildDemoDataset(nowMs: number = Date.now()): DemoDataset {
       comment: seed.comment,
       commentOrigin: "Elaborado pelo professor",
       commentReviewStatus: "Revisado",
-      difficulty: catalog(seed.difficultyId).name,
+      difficulty: demoName(catalog(seed.difficultyId), locale),
       difficultyId: seed.difficultyId,
       board: catalog(seed.boardId).name,
       boardId: seed.boardId,
@@ -643,14 +665,14 @@ export function buildDemoDataset(nowMs: number = Date.now()): DemoDataset {
       year: seed.year,
       originalNumber: seed.originalNumber,
       sourceType: "Manual",
-      sourceName: "Original sample items (fictional exam metadata)",
+      sourceName: seed.language === "pt-BR" ? DEMO_SOURCE_NAME_PT_BR : DEMO_SOURCE_NAME,
       notes: seed.notes ?? null,
       status: seed.status ?? "Ativa",
       transcriptionCorrected: false,
       createdAt: sqlTimestamp(ago(seed.createdDaysAgo * DAY)),
       attemptCount: own.length,
       correctCount: own.filter((attempt) => attempt.isCorrect === 1).length,
-      manualReview: DEMO_MANUAL_REVIEW_IDS.includes(seed.id),
+      manualReview: manualReviewIds.includes(seed.id),
       options,
       images: demoMediaFor("question", seed.id),
       baseTextImages: baseText ? demoMediaFor("baseText", baseText.id) : [],
@@ -659,7 +681,7 @@ export function buildDemoDataset(nowMs: number = Date.now()): DemoDataset {
   });
 
   const simulationAttempts = attempts.filter((attempt) => attempt.simulationId === DEMO_SIMULATION_ID);
-  const simulationQuestions: DemoSimulationQuestion[] = DEMO_SIMULATION_ANSWERS.map((answer, index) => {
+  const simulationQuestions: DemoSimulationQuestion[] = simulationAnswers.map((answer, index) => {
     const graded = simulationAttempts.find((attempt) => attempt.questionId === answer.questionId)!;
     return {
       simulationQuestionId: 500 + index + 1,
@@ -679,10 +701,10 @@ export function buildDemoDataset(nowMs: number = Date.now()): DemoDataset {
     nowMs,
     questions,
     attempts,
-    manualReviewIds: new Set(DEMO_MANUAL_REVIEW_IDS),
+    manualReviewIds: new Set(manualReviewIds),
     simulation: {
       id: DEMO_SIMULATION_ID,
-      title: DEMO_SIMULATION_TITLE,
+      title: locale === "pt-BR" ? DEMO_SIMULATION_TITLE_PT_BR : DEMO_SIMULATION_TITLE,
       status: "Finalizado",
       timerMode: "Tempo limite",
       timeLimitSeconds: 60 * 60,

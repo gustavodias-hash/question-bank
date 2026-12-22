@@ -333,7 +333,6 @@ Por que as outras alternativas estão erradas:
   },
   {
     id: 211, disciplineId: 3, topicId: 33, subtopicId: 331, boardId: 2004, organizationId: 2106, contestId: 2206, roleId: 2304, difficultyId: HARD, year: 2024, originalNumber: "27", createdDaysAgo: 20,
-    status: "Em revisão",
     notes: "Em revisão por pares: um segundo revisor está conferindo se a alternativa C deve citar explicitamente o grafo de um só vértice.",
     statement: "Qual das afirmações a seguir, sobre grafos simples, finitos e não orientados, é verdadeira?",
     options: [

@@ -18,7 +18,7 @@ import { calculateReviewPriority, daysSince, masteryWeight, reviewStatus } from 
 import type { Question, ReviewItem, StudyMetricSummary, TopicPerformance } from "../types.ts";
 import { sqlTimestamp, type DemoAttempt } from "./dataset.ts";
 import { demoMediaBytes } from "./media.ts";
-import { entity, ownerMedia, toQuestion, type DemoState } from "./state.ts";
+import { entity, ownerMedia, toQuestion, type DemoEntity, type DemoState } from "./state.ts";
 import {
   fail, mediaOwnerExists, ok, parseMediaOwner, pendingClassifications, shuffled, simulationDetail, simulationSummary,
   type WorkspaceContext, type WorkspaceResult,
@@ -423,10 +423,16 @@ function settingsEntities(state: DemoState) {
   return { entities: [...disciplines, ...topics, ...subtopics, ...catalog], temporaryImports, technicalLogCount: 0 };
 }
 
+/** The language of a seeded exam entry, while only questions in that language use it. */
+function ownLanguage(state: DemoState, entry: DemoEntity) {
+  const foreign = entry.language && state.questions.some((question) => question.language !== entry.language && question[`${entry.kind}Id` as "boardId"] === entry.id);
+  return entry.language && !foreign ? { language: entry.language } : {};
+}
+
 export function demoMeta(state: DemoState, includeInactive = false) {
   const visible = (kind: string) => state.entities.filter((entry) => entry.kind === kind && (includeInactive || entry.active))
     .sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name));
-  const catalog = (kind: string) => visible(kind).map((entry) => ({ id: entry.id, kind: entry.kind, name: entry.name, normalizedName: normalizeEntityName(entry.name), active: entry.active, sortOrder: entry.sortOrder }));
+  const catalog = (kind: string) => visible(kind).map((entry) => ({ id: entry.id, kind: entry.kind, name: entry.name, normalizedName: normalizeEntityName(entry.name), active: entry.active, sortOrder: entry.sortOrder, ...ownLanguage(state, entry) }));
   return {
     disciplines: visible("discipline").map((entry) => ({ id: entry.id, name: entry.name, slug: entry.slug, normalizedName: normalizeEntityName(entry.name), active: entry.active, sortOrder: entry.sortOrder })),
     topics: visible("topic").map((entry) => ({ id: entry.id, disciplineId: entry.parentId, name: entry.name, normalizedName: normalizeEntityName(entry.name), active: entry.active, sortOrder: entry.sortOrder })),
