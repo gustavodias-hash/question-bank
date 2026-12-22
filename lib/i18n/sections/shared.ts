@@ -67,6 +67,12 @@ export const en = {
     zoom: (alt: string) => `Enlarge image: ${alt}`,
     noDescription: "no description",
   },
+  emptyBank: {
+    title: "Your bank has no questions yet",
+    hint: "Import an exam or create a question to start studying.",
+    import: "Import an exam",
+    create: "New question",
+  },
 };
 
 export const ptBR: Widen<typeof en> = {
@@ -133,5 +139,11 @@ export const ptBR: Widen<typeof en> = {
     images: "Imagens",
     zoom: (alt) => `Ampliar imagem: ${alt}`,
     noDescription: "sem descrição",
+  },
+  emptyBank: {
+    title: "Seu banco ainda não tem questões",
+    hint: "Importe uma prova ou crie uma questão para começar a estudar.",
+    import: "Importar prova",
+    create: "Nova questão",
   },
 };

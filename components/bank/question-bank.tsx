@@ -41,6 +41,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyBank } from "@/components/shared/empty-bank";
 import {
   Table,
   TableBody,
@@ -147,6 +148,8 @@ export function QuestionBank() {
     if (search === searchInput.trim() && page === 1) void load();
     else { setSearch(searchInput.trim()); setPage(1); }
   }
+
+  const filtered = Boolean(search || [disciplineIds,topicIds,subtopicIds,boardIds,organizationIds,contestIds,roleIds,difficultyIds,years].some((ids)=>ids.length) || status !== "all" || commentFilter !== "all");
 
   function clearFilters() {
     setSearch(""); setSearchInput(""); setDisciplineIds([]);setTopicIds([]);setSubtopicIds([]);setBoardIds([]);setOrganizationIds([]);setContestIds([]);setRoleIds([]);setDifficultyIds([]);setYears([]);setStatus("all"); setCommentFilter("all"); setPage(1);
@@ -301,7 +304,7 @@ export function QuestionBank() {
             <CatalogMultiFilter label={C.years} items={(catalog?.years||[]).map((year)=>({id:year,name:String(year)}))} selected={years} onChange={(ids)=>{setYears(ids);filtersChanged();}} empty={t.filters.noYears}/>
           </div>
           </details>
-          {(search || disciplineIds.length || topicIds.length || subtopicIds.length || boardIds.length || organizationIds.length || contestIds.length || roleIds.length || difficultyIds.length || years.length || status !== "all" || commentFilter !== "all") ? <div className="bank-applied-filters"><span className="bank-filter-caption">{B.applied}</span>{search ? <span className="bank-filter-value">{B.sentText(search)}</span> : null}{[disciplineIds,topicIds,subtopicIds,boardIds,organizationIds,contestIds,roleIds,difficultyIds,years].map((ids,index)=>ids.length?<span key={index} className="bank-filter-value">{[C.subjects,C.topics,C.subtopics,C.boards,C.organizations,C.contests,C.roles,C.difficulties,C.years][index]}: {ids.length}</span>:null)}{status!=="all" ? <span className="bank-filter-value">{B.statusValue(enumLabel(t, "questionStatus", status))}</span> : null}{commentFilter!=="all" ? <span className="bank-filter-value">{commentFilter==="with"?B.withComment:B.withoutComment}</span> : null}<Button type="button" variant="ghost" size="sm" onClick={clearFilters}>{B.clearFilters}</Button></div> : null}
+          {filtered ? <div className="bank-applied-filters"><span className="bank-filter-caption">{B.applied}</span>{search ? <span className="bank-filter-value">{B.sentText(search)}</span> : null}{[disciplineIds,topicIds,subtopicIds,boardIds,organizationIds,contestIds,roleIds,difficultyIds,years].map((ids,index)=>ids.length?<span key={index} className="bank-filter-value">{[C.subjects,C.topics,C.subtopics,C.boards,C.organizations,C.contests,C.roles,C.difficulties,C.years][index]}: {ids.length}</span>:null)}{status!=="all" ? <span className="bank-filter-value">{B.statusValue(enumLabel(t, "questionStatus", status))}</span> : null}{commentFilter!=="all" ? <span className="bank-filter-value">{commentFilter==="with"?B.withComment:B.withoutComment}</span> : null}<Button type="button" variant="ghost" size="sm" onClick={clearFilters}>{B.clearFilters}</Button></div> : null}
       </section>
       <div className="bank-list-heading"><p className="text-sm text-muted-foreground" aria-live="polite">{error ? B.countUnavailable : loading ? B.searching : B.found(total)}</p>{questions.length ? <label className="bank-page-select"><Checkbox aria-label={B.selectPageMobile} checked={questions.every((q)=>selectedIds.includes(q.id))} onCheckedChange={(checked)=>setSelectedIds((current)=>checked?[...new Set([...current,...questions.map((q)=>q.id)])]:current.filter((id)=>!questions.some((q)=>q.id===id)))}/>{B.selectThisPage}</label> : null}</div>
       {bulkFailures.length?<section role="status" className="bank-bulk-failures"><strong>{B.kept(bulkFailures.length)}</strong><ul className="mt-2 list-inside list-disc">{bulkFailures.map((item)=><li key={item.id}>#{item.id}: {item.reason}</li>)}</ul></section>:null}
@@ -362,7 +365,7 @@ export function QuestionBank() {
             </Table>
           </div>
         </div>
-      ) : (
+      ) : !filtered && total === 0 ? <EmptyBank /> : (
         <section className="bank-empty">
             <h2 className="mt-4 text-lg font-semibold">{B.empty}</h2>
             <p className="mt-2 max-w-md text-sm text-muted-foreground">

@@ -43,6 +43,7 @@ export async function mountHistory(options:HistoryOptions={}){
  globalThis.fetch=(async(url:string,init?:RequestInit)=>{
   const method=init?.method??"GET",body=typeof init?.body==="string"?JSON.parse(init.body) as Body:undefined;requests.push({url,method,body});
   if(url==="/api/meta"&&method==="GET")return Response.json({disciplines});
+  if(url==="/api/questions?count=1")return Response.json({total:1});
   if(url.startsWith("/api/attempts?")&&method==="GET"){
    const p=new URL(url,"https://fixture.invalid").searchParams,preflight=p.get("limit")==="1";
    if(preflight&&options.preflightError)return Response.json({error:"Pré-conferência indisponível"},{status:503});

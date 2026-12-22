@@ -81,7 +81,7 @@ test('Bank: an error while duplicating or inspecting the impact does not delete'
  const h=await mountBank({duplicateError:true,impactError:true});await click(el('[aria-label="Duplicar questão 401"]'));assert.match(h.notices.join(),/Falha local de duplicação/);await click(el('[aria-label="Excluir questão 401"]'));assert.equal(d.querySelector('[role=alertdialog]'),null);assert.equal(h.requests.some(r=>r.init?.method==='DELETE'),false);assert.match(h.notices.join(),/Impacto local indisponível/);
 });
 test('Bank: empty, no results and request error are not confused',async()=>{
- await mountBank({count:0});assert.match(text(),/0 questão\(ões\)/);assert.match(text(),/Nenhuma questão encontrada/);await input('termo inexistente');await submit();assert.match(text(),/Texto enviado: termo inexistente/);assert.match(text(),/Nenhuma questão encontrada/);
+ await mountBank({count:0});assert.match(text(),/0 questão\(ões\)/);assert.match(text(),/Seu banco ainda não tem questões/);assert.deepEqual([...d.querySelectorAll('[data-empty-bank] a')].map(n=>n.getAttribute('href')),['/import','/questions/new']);await input('termo inexistente');await submit();assert.match(text(),/Texto enviado: termo inexistente/);assert.match(text(),/Nenhuma questão encontrada/);
  await mountBank({listError:true});assert.match(el('[role=alert]').textContent??'',/Falha local de questões/);assert.match(el('.bank-list-heading').textContent??'',/Contagem indisponível/);assert.equal(d.querySelector('.bank-empty'),null);
 });
 test('Bank: catalog loading and metadata errors keep the real messages',async()=>{

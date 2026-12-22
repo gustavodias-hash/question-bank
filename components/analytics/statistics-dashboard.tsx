@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyBank, useEmptyBank } from "@/components/shared/empty-bank";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { StatisticsData, TopicPerformance } from "@/lib/types";
@@ -35,6 +36,8 @@ export function StatisticsDashboard() {
   const [error, setError] = useState("");
   // A date field changes at every digit typed; the other filters are one choice and load at once.
   const typing = useRef(false);
+
+  const emptyBank = useEmptyBank(!loading && !error && data?.summary.considered === 0);
 
   // In parallel with the data, not after it.
   useEffect(() => { void loadChart().catch(() => {}); }, []);
@@ -78,7 +81,7 @@ export function StatisticsDashboard() {
       </section>
 
       <div className="statistics-content" aria-busy={loading}>
-      {error ? <div className="statistics-error" role="alert"><h2>{S.errorTitle}</h2><p>{error}</p></div> : loading || !data ? <div className="statistics-loading"><p role="status">{S.loading}</p><div>{[0,1,2,3].map((item) => <Skeleton key={item} className="statistics-skeleton" aria-hidden="true" />)}</div></div> : (
+      {error ? <div className="statistics-error" role="alert"><h2>{S.errorTitle}</h2><p>{error}</p></div> : loading || !data || emptyBank === null ? <div className="statistics-loading"><p role="status">{S.loading}</p><div>{[0,1,2,3].map((item) => <Skeleton key={item} className="statistics-skeleton" aria-hidden="true" />)}</div></div> : emptyBank ? <EmptyBank /> : (
         <>
           <section className="statistics-overview" aria-labelledby="statistics-overview-title">
             <header className="statistics-heading"><h2 id="statistics-overview-title">{S.overview}</h2><p>{S.overviewHint}</p></header>

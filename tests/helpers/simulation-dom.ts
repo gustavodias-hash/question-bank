@@ -63,6 +63,7 @@ export async function mountSimulation(options:SimulationOptions={}){
   globalThis.fetch=(async(url:string,init?:RequestInit)=>{
     const body=init?.body?JSON.parse(String(init.body)):undefined;requests.push({url,init,body});
     if(url==='/api/meta')return options.metaError?Response.json({error:'Catálogo local indisponível'},{status:503}):Response.json(solverCatalog);
+    if(url==='/api/questions?count=1')return Response.json({total:1});
     if(url.startsWith('/api/simulations?')){
       if(options.holdLoad)await hold('load');if(options.loadError)return Response.json({error:'Histórico local indisponível'},{status:503});
       const p=new URL(url,'https://fixture.test').searchParams;return Response.json({simulations:options.empty?[]:history.slice(Number(p.get('offset')??0),Number(p.get('offset')??0)+Number(p.get('limit')))});

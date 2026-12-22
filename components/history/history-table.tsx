@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyBank, useEmptyBank } from "@/components/shared/empty-bank";
 import type { Attempt, Discipline } from "@/lib/types";
 import { apiFetch } from "@/lib/api-fetch";
 
@@ -49,6 +50,8 @@ export function HistoryTable() {
   const [pending, setPendingState] = useState<{mode:"selected"|"filtered"|"all";ids?:number[];count:number;disciplineId:number|null;result:string|null}|null>(null);
   const [deleting, setDeleting] = useState(false);
   const [revision, setRevision] = useState(0);
+
+  const emptyBank = useEmptyBank(!loading && !error && !attempts.length && discipline === "all" && result === "all");
 
   useEffect(() => {
     getMeta()
@@ -136,7 +139,7 @@ export function HistoryTable() {
 
       <section className="history-records" aria-labelledby="history-records-title" aria-busy={loading}>
         <header className="history-section-heading"><h2 id="history-records-title">{H.records}</h2><p>{H.recordsHint}</p></header>
-        {loading ? <div className="history-loading"><p role="status">{H.loading}</p><Skeleton className="history-loading-placeholder" aria-hidden="true" /></div> : error ? (
+        {loading || emptyBank === null ? <div className="history-loading"><p role="status">{H.loading}</p><Skeleton className="history-loading-placeholder" aria-hidden="true" /></div> : error ? (
           <div className="history-error" role="alert"><h3>{H.errorTitle}</h3><p>{error}</p></div>
         ) : attempts.length ? (
           <>
@@ -166,7 +169,7 @@ export function HistoryTable() {
               ))}
             </div>
           </>
-        ) : (
+        ) : emptyBank ? <EmptyBank heading="h3" /> : (
           <div className="history-empty"><h3>{discipline!=="all"||result!=="all"?H.emptyFiltered:H.empty}</h3><p>{discipline!=="all"||result!=="all"?H.emptyFilteredHint:H.emptyHint}</p><Button asChild><a href="/practice">{H.practice}</a></Button></div>
         )}
       </section>

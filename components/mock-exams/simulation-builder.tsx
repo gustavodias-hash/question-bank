@@ -18,6 +18,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { EmptyBank, useEmptyBank } from "@/components/shared/empty-bank";
 import type { Discipline, ManagedEntity, MetaCatalog, SimulationSummary, Topic } from "@/lib/types";
 
 type Allocation = { key: number; disciplineId: string; topicId: string; subtopicId: string; quantity: string };
@@ -69,6 +70,7 @@ export function SimulationBuilder() {
   const [working, setWorking] = useState(false);
   const workingRef = useRef(false);
   const [loading, setLoading] = useState(true);
+  const emptyBank = useEmptyBank(!loading && !simulations.length);
 
   useEffect(() => {
     Promise.all([
@@ -135,7 +137,8 @@ export function SimulationBuilder() {
     }
   }
 
-  if (loading) return <p role="status" className="sim-loading">{B.loading}</p>;
+  if (loading || emptyBank === null) return <p role="status" className="sim-loading">{B.loading}</p>;
+  if (emptyBank) return <div data-simulation-builder=""><PageHeading title={B.title} description={B.description} /><EmptyBank /></div>;
 
   return (
     <div data-simulation-builder="">

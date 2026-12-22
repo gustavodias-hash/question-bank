@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { EmptyBank, useEmptyBank } from "@/components/shared/empty-bank";
 import {
   Table,
   TableBody,
@@ -191,6 +192,7 @@ export function ErrorNotebook() {
 
   const start = reviewHref();
   const activeFilters = Object.entries(filters).filter(([name, value]) => value !== initialFilters[name as keyof typeof initialFilters]).length;
+  const emptyBank = useEmptyBank(!loading && !error && !items.length && !activeFilters);
   const highPriority = items.filter((item) => item.priorityLevel === "Alta").length;
 
   return (
@@ -231,7 +233,7 @@ export function ErrorNotebook() {
       </details>
 
       {error ? <Alert variant="destructive" className="mb-6"><CircleAlert /><AlertTitle>{N.unavailable}</AlertTitle><AlertDescription>{error}</AlertDescription></Alert> : null}
-      {loading ? <Skeleton className="h-[75rem] rounded-lg" aria-hidden="true" /> : items.length ? (
+      {loading || emptyBank === null ? <Skeleton className="h-[75rem] rounded-lg" aria-hidden="true" /> : items.length ? (
         <Card className="overflow-hidden shadow-none">
           <div className="overflow-x-auto">
             <Table className="responsive-table [--table-min-width:70rem]">
@@ -251,7 +253,7 @@ export function ErrorNotebook() {
           </div>
           <div className="border-t px-4 empty:hidden"><ListPager {...pager} /></div>
         </Card>
-      ) : (
+      ) : emptyBank ? <EmptyBank /> : (
         <section className="border-y py-6"><h2 className="font-semibold">{N.emptyTitle}</h2><p className="mt-1 text-sm text-muted-foreground">{N.emptyHint}</p>{activeFilters ? <Button className="mt-4" variant="outline" onClick={() => setFilters(initialFilters)}><RotateCcw /> {N.clearFilters}</Button> : <Button className="mt-4" asChild variant="outline"><a href="/practice">{t.titles.practice}</a></Button>}</section>
       )}
     </>
