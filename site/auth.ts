@@ -46,6 +46,7 @@ export type SessionIdentity = { email: string; role: SessionRole };
 const OAUTH_MAX_AGE_SECONDS = 10 * 60;
 const GOOGLE_AUTHORIZE_URL = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const GOOGLE_TIMEOUT_MS = 10_000;
 const GOOGLE_ISSUERS = new Set(["https://accounts.google.com", "accounts.google.com"]);
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "[::1]"]);
 const IDENTITY_HEADER_PREFIXES = ["x-banco-user-", "oai-authenticated-"];
@@ -355,6 +356,8 @@ async function finishGoogle(request: Request, url: URL, env: AuthEnv, deps: Requ
         grant_type: "authorization_code",
         code_verifier: pending.verifier,
       }).toString(),
+      // Covers the body too. No second try: Google accepts each code only once.
+      signal: AbortSignal.timeout(GOOGLE_TIMEOUT_MS),
     });
     if (response.ok) claims = decodeIdToken(((await response.json()) as { id_token?: unknown }).id_token);
     else {
