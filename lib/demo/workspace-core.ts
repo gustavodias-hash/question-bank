@@ -62,7 +62,7 @@ export function simulationDetail(state: DemoState, simulation: DemoSimulationRow
     const full = toQuestion(state, row);
     const base = {
       simulationQuestionId: item.simulationQuestionId, position: item.position, selectedOption: item.selectedOption, confidence: item.confidence || "Branco", answeredAt: item.answeredAt,
-      id: full.id, statement: full.statement, baseTextId: full.baseTextId, baseTextTitle: full.baseTextTitle, baseTextContent: full.baseTextContent,
+      id: full.id, statement: full.statement, language: full.language, baseTextId: full.baseTextId, baseTextTitle: full.baseTextTitle, baseTextContent: full.baseTextContent,
       disciplineId: full.disciplineId, disciplineName: full.disciplineName, topicId: full.topicId, topicName: full.topicName, subtopic: full.subtopic,
       classificationMethod: full.classificationMethod, classificationConfidence: full.classificationConfidence, classificationReviewRequired: full.classificationReviewRequired,
       commentOrigin: "Não informada", commentReviewStatus: "Não revisado", difficulty: full.difficulty, board: full.board, organization: full.organization,
@@ -84,7 +84,7 @@ export function pendingClassifications(state: DemoState) {
     .map((row) => {
       const question = toQuestion(state, row);
       return {
-        id: question.id, statement: question.statement, disciplineId: question.disciplineId, disciplineName: question.disciplineName, topicName: question.topicName ?? null,
+        id: question.id, statement: question.statement, language: question.language, disciplineId: question.disciplineId, disciplineName: question.disciplineName, topicName: question.topicName ?? null,
         subtopic: question.subtopic ?? null, classificationMethod: question.classificationMethod, classificationConfidence: question.classificationConfidence,
         classificationReviewRequired: true, commentReviewStatus: question.commentReviewStatus, sourceType: question.sourceType,
       };

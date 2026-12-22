@@ -160,6 +160,7 @@ const EXACT: Array<[string, string]> = [
   ["O gabarito não corresponde a uma alternativa — revisão necessária.", "The answer key does not match any option — needs review."],
   ["CONFLITO DE METADADOS — REVISÃO NECESSÁRIA", "METADATA CONFLICT — NEEDS REVIEW"],
   ["Origem desconhecida — revisão necessária.", "Unknown source — needs review."],
+  ["Idioma desconhecido — revisão necessária.", "Unknown language — needs review."],
   ["Status desconhecido — revisão necessária.", "Unknown status — needs review."],
   ["Origem do comentário desconhecida — revisão necessária.", "Unknown comment source — needs review."],
   ["Status do comentário desconhecido — revisão necessária.", "Unknown comment status — needs review."],
@@ -254,6 +255,8 @@ const EXACT: Array<[string, string]> = [
   ["A ação em lote não foi concluída; nenhuma questão fora da seleção foi alterada.", "The bulk action was not completed; no question outside the selection was changed."],
   ["Filtros de catálogo inválidos.", "Invalid catalog filters."],
   ["Filtro de histórico inválido.", "Invalid attempt history filter."],
+  ["Filtro de idioma inválido.", "Invalid language filter."],
+  ["Idioma inválido.", "Invalid language."],
   ["Um filtro de catálogo está inativo ou não existe.", "A catalog filter is inactive or does not exist."],
   ["Filtros de disciplinas inválidos.", "Invalid subject filters."],
   ["Uma disciplina selecionada está inativa ou não existe.", "A selected subject is inactive or does not exist."],
@@ -354,7 +357,7 @@ const ENTITY_LABELS: Record<string, string> = {
   assunto: "a topic", banca: "an exam board", "órgão": "an institution", concurso: "an exam", cargo: "a role",
 };
 const FIELD_LABELS: Record<string, string> = {
-  "Origem da questão": "Question source", "Status da questão": "Question status",
+  "Origem da questão": "Question source", "Status da questão": "Question status", "Idioma da questão": "Question language",
   "Origem do comentário": "Comment source", "Status do comentário": "Comment status",
 };
 const plural = (count: string, one: string, many: string) => (count === "1" ? one : many);
@@ -382,7 +385,7 @@ const PATTERNS: Array<[RegExp, (...groups: string[]) => string]> = [
   [/^Será preservado para outras (\d+) questão\(ões\)\.$/, (n) => `It will be kept for ${n} other ${plural(n, "question", "questions")}.`],
   [/^Ficarão sem (assunto|banca|órgão|concurso|cargo)\. Nenhuma questão será apagada\.$/, (label) => `They will no longer have ${ENTITY_LABELS[label]}. No question will be deleted.`],
   [/^O cadastro “([\s\S]*)” está inativo\. Reative-o nas configurações ou escolha outro\.$/, (name) => `The entry “${name}” is inactive. Reactivate it in Settings or choose another one.`],
-  [/^(Origem da questão|Status da questão|Origem do comentário|Status do comentário) inválido\(a\)\.$/, (label) => `Invalid ${FIELD_LABELS[label].toLowerCase()}.`],
+  [/^(Origem da questão|Status da questão|Idioma da questão|Origem do comentário|Status do comentário) inválido\(a\)\.$/, (label) => `Invalid ${FIELD_LABELS[label].toLowerCase()}.`],
   [/^(\d+) aviso\(s\) durante a leitura do DOCX\.$/, (n) => `${n} ${plural(n, "warning", "warnings")} while reading the DOCX.`],
   [/^([\s\S]+): codificação inválida\. Salve o TXT em UTF-8 e tente novamente\.$/, (name) => `${name}: invalid encoding. Save the TXT as UTF-8 and try again.`],
   [/^([\s\S]+): formato não permitido\. Use TXT, PDF ou DOCX\.$/, (name) => `${name}: format not allowed. Use TXT, PDF or DOCX.`],

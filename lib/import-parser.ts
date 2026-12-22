@@ -1,3 +1,4 @@
+import { DEFAULT_QUESTION_LANGUAGE, readQuestionLanguage, type QuestionLanguage } from "./question-language.ts";
 import { parseQuestionYear } from "./year.ts";
 
 export type ParsedOption = {
@@ -18,6 +19,7 @@ export type ParsedCandidate = {
   detectedNumber: string;
   rawText: string;
   statement: string;
+  language: QuestionLanguage;
   options: ParsedOption[];
   answerKey: string | null;
   comment: string | null;
@@ -182,6 +184,7 @@ function readMetadata(text: string) {
     organization: value("(?:ÓRGÃO|ORGAO)"),
     contest: value("(?:CONCURSO|PROVA)"),
     role: value("CARGO"),
+    language: value("IDIOMA"),
     year: importYear(yearRaw, "Cabeçalho"),
   };
 }
@@ -416,7 +419,7 @@ export function parseImportText(input: string): ParsedImport {
   const labels: Record<string,string> = {
     DISCIPLINA:"discipline", ASSUNTO:"topic", SUBASSUNTO:"subtopic", BANCA:"board",
     ORGAO:"organization", CONCURSO:"contest", PROVA:"contest", CARGO:"role", ANO:"year",
-    ORIGEM:"sourceType", DIFICULDADE:"difficulty", STATUS:"status", TEXTOBASE:"baseText",
+    ORIGEM:"sourceType", DIFICULDADE:"difficulty", STATUS:"status", IDIOMA:"language", TEXTOBASE:"baseText",
     ORIGEMDOCOMENTARIO:"commentOrigin", STATUSDOCOMENTARIO:"commentReviewStatus",
   };
   const originNames: Record<string,string> = { oficial:"Oficial", "material externo":"Material externo", manual:"Manual", "gerada por ia":"Gerada por IA" };
@@ -524,6 +527,11 @@ export function parseImportText(input: string): ParsedImport {
     if(conflicts.length){warnings.push("CONFLITO DE METADADOS — REVISÃO NECESSÁRIA");confidence-=25;}
     const sourceType=metadata.sourceType ? originNames[normalizeComparableText(metadata.sourceType)] ?? metadata.sourceType : null;
     const explicitStatus=metadata.status ? statusNames[normalizeComparableText(metadata.status)] ?? metadata.status : null;
+    // Optional label, in the question or in the document header: without it (or with an unknown value,
+    // which the review points out) the default applies.
+    const languageLabel=metadata.language??documentMetadata.language;
+    const readLanguage=languageLabel ? readQuestionLanguage(languageLabel) : DEFAULT_QUESTION_LANGUAGE;
+    if(!readLanguage){warnings.push("Idioma desconhecido — revisão necessária.");confidence-=10;}
     const commentOrigin=metadata.commentOrigin ? commentOriginNames[normalizeComparableText(metadata.commentOrigin)] ?? metadata.commentOrigin : "Não informada";
     const commentReviewStatus=metadata.commentReviewStatus ? commentStatusNames[normalizeComparableText(metadata.commentReviewStatus)] ?? metadata.commentReviewStatus : "Não revisado";
     if(metadata.sourceType&&!originNames[normalizeComparableText(metadata.sourceType)]){warnings.push("Origem desconhecida — revisão necessária.");confidence-=10;}
@@ -536,7 +544,7 @@ export function parseImportText(input: string): ParsedImport {
     const explicitSubtopic=metadata.subtopic;
     const hasExplicit=Boolean(explicitDiscipline||explicitTopic||explicitSubtopic);
     return {
-      detectedNumber:String(start.number),rawText:blockLines.join("\n").trim(),statement,options,answerKey,comment,
+      detectedNumber:String(start.number),rawText:blockLines.join("\n").trim(),statement,language:readLanguage??DEFAULT_QUESTION_LANGUAGE,options,answerKey,comment,
       commentOrigin,commentReviewStatus,baseTextKey:baseText?.key??null,
       board:metadata.board??documentMetadata.board,organization:metadata.organization??documentMetadata.organization,
       contest:metadata.contest??documentMetadata.contest,role:metadata.role??documentMetadata.role,

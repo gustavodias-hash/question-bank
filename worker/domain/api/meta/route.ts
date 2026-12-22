@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureDefaultDisciplines } from "@/db/defaults";
 import { getD1 } from "@/db";
+import { sortQuestionLanguages } from "@/lib/question-language";
 import { cleanEntityName, normalizeEntityName, slugifyEntity } from "@/lib/entities";
 
 export const dynamic = "force-dynamic";
@@ -14,12 +15,13 @@ export async function GET(request: NextRequest) {
     const includeInactive = request.nextUrl.searchParams.get("includeInactive") === "1";
     const db = getD1();
     const active = includeInactive ? "" : " WHERE active = 1";
-    const [disciplines, topics, subtopics, catalogs, years] = await db.batch<Record<string, unknown>>([
+    const [disciplines, topics, subtopics, catalogs, years, languages] = await db.batch<Record<string, unknown>>([
       db.prepare(`SELECT id, name, slug, normalized_name AS normalizedName, active, sort_order AS sortOrder FROM disciplines${active} ORDER BY sort_order, name LIMIT ${MAX_LISTED}`),
       db.prepare(`SELECT id, discipline_id AS disciplineId, name, normalized_name AS normalizedName, active, sort_order AS sortOrder FROM topics${active} ORDER BY sort_order, name LIMIT ${MAX_LISTED}`),
       db.prepare(`SELECT id, topic_id AS parentId, name, normalized_name AS normalizedName, active, sort_order AS sortOrder FROM subtopics${active} ORDER BY sort_order, name LIMIT ${MAX_LISTED}`),
       db.prepare(`SELECT id, kind, name, normalized_name AS normalizedName, active, sort_order AS sortOrder FROM catalog_entities${active} ORDER BY kind, sort_order, name LIMIT ${MAX_LISTED}`),
       db.prepare("SELECT DISTINCT year FROM questions WHERE year IS NOT NULL ORDER BY year DESC"),
+      db.prepare("SELECT DISTINCT language FROM questions"),
     ]);
     const all = catalogs.results ?? [];
     const byKind = (kind: string) => all.filter((entry) => String(entry.kind) === kind);
@@ -33,6 +35,7 @@ export async function GET(request: NextRequest) {
       roles: byKind("role"),
       difficulties: byKind("difficulty"),
       years: ((years.results ?? []) as Array<{year:number}>).map((row)=>Number(row.year)),
+      languages: sortQuestionLanguages((languages.results ?? []).map((row) => row.language)),
     });
   } catch (error) {
     console.error("meta_load_failed", error);

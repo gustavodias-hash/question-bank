@@ -155,7 +155,7 @@ export async function PATCH(request: NextRequest, context: RouteContext, config:
           contest = ?, contest_id = ?, role = ?, role_id = ?, difficulty = ?, difficulty_id = ?, status = ?, year = ?, confidence = ?, warnings = ?,
           conflicts_json = '[]',
           duplicate_decision = ?, source_type = ?, review_state = ?, missing_entities_json = ?,
-          transcription_corrected = ?, updated_at = CURRENT_TIMESTAMP
+          transcription_corrected = ?, language = ?, updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `)
       .bind(
@@ -191,6 +191,7 @@ export async function PATCH(request: NextRequest, context: RouteContext, config:
         reviewState,
         JSON.stringify(missingEntities),
         body.transcriptionCorrected ? 1 : 0,
+        clean(body.language) ?? String(current.language),
         id,
       );
     await db.batch([

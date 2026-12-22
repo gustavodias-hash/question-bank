@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getD1 } from "@/db";
 import { getReviewItems } from "@/lib/server/review";
+import { parseQuestionLanguages } from "@/lib/question-language";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,10 @@ function clean(value: string | null) {
 export async function GET(request: NextRequest) {
   try {
     const params = request.nextUrl.searchParams;
+    const languages = parseQuestionLanguages(params.getAll("languages"));
+    if (!languages) return NextResponse.json({ error: "Filtro de idioma inválido." }, { status: 400 });
     const result = await getReviewItems({
+      languages,
       disciplineId: Number(params.get("disciplineId") || 0) || undefined,
       topicId: Number(params.get("topicId") || 0) || undefined,
       subtopic: clean(params.get("subtopic")),

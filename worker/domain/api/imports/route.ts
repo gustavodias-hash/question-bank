@@ -186,11 +186,11 @@ export async function POST(request: NextRequest) {
               classification_review_required, board, board_id, organization, organization_id, contest, contest_id,
               role, role_id, difficulty, difficulty_id, status, year, confidence, warnings,
               metadata_json, conflicts_json, missing_entities_json, visual_review_required,
-              duplicate_question_ids, source_type, review_state
+              duplicate_question_ids, source_type, language, review_state
             ) VALUES (
               ${importId},
               CASE WHEN ? < 0 THEN NULL ELSE (SELECT id FROM import_base_texts WHERE import_id = ${importId} ORDER BY id LIMIT 1 OFFSET ?) END,
-              ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pendente'
+              ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'Pendente'
             )
           `)
           .bind(
@@ -231,6 +231,7 @@ export async function POST(request: NextRequest) {
             item.hasVisual ? 1 : 0,
             JSON.stringify(duplicates),
             candidate.sourceType || "Material externo",
+            candidate.language,
           ));
         if (candidate.options.length) {
           optionCount += candidate.options.length;

@@ -16,6 +16,7 @@ import { balancedCounts, selectedIds } from "@/lib/study-selection";
 import { parseQuestionYear } from "@/lib/year";
 import { questionSearchCondition } from "@/lib/server/question-search";
 import { parseAttemptHistory } from "@/lib/attempt-history";
+import { DEFAULT_QUESTION_LANGUAGE, parseQuestionLanguages } from "@/lib/question-language";
 
 // Same aliases as questionSelect: the search uses q, t (topic) and bt (passage).
 const QUESTION_FROM = "FROM questions q JOIN disciplines d ON d.id=q.discipline_id LEFT JOIN topics t ON t.id=q.topic_id LEFT JOIN base_texts bt ON bt.id=q.base_text_id";
@@ -47,6 +48,8 @@ export async function GET(request: NextRequest) {
     const bindings: Array<string | number> = [];
     const history = parseAttemptHistory(params.get("history"));
     if (!history) return NextResponse.json({ error: "Filtro de histórico inválido." }, { status: 400 });
+    const languages = parseQuestionLanguages(params.getAll("languages"));
+    if (!languages) return NextResponse.json({ error: "Filtro de idioma inválido." }, { status: 400 });
     const search = questionSearchCondition(params.get("q"));
     const disciplineId = Number(params.get("disciplineId") || 0);
     const topicId = Number(params.get("topicId") || 0);
@@ -124,6 +127,10 @@ export async function GET(request: NextRequest) {
     // JSON list (one parameter per filter): D1 accepts at most 100 parameters per query.
     for(const [column,ids] of [...catalogFilters.map(([,column,ids])=>[column,ids] as const),["year",years] as const]){
       if(ids.length){conditions.push(`q.${column} IN (SELECT value FROM json_each(?))`);bindings.push(JSON.stringify(ids));}
+    }
+    if (languages.length) {
+      conditions.push("q.language IN (SELECT value FROM json_each(?))");
+      bindings.push(JSON.stringify(languages));
     }
     if (status) {
       conditions.push("q.status = ?");
@@ -313,8 +320,8 @@ export async function POST(request: NextRequest) {
           classification_review_required, answer_key, comment, comment_origin, comment_review_status,
           difficulty, difficulty_id, board, board_id, organization, organization_id,
           contest, contest_id, role, role_id, year, original_number, source_type, source_name,
-          notes, status, transcription_corrected
-        ) VALUES (?, ${baseInsert ? "(SELECT MAX(id) FROM base_texts)" : "?"}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          notes, status, transcription_corrected, language
+        ) VALUES (?, ${baseInsert ? "(SELECT MAX(id) FROM base_texts)" : "?"}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         RETURNING id
       `)
       .bind(
@@ -348,6 +355,7 @@ export async function POST(request: NextRequest) {
         clean(body.notes),
         annulled ? "Anulada" : clean(body.status) ?? (answerKey ? "Ativa" : "Sem gabarito"),
         body.transcriptionCorrected ? 1 : 0,
+        clean(body.language) ?? DEFAULT_QUESTION_LANGUAGE,
       )
       ;
     // The batch owns SQLite's write lock. The new AUTOINCREMENT id is MAX(id)

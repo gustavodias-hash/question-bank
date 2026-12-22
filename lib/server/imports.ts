@@ -48,7 +48,7 @@ const summaryColumns = `
 
 /** What the import page, the review and the confirmation read of a candidate (alias c). */
 export const candidateColumns = `
-  c.id, c.import_id, c.base_text_candidate_id, c.detected_number, c.raw_text, c.statement, c.answer_key,
+  c.id, c.import_id, c.base_text_candidate_id, c.detected_number, c.raw_text, c.statement, c.language, c.answer_key,
   c.comment, c.comment_origin, c.comment_review_status, c.discipline_id, c.topic_name, c.topic_id,
   c.subtopic, c.subtopic_id, c.classification_method, c.classification_confidence,
   c.classification_review_required, c.board, c.board_id, c.organization, c.organization_id,
@@ -173,6 +173,7 @@ export async function getImportById(id: number): Promise<ImportDetail | null> {
     detectedNumber: candidate.detected_number as string | null,
     rawText: candidate.raw_text as string | null,
     statement: String(candidate.statement),
+    language: candidate.language as ImportCandidate["language"],
     answerKey: candidate.answer_key as string | null,
     comment: candidate.comment as string | null,
     commentOrigin: String(candidate.comment_origin || "Não informada"),

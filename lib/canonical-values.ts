@@ -6,6 +6,9 @@
 
 export const QUESTION_STATUSES = ["Ativa", "Anulada", "Desatualizada", "Sem gabarito", "Em revisão"] as const;
 
+/** Language of the question's own text. Display order; names in lib/question-language.ts. */
+export const QUESTION_LANGUAGES = ["pt-BR", "en"] as const;
+
 export const SOURCE_TYPES = ["Oficial", "Material externo", "Manual", "Gerada por IA"] as const;
 
 export const COMMENT_ORIGINS = ["Material original", "Elaborado pelo professor", "ChatGPT", "Manual", "Não informada"] as const;

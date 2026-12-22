@@ -6,6 +6,7 @@ import * as canonical from "../lib/canonical-values.ts";
 // Valores gravados no D1 e trocados com a API: mudar qualquer um exige migração de dados.
 test("Canonical values: exact lists, in Portuguese and in display order", () => {
   assert.deepEqual(canonical.QUESTION_STATUSES, ["Ativa", "Anulada", "Desatualizada", "Sem gabarito", "Em revisão"]);
+  assert.deepEqual(canonical.QUESTION_LANGUAGES, ["pt-BR", "en"]);
   assert.deepEqual(canonical.SOURCE_TYPES, ["Oficial", "Material externo", "Manual", "Gerada por IA"]);
   assert.deepEqual(canonical.COMMENT_ORIGINS, ["Material original", "Elaborado pelo professor", "ChatGPT", "Manual", "Não informada"]);
   assert.deepEqual(canonical.COMMENT_REVIEW_STATUSES, ["Revisado", "Não revisado"]);
@@ -25,7 +26,7 @@ test("Canonical values: the module exports no lists beyond the ones pinned above
   assert.deepEqual(lists, [
     "ANSWER_CONFIDENCES", "ATTEMPT_CONFIDENCES", "CLASSIFICATION_CONFIDENCES", "CLASSIFICATION_METHODS",
     "CLOSED_CANDIDATE_STATES", "COMMENT_ORIGINS", "COMMENT_REVIEW_STATUSES", "DUPLICATE_DECISIONS",
-    "QUESTION_STATUSES", "SESSION_TYPES", "SOURCE_TYPES", "TIMER_MODES", "WEAK_RESULTS",
+    "QUESTION_LANGUAGES", "QUESTION_STATUSES", "SESSION_TYPES", "SOURCE_TYPES", "TIMER_MODES", "WEAK_RESULTS",
   ]);
 });
 

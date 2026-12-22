@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createMiniflare, localWorkerOptions } from "./helpers/miniflare.ts";
 import { makePng } from "./helpers/images.ts";
 import { IMPORT_BATCH_SIZE, runImportBatches } from "../lib/import-batch.ts";
+import { questionLanguageScenario } from "./helpers/question-language-scenario.ts";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const secret = "only-local-test-secret";
@@ -1143,6 +1144,13 @@ test("the private Worker integrates D1, domain rules, batch and R2 without publi
     await atomicDb.prepare("DROP TRIGGER history_atomic_ignore").run();
     const removed=await invoke("attempts","DELETE",{mode:"selected",ids:[before[0]],expectedCount:1});assert.equal(removed.status,200);assert.equal((await removed.json()as{affected:number}).affected,1);assert.deepEqual(await ids(),[before[1]]);
   });
+  await t.test("Question language: the same path as the demo, from creation to the filters",async()=>{
+    await questionLanguageScenario(async(path,method="GET",body)=>{
+      const response=await invoke(path,method,body);
+      return {status:response.status,body:await response.json() as Record<string,unknown>};
+    });
+  });
+
   await t.test("Sign-in history: stores country and browser, returns the 20 latest and has no column for an IP",async()=>{
     assert.deepEqual((await (await invoke("access-log")).json() as {entries:unknown[]}).entries,[]);
     for(let i=1;i<=22;i++)assert.equal((await invoke("access-log","POST",{country:i===22?"br<script>":"BR",browser:i===22?"x".repeat(500):`Chrome ${i} · Windows`,ip:"203.0.113.7"})).status,201);

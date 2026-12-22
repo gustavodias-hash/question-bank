@@ -1,9 +1,10 @@
-import { COMMENT_ORIGINS, COMMENT_REVIEW_STATUSES, QUESTION_STATUSES, SOURCE_TYPES } from "./canonical-values.ts";
+import { COMMENT_ORIGINS, COMMENT_REVIEW_STATUSES, QUESTION_LANGUAGES, QUESTION_STATUSES, SOURCE_TYPES } from "./canonical-values.ts";
 
 export function questionMetadataError(body: Record<string, unknown>) {
   for (const [field, values, label] of [
     ["sourceType", SOURCE_TYPES, "Origem da questão"],
     ["status", QUESTION_STATUSES, "Status da questão"],
+    ["language", QUESTION_LANGUAGES, "Idioma da questão"],
     ["commentOrigin", COMMENT_ORIGINS, "Origem do comentário"],
     ["commentReviewStatus", COMMENT_REVIEW_STATUSES, "Status do comentário"],
   ] as const) {

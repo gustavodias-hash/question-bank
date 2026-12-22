@@ -27,7 +27,7 @@ const catalogColumns: Record<keyof Catalog, string[]> = {
 const questionProjection = questionColumns.map((column) => `q.${column}`).join(", ");
 
 export const pendingClassificationSql = `
-  SELECT q.id, q.statement, q.discipline_id AS disciplineId,
+  SELECT q.id, q.statement, q.language, q.discipline_id AS disciplineId,
     d.name AS disciplineName, t.name AS topicName, q.subtopic,
     q.classification_method AS classificationMethod,
     q.classification_confidence AS classificationConfidence,

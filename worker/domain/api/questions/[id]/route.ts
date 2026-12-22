@@ -179,7 +179,7 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
           comment_review_status = ?, difficulty = ?, difficulty_id = ?, board = ?, board_id = ?, organization = ?, organization_id = ?,
           contest = ?, contest_id = ?, role = ?, role_id = ?, year = ?,
           original_number = ?, source_type = ?, source_name = ?, notes = ?,
-          status = ?, transcription_corrected = ?, updated_at = CURRENT_TIMESTAMP
+          status = ?, transcription_corrected = ?, language = ?, updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
       `)
       .bind(
@@ -206,6 +206,8 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
         clean(body.notes),
         newStatus,
         body.transcriptionCorrected || (current.sourceType === "Oficial" && contentChanges.length) ? 1 : 0,
+        // A request that does not mention the language keeps the stored one.
+        clean(body.language) ?? current.language,
         id,
       );
 

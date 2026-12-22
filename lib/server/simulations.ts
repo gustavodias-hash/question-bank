@@ -79,7 +79,7 @@ export async function getSimulationDetail(id: number, forceReveal = false) {
       SELECT
         sq.id AS simulation_question_id, sq.position, sq.selected_option,
         sq.confidence, sq.result, sq.is_correct, sq.answered_at,
-        q.id, q.statement, q.base_text_id, bt.title AS base_text_title,
+        q.id, q.statement, q.language, q.base_text_id, bt.title AS base_text_title,
         bt.content AS base_text_content, q.discipline_id,
         d.name AS discipline_name, q.topic_id, t.name AS topic_name,
         q.subtopic, q.classification_method, q.classification_confidence,
@@ -131,6 +131,7 @@ export async function getSimulationDetail(id: number, forceReveal = false) {
       answeredAt: row.answered_at ? String(row.answered_at) : null,
       id: number(row.id),
       statement: String(row.statement),
+      language: row.language as SimulationQuestion["language"],
       baseTextId: nullableNumber(row.base_text_id),
       baseTextTitle: row.base_text_title ? String(row.base_text_title) : null,
       baseTextContent: row.base_text_content ? String(row.base_text_content) : null,

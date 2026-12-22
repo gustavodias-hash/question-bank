@@ -11,6 +11,7 @@ import type { AccessEntry } from "../access-log.ts";
 import { parseAttemptHistory } from "../attempt-history.ts";
 import { normalizeEntityName } from "../entities.ts";
 import { WEAK_RESULTS } from "../canonical-values.ts";
+import { parseQuestionLanguages, sortQuestionLanguages } from "../question-language.ts";
 import { normalizeSearchText, searchTerms } from "../settings-search.ts";
 import { balancedCounts, selectedIds } from "../study-selection.ts";
 import { calculateReviewPriority, daysSince, masteryWeight, reviewStatus } from "../study-metrics.ts";
@@ -114,6 +115,8 @@ function questionsGet(ctx: WorkspaceContext, params: URLSearchParams): Workspace
   }
   const history = parseAttemptHistory(params.get("history"));
   if (!history) return fail("Filtro de histórico inválido.");
+  const languages = parseQuestionLanguages(params.getAll("languages"));
+  if (!languages) return fail("Filtro de idioma inválido.");
   const status = params.get("status")?.trim() || null;
   const sourceType = params.get("sourceType")?.trim() || null;
   const commentFilter = params.get("comment")?.trim() || null;
@@ -137,6 +140,7 @@ function questionsGet(ctx: WorkspaceContext, params: URLSearchParams): Workspace
     const catalogValue = { board: question.boardId, organization: question.organizationId, contest: question.contestId, role: question.roleId, difficulty: question.difficultyId };
     if (CATALOG_KINDS.some((kind) => catalogIds[kind]!.length && !catalogIds[kind]!.includes(Number(catalogValue[kind])))) return false;
     if (years.length && !years.includes(Number(question.year))) return false;
+    if (languages.length && !languages.includes(question.language)) return false;
     if (status && question.status !== status) return false;
     if (sourceType && question.sourceType !== sourceType) return false;
     const hasComment = Boolean(question.comment?.trim());
@@ -277,7 +281,7 @@ function attemptRow(view: DemoView, attempt: DemoAttempt) {
   return {
     id: attempt.id, questionId: attempt.questionId, selectedOption: attempt.selectedOption, confidence: attempt.confidence,
     result: attempt.result, isCorrect: attempt.isCorrect, sessionType: attempt.sessionType, simulationId: attempt.simulationId,
-    answeredAt: attempt.answeredAt, statement: question?.statement ?? "", disciplineName: question?.disciplineName ?? "", topicName: question?.topicName ?? null,
+    answeredAt: attempt.answeredAt, statement: question?.statement ?? "", language: question?.language, disciplineName: question?.disciplineName ?? "", topicName: question?.topicName ?? null,
   };
 }
 
@@ -314,6 +318,7 @@ export function demoDashboard(view: DemoView) {
 // ------------------------------------------------------------------ review
 
 export function demoReviewItems(view: DemoView, params: URLSearchParams) {
+  const languages = parseQuestionLanguages(params.getAll("languages")) ?? [];
   const graded = considered(view);
   const topicMastery = new Map(groupBy(graded, (attempt) => String(attempt.question.topicId)).map((group) => [group[0].question.topicId, aggregate(group).masteryPercent]));
   const now = new Date(view.nowMs);
@@ -338,7 +343,7 @@ export function demoReviewItems(view: DemoView, params: URLSearchParams) {
       attempts: own.length, topicMasteryPercent: mastery, manualMarked, secureStreak, lastResult,
     });
     return {
-      id: question.id, disciplineId: question.disciplineId, disciplineName: question.disciplineName, topicId: question.topicId ?? null, topicName: question.topicName ?? null,
+      id: question.id, language: question.language, disciplineId: question.disciplineId, disciplineName: question.disciplineName, topicId: question.topicId ?? null, topicName: question.topicName ?? null,
       subtopic: question.subtopic ?? null, board: question.board ?? null, year: question.year ?? null, contest: question.contest ?? null, sourceType: question.sourceType,
       status: question.status, lastAttemptAt, lastResult, attemptCount: own.length, errorCount: counts.errors, doubtCount: counts.doubts, guessCount: counts.guesses,
       lastReviewedAt: latest((attempt) => ["Caderno", "Revisão recomendada"].includes(attempt.sessionType)), lastSafeCorrectAt, manualMarked, secureStreak,
@@ -346,6 +351,7 @@ export function demoReviewItems(view: DemoView, params: URLSearchParams) {
     };
   }).filter((item) => {
     if (!(item.errorCount > 0 || item.doubtCount > 0 || item.guessCount > 0 || item.manualMarked)) return false;
+    if (languages.length && !languages.includes(item.language)) return false;
     const disciplineId = Number(params.get("disciplineId") || 0), topicId = Number(params.get("topicId") || 0);
     if (disciplineId && item.disciplineId !== disciplineId) return false;
     if (topicId && item.topicId !== topicId) return false;
@@ -431,6 +437,7 @@ export function demoMeta(state: DemoState, includeInactive = false) {
     roles: catalog("role"),
     difficulties: catalog("difficulty"),
     years: [...new Set(state.questions.map((question) => question.year).filter((year): year is number => typeof year === "number"))].sort((a, b) => b - a),
+    languages: sortQuestionLanguages(state.questions.map((question) => question.language)),
   };
 }
 
@@ -495,15 +502,20 @@ async function read(ctx: WorkspaceContext, path: string, params: URLSearchParams
     case "/api/dashboard": return ok(demoDashboard(demoView(state, ctx.nowMs)));
     case "/api/questions": return questionsGet(ctx, params);
     case "/api/statistics": return ok(demoStatistics(demoView(state, ctx.nowMs), { period: params.get("period") || "all", from: params.get("from"), to: params.get("to"), sourceType: params.get("sourceType") }));
-    case "/api/review": return ok(demoReviewItems(demoView(state, ctx.nowMs), params));
+    case "/api/review":
+      if (!parseQuestionLanguages(params.getAll("languages"))) return fail("Filtro de idioma inválido.");
+      return ok(demoReviewItems(demoView(state, ctx.nowMs), params));
     case "/api/attempts": {
       const view = demoView(state, ctx.nowMs);
       const disciplineId = Number(params.get("disciplineId") || 0);
       const result = params.get("result")?.trim();
+      const languages = parseQuestionLanguages(params.getAll("languages"));
+      if (!languages) return fail("Filtro de idioma inválido.");
       const limit = Math.min(Math.max(Number(params.get("limit") || 100), 1), 250);
       const offset = Math.max(Number(params.get("offset") || 0), 0);
       const rows = [...state.attempts].sort(newestFirst).map((attempt) => attemptRow(view, attempt))
-        .filter((row) => (!disciplineId || view.questions.find((q) => q.id === row.questionId)?.disciplineId === disciplineId) && (!result || row.result === result));
+        .filter((row) => (!disciplineId || view.questions.find((q) => q.id === row.questionId)?.disciplineId === disciplineId) && (!result || row.result === result)
+          && (!languages.length || (row.language !== undefined && languages.includes(row.language))));
       return ok({ attempts: rows.slice(offset, offset + limit), total: rows.length });
     }
     case "/api/simulations": {

@@ -213,7 +213,7 @@ test("Demo: the mock exam score and dashboard match the attempts (calculateMetri
 
 test("Demo: every read endpoint answers with the API contracts", async () => {
   const meta = (await call("/api/meta")).body!;
-  assert.deepEqual(Object.keys(meta).sort(), ["boards", "contests", "difficulties", "disciplines", "organizations", "roles", "subtopics", "topics", "years"]);
+  assert.deepEqual(Object.keys(meta).sort(), ["boards", "contests", "difficulties", "disciplines", "languages", "organizations", "roles", "subtopics", "topics", "years"]);
   assert.deepEqual(meta.years, [2026, 2025, 2024, 2023]);
   const bank = (await call("/api/questions?page=1&pageSize=25")).body!;
   assert.equal(bank.total, 15);

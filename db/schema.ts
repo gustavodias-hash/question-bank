@@ -95,6 +95,7 @@ export const questions = sqliteTable(
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     statement: text("statement").notNull(),
+    language: text("language").notNull().default("pt-BR"),
     baseTextId: integer("base_text_id").references(() => baseTexts.id, {
       onDelete: "set null",
     }),
@@ -356,6 +357,7 @@ export const importCandidates = sqliteTable(
     detectedNumber: text("detected_number"),
     rawText: text("raw_text"),
     statement: text("statement").notNull(),
+    language: text("language").notNull().default("pt-BR"),
     answerKey: text("answer_key"),
     comment: text("comment"),
     commentOrigin: text("comment_origin").notNull().default("Não informada"),

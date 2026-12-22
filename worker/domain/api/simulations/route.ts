@@ -3,11 +3,13 @@ import { TIMER_MODES } from "@/lib/canonical-values";
 import { getD1 } from "@/db";
 import { listSimulations } from "@/lib/server/simulations";
 import { balancedCounts,selectedIds } from "@/lib/study-selection";
+import { parseQuestionLanguages } from "@/lib/question-language";
 
 export const dynamic = "force-dynamic";
 
 type Allocation = { disciplineId: number; topicId:number|null; subtopicId:number|null; quantity: number };
 type SimulationFilters = {
+  languages?: string[];
   sourceMode?: string;
   boardIds?: number[];
   organizationIds?: number[];
@@ -54,6 +56,10 @@ function eligibility(filters: SimulationFilters, disciplineIds: number[]) {
   for(const [column,ids] of [["board_id",filters.boardIds],["organization_id",filters.organizationIds],["contest_id",filters.contestIds],["role_id",filters.roleIds],["difficulty_id",filters.difficultyIds],["year",filters.years]] as const){
     if(ids?.length){conditions.push(`q.${column} IN (SELECT value FROM json_each(?))`);bindings.push(JSON.stringify(ids));}
   }
+  if (filters.languages?.length) {
+    conditions.push("q.language IN (SELECT value FROM json_each(?))");
+    bindings.push(JSON.stringify(filters.languages));
+  }
   if (filters.neverAnswered) {
     conditions.push("NOT EXISTS (SELECT 1 FROM attempts a WHERE a.question_id = q.id)");
   }
@@ -97,6 +103,11 @@ export async function POST(request: NextRequest) {
     const body = (await request.json()) as SimulationRequest;
     const filters = (body.filters || {}) as SimulationFilters;
     if (filters.neverAnswered && filters.answeredOnly) return NextResponse.json({ error: "Escolha apenas um filtro de histórico." }, { status: 400 });
+    if (filters.languages !== undefined) {
+      const languages = Array.isArray(filters.languages) ? parseQuestionLanguages(filters.languages.map(String)) : null;
+      if (!languages) return NextResponse.json({ error: "Filtro de idioma inválido." }, { status: 400 });
+      filters.languages = languages;
+    }
     const db = getD1();
     for(const [key,kind] of [["boardIds","board"],["organizationIds","organization"],["contestIds","contest"],["roleIds","role"],["difficultyIds","difficulty"],["years","year"]] as const){
       const raw=filters[key];

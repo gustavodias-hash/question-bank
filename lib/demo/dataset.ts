@@ -613,6 +613,7 @@ export function buildDemoDataset(nowMs: number = Date.now()): DemoDataset {
     return {
       id: seed.id,
       statement: seed.statement,
+      language: "en",
       baseTextId: baseText?.id ?? null,
       baseTextTitle: baseText?.title ?? null,
       baseTextContent: baseText?.content ?? null,

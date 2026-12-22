@@ -5,6 +5,7 @@
 // No "@/" alias: Node loads this module directly in the tests.
 
 import type { EntityKind } from "../entities.ts";
+import type { QuestionLanguage } from "../question-language.ts";
 import type { MediaAsset, Question, QuestionOption } from "../types.ts";
 import {
   buildDemoDataset, DEMO_BASE_TEXTS, DEMO_CATALOG, DEMO_DISCIPLINES, DEMO_SUBTOPICS, DEMO_TOPICS,
@@ -13,7 +14,7 @@ import {
 import { DEMO_MEDIA, demoMediaAsset } from "./media.ts";
 
 /** Bump when the shape changes: an older saved workspace is then reseeded. */
-export const DEMO_STATE_VERSION = 1;
+export const DEMO_STATE_VERSION = 2;
 
 export type DemoEntity = {
   id: number;
@@ -34,6 +35,7 @@ export type DemoAudit = { id: number; field: string; oldValue: string | null; ne
 export type DemoQuestionRow = {
   id: number;
   statement: string;
+  language: QuestionLanguage;
   baseTextId: number | null;
   disciplineId: number;
   topicId: number | null;
@@ -147,6 +149,7 @@ export type DemoCandidateRow = {
   detectedNumber: string | null;
   rawText: string | null;
   statement: string;
+  language: QuestionLanguage;
   answerKey: string | null;
   comment: string | null;
   commentOrigin: string;
@@ -226,6 +229,7 @@ export function createDemoState(nowMs: number = Date.now()): DemoState {
   const questions: DemoQuestionRow[] = data.questions.map((question) => ({
     id: question.id,
     statement: question.statement,
+    language: question.language,
     baseTextId: question.baseTextId ?? null,
     disciplineId: question.disciplineId,
     topicId: question.topicId ?? null,
@@ -352,6 +356,7 @@ export function toQuestion(state: DemoState, row: DemoQuestionRow): Question {
   return {
     id: row.id,
     statement: row.statement,
+    language: row.language,
     baseTextId: baseText?.id ?? null,
     baseTextTitle: baseText?.title ?? null,
     baseTextContent: baseText?.content ?? null,

@@ -9,6 +9,7 @@ import { CLASSIFICATION_CONFIDENCES, CLOSED_CANDIDATE_STATES, COMMENT_ORIGINS, C
 import { IMPORT_BATCH_SIZE, MAX_IMPORT_DOCUMENTS, MAX_STAGED_QUESTIONS } from "../import-batch.ts";
 import { ImportFormatError, normalizeComparableText, parseImportText, parseStandaloneAnswerKey } from "../import-parser.ts";
 import { questionMetadataError, questionOptionsError } from "../question-validation.ts";
+import type { QuestionLanguage } from "../question-language.ts";
 import type { ImportCandidate, ImportDetail, ImportSummary } from "../types.ts";
 import { parseQuestionYear } from "../year.ts";
 import { entity, nextId, ownerMedia, type DemoCandidateRow, type DemoEntity, type DemoImportRow, type DemoMissingEntity, type DemoState } from "./state.ts";
@@ -186,7 +187,7 @@ const importCreate: Route = async (ctx, { body }) => {
       const id = nextId(state, "candidate");
       state.candidates.push({
         id, importId, baseTextCandidateId: candidate.baseTextKey ? baseIds.get(candidate.baseTextKey) ?? null : null, detectedNumber: candidate.detectedNumber,
-        rawText: candidate.rawText, statement: candidate.statement, answerKey: candidate.answerKey, comment: candidate.comment, commentOrigin: candidate.commentOrigin,
+        rawText: candidate.rawText, statement: candidate.statement, language: candidate.language, answerKey: candidate.answerKey, comment: candidate.comment, commentOrigin: candidate.commentOrigin,
         commentReviewStatus: candidate.commentReviewStatus, disciplineId: discipline?.id ?? null, topicName: candidate.suggestedTopic, topicId: topic?.id ?? null,
         subtopic: candidate.suggestedSubtopic, subtopicId: subtopic?.id ?? null, classificationMethod: candidate.classificationMethod,
         classificationConfidence: candidate.classificationConfidence, classificationReviewRequired: candidate.classificationReviewRequired,
@@ -294,7 +295,7 @@ async function reviewCandidate(ctx: WorkspaceContext, id: number, body: Record<s
   if (!isOneOf(QUESTION_STATUSES, finalStatus)) return fail("Escolha um status válido para a questão.");
   const value = resolved.values;
   Object.assign(current, {
-    baseTextCandidateId, detectedNumber: clean(body.detectedNumber), statement, answerKey, comment: clean(body.comment), commentOrigin, commentReviewStatus,
+    baseTextCandidateId, detectedNumber: clean(body.detectedNumber), statement, language: (clean(body.language) as QuestionLanguage | null) ?? current.language, answerKey, comment: clean(body.comment), commentOrigin, commentReviewStatus,
     disciplineId: disciplineId || null, topicName: value.topicName, topicId: value.topicId, subtopic: value.subtopic, subtopicId: value.subtopicId,
     classificationMethod: "Confirmada manualmente", classificationConfidence, classificationReviewRequired: false,
     board: value.board, boardId: value.boardId, organization: value.organization, organizationId: value.organizationId, contest: value.contest, contestId: value.contestId,
@@ -424,7 +425,7 @@ function confirmCandidate(ctx: WorkspaceContext, candidate: DemoCandidateRow, or
   const answerKeyRaw = clean(candidate.answerKey)?.toUpperCase() ?? null;
   const status = answerKeyRaw === "ANULADA" ? "Anulada" : clean(candidate.status) || (answerKeyRaw ? "Ativa" : "Sem gabarito");
   const values = {
-    statement, baseTextId, disciplineId, topicId, subtopicId: Number(candidate.subtopicId || 0) || null, subtopic: clean(candidate.subtopic),
+    statement, language: candidate.language, baseTextId, disciplineId, topicId, subtopicId: Number(candidate.subtopicId || 0) || null, subtopic: clean(candidate.subtopic),
     classificationMethod: clean(candidate.classificationMethod) || "Confirmada manualmente", classificationConfidence: clean(candidate.classificationConfidence) || "Baixa",
     classificationReviewRequired: candidate.classificationReviewRequired, answerKey: status === "Anulada" ? null : answerKeyRaw, comment: clean(candidate.comment),
     commentOrigin: clean(candidate.commentOrigin) || "Não informada", commentReviewStatus: clean(candidate.commentReviewStatus) || "Não revisado",

@@ -1,3 +1,5 @@
+import type { QuestionLanguage } from "./question-language.ts";
+
 export type Discipline = {
   id: number;
   name: string;
@@ -29,6 +31,8 @@ export type ManagedEntity = {
 };
 
 export type MetaCatalog = {
+  /** Languages that exist in the questions of the bank. */
+  languages: QuestionLanguage[];
   years: number[];
   disciplines: Discipline[];
   topics: Topic[];
@@ -62,6 +66,7 @@ export type MediaAsset = {
 export type Question = {
   id: number;
   statement: string;
+  language: QuestionLanguage;
   baseTextId?: number | null;
   baseTextTitle?: string | null;
   baseTextContent?: string | null;
@@ -116,6 +121,7 @@ export type Attempt = {
   sessionType?: string;
   simulationId?: number | null;
   statement?: string;
+  language?: QuestionLanguage;
   disciplineName?: string;
   topicName?: string | null;
 };
@@ -179,6 +185,7 @@ export type StatisticsData = {
 
 export type ReviewItem = {
   id: number;
+  language: QuestionLanguage;
   disciplineId: number;
   disciplineName: string;
   topicId?: number | null;
@@ -285,6 +292,7 @@ export type ImportCandidate = {
   detectedNumber?: string | null;
   rawText?: string | null;
   statement: string;
+  language: QuestionLanguage;
   answerKey?: string | null;
   comment?: string | null;
   commentOrigin: string;

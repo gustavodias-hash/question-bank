@@ -3,6 +3,7 @@ import { ATTEMPT_CONFIDENCES, SESSION_TYPES } from "@/lib/canonical-values";
 import { getD1 } from "@/db";
 import { getQuestionById } from "@/lib/server/questions";
 import { classifyAttempt } from "@/lib/attempt-result";
+import { parseQuestionLanguages } from "@/lib/question-language";
 
 export const dynamic = "force-dynamic";
 
@@ -16,11 +17,17 @@ export async function GET(request: NextRequest) {
     const bindings: Array<string | number> = [];
     const disciplineId = Number(params.get("disciplineId") || 0);
     const result = params.get("result")?.trim();
+    const languages = parseQuestionLanguages(params.getAll("languages"));
+    if (!languages) return NextResponse.json({ error: "Filtro de idioma inválido." }, { status: 400 });
     const limit = Math.min(Math.max(Number(params.get("limit") || 100), 1), 250);
     const offset = Math.max(Number(params.get("offset") || 0), 0);
     if (disciplineId) {
       conditions.push("q.discipline_id = ?");
       bindings.push(disciplineId);
+    }
+    if (languages.length) {
+      conditions.push("q.language IN (SELECT value FROM json_each(?))");
+      bindings.push(JSON.stringify(languages));
     }
     if (result) {
       conditions.push("a.result = ?");
@@ -34,7 +41,7 @@ export async function GET(request: NextRequest) {
           a.id, a.question_id AS questionId, a.selected_option AS selectedOption,
           a.confidence, a.result, a.is_correct AS isCorrect,
           a.session_type AS sessionType, a.simulation_id AS simulationId,
-          a.answered_at AS answeredAt, q.statement,
+          a.answered_at AS answeredAt, q.statement, q.language,
           d.name AS disciplineName, t.name AS topicName
         FROM attempts a
         JOIN questions q ON q.id = a.question_id
@@ -47,7 +54,7 @@ export async function GET(request: NextRequest) {
       db.prepare(`
         SELECT COUNT(*) AS total
         FROM attempts a
-        ${disciplineId ? "JOIN questions q ON q.id = a.question_id" : ""}
+        ${disciplineId || languages.length ? "JOIN questions q ON q.id = a.question_id" : ""}
         ${where}
       `).bind(...bindings),
     ]);
@@ -132,7 +139,7 @@ export async function DELETE(request:NextRequest){
   let phase: "validation" | "batch" | "response" = "validation";
   let affected = 0;
   try{
-    const body=await request.json() as {mode?:unknown;ids?:unknown;disciplineId?:unknown;result?:unknown;expectedCount?:unknown};
+    const body=await request.json() as {mode?:unknown;ids?:unknown;disciplineId?:unknown;result?:unknown;languages?:unknown;expectedCount?:unknown};
     const mode=String(body.mode||"");
     const expected=Number(body.expectedCount);
     if(!Number.isSafeInteger(expected)||expected<1)return NextResponse.json({error:"Confirme a quantidade de tentativas."},{status:400});
@@ -146,9 +153,12 @@ export async function DELETE(request:NextRequest){
       const disciplineId=body.disciplineId==null?null:Number(body.disciplineId);
       const result=typeof body.result==="string"?body.result.trim():"";
       if(disciplineId!==null&&(!Number.isSafeInteger(disciplineId)||disciplineId<1))return NextResponse.json({error:"Filtro inválido."},{status:400});
-      if(!disciplineId&&!result)return NextResponse.json({error:"Nenhum filtro ativo. Use Limpar todo o histórico para excluir todas."},{status:400});
+      const languages=Array.isArray(body.languages)?parseQuestionLanguages(body.languages.map(String)):body.languages==null?[]:null;
+      if(!languages)return NextResponse.json({error:"Filtro de idioma inválido."},{status:400});
+      if(!disciplineId&&!result&&!languages.length)return NextResponse.json({error:"Nenhum filtro ativo. Use Limpar todo o histórico para excluir todas."},{status:400});
       const filters:string[]=[];
       if(disciplineId){filters.push("q.discipline_id=?");bindings.push(disciplineId);}
+      if(languages.length){filters.push("q.language IN (SELECT value FROM json_each(?))");bindings.push(JSON.stringify(languages));}
       if(result){filters.push("a.result=?");bindings.push(result);}
       condition=`EXISTS (SELECT 1 FROM questions q WHERE q.id=a.question_id AND ${filters.join(" AND ")})`;
     }else if(mode==="all")condition="1=1";

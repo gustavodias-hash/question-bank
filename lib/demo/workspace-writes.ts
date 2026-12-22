@@ -4,10 +4,11 @@
 // No "@/" alias: Node loads this module directly in the tests.
 
 import { classifyAttempt } from "../attempt-result.ts";
-import { ANSWER_CONFIDENCES, ATTEMPT_CONFIDENCES, CLASSIFICATION_CONFIDENCES, CLASSIFICATION_METHODS, CLOSED_CANDIDATE_STATES, COMMENT_ORIGINS, COMMENT_REVIEW_STATUSES, QUESTION_STATUSES, SESSION_TYPES, TIMER_MODES, isOneOf } from "../canonical-values.ts";
+import { ANSWER_CONFIDENCES, ATTEMPT_CONFIDENCES, CLASSIFICATION_CONFIDENCES, CLASSIFICATION_METHODS, CLOSED_CANDIDATE_STATES, COMMENT_ORIGINS, COMMENT_REVIEW_STATUSES, QUESTION_LANGUAGES, QUESTION_STATUSES, SESSION_TYPES, TIMER_MODES, isOneOf } from "../canonical-values.ts";
 import { cleanEntityName, normalizeEntityName, slugifyEntity, type EntityKind } from "../entities.ts";
 import { classifyQuestionText } from "../import-parser.ts";
 import { MAX_IMAGE_BYTES, validateImage } from "../media-validation.ts";
+import { DEFAULT_QUESTION_LANGUAGE, parseQuestionLanguages, type QuestionLanguage } from "../question-language.ts";
 import { questionMetadataError, questionOptionsError } from "../question-validation.ts";
 import { balancedCounts, selectedIds } from "../study-selection.ts";
 import { calculateMetrics } from "../study-metrics.ts";
@@ -113,6 +114,8 @@ function parseQuestionBody(state: DemoState, body: Record<string, unknown>) {
   return {
     value: {
       year, statement, disciplineId, options, annulled, answerKey, topicId, subtopicId,
+      // Checked by questionMetadataError; null when the request does not mention it.
+      language: clean(body.language) as QuestionLanguage | null,
       commentOrigin: commentOrigins.has(commentOrigin) ? commentOrigin : "Não informada",
       commentReviewStatus: commentStatuses.has(commentReviewStatus) ? commentReviewStatus : "Não revisado",
       catalog: {
@@ -146,7 +149,7 @@ const questionCreate: Route = (ctx, { body }) => {
   const id = nextId(state, "question");
   const { catalog } = value;
   state.questions.push({
-    id, statement: value.statement!, baseTextId, disciplineId: value.disciplineId, topicId: value.topicId, subtopicId: value.subtopicId,
+    id, statement: value.statement!, language: value.language ?? DEFAULT_QUESTION_LANGUAGE, baseTextId, disciplineId: value.disciplineId, topicId: value.topicId, subtopicId: value.subtopicId,
     subtopic: clean(body.subtopic), classificationMethod: classificationMethods.has(method) ? method : "Manual",
     classificationConfidence: classificationConfidences.has(confidence) ? confidence : "Alta",
     classificationReviewRequired: Boolean(body.classificationReviewRequired), answerKey: value.answerKey, comment: clean(body.comment),
@@ -215,7 +218,7 @@ const questionUpdate: Route = async (ctx, { body, id }) => {
   const official = current.sourceType === "Oficial" && contentChanges.length > 0;
   const { catalog } = value;
   Object.assign(row, {
-    statement: value.statement!, baseTextId, disciplineId: value.disciplineId, topicId: value.topicId, subtopicId: value.subtopicId,
+    statement: value.statement!, language: value.language ?? row.language, baseTextId, disciplineId: value.disciplineId, topicId: value.topicId, subtopicId: value.subtopicId,
     subtopic: value.subtopicId ? entity(state, "subtopic", value.subtopicId)?.name ?? null : null,
     classificationMethod: classificationMethods.has(method) ? method : row.classificationMethod,
     classificationConfidence: classificationConfidences.has(confidence) ? confidence : row.classificationConfidence,
@@ -330,6 +333,7 @@ const questionsBulk: Route = async (ctx, { body }) => {
   const rows = state.questions.filter((row) => ids.includes(row.id));
   if (rows.length !== ids.length) return fail("Uma questão selecionada não está mais disponível. Atualize a seleção; nada foi alterado.", 409);
   if (action === "status" && !isOneOf(QUESTION_STATUSES, String(body.value))) return fail("Status inválido.");
+  if (action === "language" && !isOneOf(QUESTION_LANGUAGES, body.value)) return fail("Idioma inválido.");
   if (action === "mark-review") state.reviewMarks = [...new Set([...state.reviewMarks, ...ids])];
   else if (action === "unmark-review") state.reviewMarks = state.reviewMarks.filter((id) => !ids.includes(id));
   else if (action === "status") {
@@ -341,6 +345,8 @@ const questionsBulk: Route = async (ctx, { body }) => {
     }
     const regraded = regrade(state, changes);
     return done({ ok: true, affected: ids.length, regradedQuestions: changes.size, recalculatedAttempts: regraded.attempts, recalculatedSimulations: regraded.simulations });
+  } else if (action === "language") {
+    for (const row of rows) Object.assign(row, { language: body.value, updatedAt: now(ctx) });
   } else if (action === "discipline") {
     const discipline = entity(state, "discipline", Number(body.value));
     if (!discipline?.active) return fail("Disciplina não encontrada ou inativa.");
@@ -400,8 +406,13 @@ const attemptsDelete: Route = (ctx, { body }) => {
     const disciplineId = body.disciplineId == null ? null : Number(body.disciplineId);
     const result = typeof body.result === "string" ? body.result.trim() : "";
     if (disciplineId !== null && (!Number.isSafeInteger(disciplineId) || disciplineId < 1)) return fail("Filtro inválido.");
-    if (!disciplineId && !result) return fail("Nenhum filtro ativo. Use Limpar todo o histórico para excluir todas.");
-    matches = (attempt) => (!disciplineId || state.questions.find((row) => row.id === attempt.questionId)?.disciplineId === disciplineId) && (!result || attempt.result === result);
+    const languages = Array.isArray(body.languages) ? parseQuestionLanguages(body.languages.map(String)) : body.languages == null ? [] : null;
+    if (!languages) return fail("Filtro de idioma inválido.");
+    if (!disciplineId && !result && !languages.length) return fail("Nenhum filtro ativo. Use Limpar todo o histórico para excluir todas.");
+    matches = (attempt) => {
+      const row = state.questions.find((entry) => entry.id === attempt.questionId);
+      return (!disciplineId || row?.disciplineId === disciplineId) && (!result || attempt.result === result) && (!languages.length || (!!row && languages.includes(row.language)));
+    };
   } else if (mode === "all") matches = () => true;
   else return fail("Modo de exclusão inválido.");
   const affected = state.attempts.filter(matches).length;
@@ -428,7 +439,7 @@ type Allocation = { disciplineId: number; topicId: number | null; subtopicId: nu
 type SimulationFilters = {
   excludeAnnulled?: boolean; sourceMode?: string; neverAnswered?: boolean; answeredOnly?: boolean; previouslyWrong?: boolean; markedReview?: boolean;
   withComment?: boolean; classifiedOnly?: boolean; boardIds?: number[]; organizationIds?: number[]; contestIds?: number[];
-  roleIds?: number[]; difficultyIds?: number[]; years?: number[];
+  roleIds?: number[]; difficultyIds?: number[]; years?: number[]; languages?: QuestionLanguage[];
 };
 
 /** Same conditions as eligibility() in worker/domain/api/simulations/route.ts. */
@@ -444,6 +455,7 @@ function eligible(state: DemoState, filters: SimulationFilters, allocation: Allo
     for (const [value, ids] of [[row.boardId, filters.boardIds], [row.organizationId, filters.organizationIds], [row.contestId, filters.contestIds], [row.roleId, filters.roleIds], [row.difficultyId, filters.difficultyIds], [row.year, filters.years]] as const) {
       if (ids?.length && !ids.includes(Number(value))) return false;
     }
+    if (filters.languages?.length && !filters.languages.includes(row.language)) return false;
     if (filters.neverAnswered && state.attempts.some((attempt) => attempt.questionId === row.id)) return false;
     if (filters.answeredOnly && !state.attempts.some((attempt) => attempt.questionId === row.id)) return false;
     if (filters.previouslyWrong && !state.attempts.some((attempt) => attempt.questionId === row.id && attempt.result === "ERRO")) return false;
@@ -459,6 +471,11 @@ const simulationCreate: Route = (ctx, { body }) => {
   if (!body) return fail("Não foi possível criar o simulado.", 500);
   const filters = { ...((body.filters || {}) as SimulationFilters) };
   if (filters.neverAnswered && filters.answeredOnly) return fail("Escolha apenas um filtro de histórico.");
+  if (filters.languages !== undefined) {
+    const languages = Array.isArray(filters.languages) ? parseQuestionLanguages(filters.languages.map(String)) : null;
+    if (!languages) return fail("Filtro de idioma inválido.");
+    filters.languages = languages;
+  }
   for (const [key, kind] of [["boardIds", "board"], ["organizationIds", "organization"], ["contestIds", "contest"], ["roleIds", "role"], ["difficultyIds", "difficulty"], ["years", "year"]] as const) {
     const raw = filters[key] as unknown;
     if (raw === undefined) continue;

@@ -6,8 +6,10 @@ import {
   reviewStatus,
 } from "@/lib/study-metrics";
 import type { ReviewItem } from "@/lib/types";
+import type { QuestionLanguage } from "@/lib/question-language";
 
 type ReviewFilters = {
+  languages?: QuestionLanguage[];
   disciplineId?: number;
   topicId?: number;
   subtopic?: string | null;
@@ -24,6 +26,7 @@ type ReviewFilters = {
 
 type ReviewRow = {
   id: number;
+  language: QuestionLanguage;
   discipline_id: number;
   discipline_name: string;
   topic_id: number | null;
@@ -56,6 +59,11 @@ export async function getReviewItems(filters: ReviewFilters = {}) {
     "(s.error_count > 0 OR s.doubt_count > 0 OR s.guess_count > 0 OR s.manual_marked = 1)",
   ];
   const bindings: Array<string | number> = [];
+  // In the query, before any limit. The mastery of a topic (topic_stats) still adds up every language.
+  if (filters.languages?.length) {
+    conditions.push("s.language IN (SELECT value FROM json_each(?))");
+    bindings.push(JSON.stringify(filters.languages));
+  }
   if (filters.disciplineId) {
     conditions.push("s.discipline_id = ?");
     bindings.push(filters.disciplineId);
@@ -127,7 +135,7 @@ export async function getReviewItems(filters: ReviewFilters = {}) {
       ),
       s AS (
         SELECT
-          q.id, q.discipline_id, d.name AS discipline_name,
+          q.id, q.language, q.discipline_id, d.name AS discipline_name,
           q.topic_id, t.name AS topic_name, q.subtopic, q.board, q.year,
           q.contest, q.source_type, q.status AS question_status,
           COALESCE(p.attempt_count, 0) AS attempt_count,
@@ -143,7 +151,7 @@ export async function getReviewItems(filters: ReviewFilters = {}) {
         LEFT JOIN per_question p ON p.question_id = q.id
         LEFT JOIN question_review_marks m ON m.question_id = q.id
       )
-      SELECT s.id, s.discipline_id, s.discipline_name, s.topic_id, s.topic_name, s.subtopic,
+      SELECT s.id, s.language, s.discipline_id, s.discipline_name, s.topic_id, s.topic_name, s.subtopic,
         s.board, s.year, s.contest, s.source_type, s.question_status,
         s.attempt_count, s.error_count, s.doubt_count, s.guess_count,
         s.last_attempt_at, s.last_safe_correct_at, s.last_reviewed_at, s.manual_marked,
@@ -191,6 +199,7 @@ export async function getReviewItems(filters: ReviewFilters = {}) {
     });
     return {
       id: Number(row.id),
+      language: row.language,
       disciplineId: Number(row.discipline_id),
       disciplineName: row.discipline_name,
       topicId: row.topic_id === null ? null : Number(row.topic_id),

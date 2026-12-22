@@ -60,7 +60,7 @@ export async function GET() {
             a.id, a.question_id AS questionId, a.selected_option AS selectedOption,
             a.confidence, a.result, a.is_correct AS isCorrect,
             a.session_type AS sessionType, a.simulation_id AS simulationId,
-            a.answered_at AS answeredAt, q.statement,
+            a.answered_at AS answeredAt, q.statement, q.language,
             d.name AS disciplineName, t.name AS topicName
           FROM attempts a
           JOIN questions q ON q.id = a.question_id

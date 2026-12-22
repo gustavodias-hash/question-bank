@@ -140,6 +140,7 @@ async function confirmCandidate(candidateId: number) {
     notes,
     status,
     candidate.transcription_corrected ? 1 : 0,
+    candidate.language,
   ] as const;
 
   let questionId: number | null = null;
@@ -160,7 +161,7 @@ async function confirmCandidate(candidateId: number) {
           classification_review_required = ?, answer_key = ?, comment = ?, comment_origin = ?,
           comment_review_status = ?, difficulty = ?, difficulty_id = ?, board = ?, board_id = ?, organization = ?, organization_id = ?, contest = ?, contest_id = ?,
           role = ?, role_id = ?, year = ?, original_number = ?, source_type = ?, source_name = ?,
-          notes = ?, status = ?, transcription_corrected = ?, updated_at = CURRENT_TIMESTAMP
+          notes = ?, status = ?, transcription_corrected = ?, language = ?, updated_at = CURRENT_TIMESTAMP
         WHERE id = ? AND EXISTS (SELECT 1 FROM import_candidates WHERE id=? AND review_state='Revisada')
       `)
       .bind(...values, questionId, candidateId));
@@ -173,8 +174,8 @@ async function confirmCandidate(candidateId: number) {
           classification_method, classification_confidence,
           classification_review_required, answer_key, comment, comment_origin, comment_review_status,
           difficulty, difficulty_id, board, board_id, organization, organization_id, contest, contest_id, role, role_id, year, original_number,
-          source_type, source_name, notes, status, transcription_corrected
-        ) SELECT ?, (SELECT confirmed_base_text_id FROM import_base_texts WHERE id=?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+          source_type, source_name, notes, status, transcription_corrected, language
+        ) SELECT ?, (SELECT confirmed_base_text_id FROM import_base_texts WHERE id=?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
         WHERE EXISTS (SELECT 1 FROM import_candidates WHERE id=? AND review_state='Revisada')
       `).bind(...values, candidateId));
   }

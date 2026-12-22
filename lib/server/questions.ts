@@ -1,10 +1,12 @@
 import { getD1 } from "@/db";
 import type { Question, QuestionOption } from "@/lib/types";
 import { attachQuestionImages } from "@/lib/server/media";
+import type { QuestionLanguage } from "@/lib/question-language";
 
 type QuestionRow = {
   id: number;
   statement: string;
+  language: QuestionLanguage;
   base_text_id: number | null;
   base_text_title: string | null;
   base_text_content: string | null;
@@ -45,7 +47,7 @@ type QuestionRow = {
 };
 
 const questionColumns = `
-    q.id, q.statement, q.base_text_id, bt.title AS base_text_title,
+    q.id, q.statement, q.language, q.base_text_id, bt.title AS base_text_title,
     bt.content AS base_text_content, q.discipline_id, d.name AS discipline_name,
     q.topic_id, t.name AS topic_name, q.subtopic_id, q.subtopic, q.classification_method,
     q.classification_confidence, q.classification_review_required, q.answer_key,
@@ -84,6 +86,7 @@ export function mapQuestion(row: QuestionRow): Question {
   return {
     id: Number(row.id),
     statement: row.statement,
+    language: row.language,
     baseTextId: row.base_text_id,
     baseTextTitle: row.base_text_title,
     baseTextContent: row.base_text_content,
