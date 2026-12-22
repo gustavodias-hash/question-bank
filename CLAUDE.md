@@ -108,7 +108,8 @@ Browser → Site Worker "banco-questoes" (wrangler.jsonc; entry site/worker.ts)
 - **Query budget:** `tests/query-budget.test.ts` runs each main route on two bank sizes (`tests/helpers/api-routes.ts`, `tests/helpers/study-data.ts`) and fails on N+1, on more queries than the route's budget and on `SELECT *`. A new route goes in `ROUTES` (`tests/load/measure-api.ts`). D1 accepts at most 5 terms in a compound SELECT and 100 parameters; `node:sqlite` does not enforce the first, so cover such queries in `tests/worker-integration.test.ts`.
 - **Demo page cache (`site/demo-page-cache.ts`):** the HTML of the demo pages is rendered once per isolate and language, from a rebuilt request without anything of the visitor, and only the nonce changes. Never let an owner session reach it. If a page starts to depend on something else in the request, add it to the key or leave the page out.
 - **Client requests:** typed filters wait 300 ms and cancel the previous request; choices load at once. Lists already in the browser use `useListPage` and `ListPager` (`components/shared/list-pager.tsx`). Only predictable changes are optimistic, and they go back when the server refuses (`tests/client-requests.test.ts`). Recharts, pdf.js and mammoth load with `import()`.
-- **Motion:** frequent actions (tabs, sidebar, menus, dialogs) have no animation. Skeletons have the final size and appear only after 300 ms.
+- **Empty bank:** a page with nothing to list uses `useEmptyBank` and `EmptyBank` (`components/shared/empty-bank.tsx`) to tell a bank without questions, which leads to import or create, from one without answers (`tests/empty-bank.test.ts`).
+- **Motion:** frequent actions (tabs, sidebar, menus, dialogs) have no animation. Skeletons have the final size, appear only after 300 ms and replace only what depends on the data: fixed titles, texts and controls are drawn at once (`settings-panel.tsx`).
 
 ## Visual system ("Paper, Carbon & Slate")
 

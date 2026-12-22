@@ -4,7 +4,7 @@ Measured on 2026-12-21 with the local production build. Goals: p95 under 500 ms 
 
 The limits that matter are those of the Cloudflare Free plan, not the code: 100,000 requests a day for the account, 10 ms of CPU and 50 subrequests per request, and 5 million D1 rows read a day.
 
-> **Conditions.** The computer was also running a game (CPU between 60% and 80%), so the times are higher than on an idle machine. D1 queries, rows read, bytes and errors do not depend on that. For the same reason the Lighthouse performance score is **not** recorded here.
+> **Conditions.** The computer was also running a game (CPU between 60% and 80%), so the times are higher than on an idle machine. D1 queries, rows read, bytes and errors do not depend on that. The Lighthouse scores were measured on another machine (see *Lighthouse* below).
 
 ## API routes
 
@@ -66,7 +66,25 @@ JavaScript and total downloaded with an empty cache, in the demo:
 
 The dashboard varies between 350 and 380 KB from run to run, because it starts loading other pages in advance. The 5 KB more on most pages and the 20 KB more on Analytics came with the dependency updates of the same day, not with the code. Loading Recharts with `import()` does not make Analytics smaller; it lets the numbers appear before the chart arrives.
 
-Lighthouse mobile, the categories that do not depend on the CPU: accessibility 100 on the eight pages measured (Review went from 96 to 100) and best practices 100, before and after.
+### Lighthouse
+
+Lighthouse 13.9.1 mobile, median of 3 runs, production build served locally in demo mode, on an idle Linux machine with 2 cores. Before is commit `324f7bb` and after is `7921a85`. Performance / LCP / TBT:
+
+| Page | Before | After |
+| --- | --- | --- |
+| Dashboard | 86 / 4.1 s / 94 ms | 85 / 4.4 s / 99 ms |
+| Practice | 82 / 4.5 s / 240 ms | 95 / 0.9 s / 258 ms |
+| Bank | 95 / 0.9 s / 256 ms | 98 / 0.9 s / 180 ms |
+| Analytics | 89 / 0.9 s / 443 ms | 93 / 0.9 s / 323 ms |
+| Review | 100 / 0.9 s / 65 ms | 99 / 0.9 s / 93 ms |
+| Settings | 78 / 4.6 s / 265 ms | 79 / 4.6 s / 243 ms |
+
+After the changes, accessibility and best practices are 100 on the six pages and CLS is at most 0.021.
+
+Dashboard and Settings are below the goal of 90, both because of the LCP:
+
+- **Settings** showed only the title and a skeleton until the API answered. This was fixed after `7921a85`: the appearance section and the fixed titles and texts are now in the first HTML, and only the lists wait for the data. It still has to be measured again.
+- **Dashboard:** the largest text on the screen is a question that comes from the API, so it only appears after the JavaScript has loaded and asked for it.
 
 ## Load
 
