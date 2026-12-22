@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 "Banco de Questões": a personal study app for exam questions (concursos). You can solve questions, run timed simulations ("simulados"), keep an error notebook, get recommended reviews, import questions from TXT/DOCX/PDF, classify them, and see statistics. The UI is bilingual: **English (`en`) is the default**, and **Brazilian Portuguese (`pt-BR`)** can be selected. Every new user-facing string goes into both catalogs (see *Internationalization* below).
 
-It runs on the owner's own Cloudflare account (free plan), with Google sign-in. `docs/infrastructure.md` lists every secret, binding and resource.
+It runs on the owner's own Cloudflare account (free plan), with Google sign-in. `docs/DEVELOPMENT.md` has the setup and the architecture for people, and `docs/infrastructure.md` lists every secret, binding and resource.
 
 ## Commands
 
@@ -186,8 +186,8 @@ Approval for one of these actions doesn't carry over to the next one. When unsur
 ## Conventions
 
 - **Language:** English for code, comments, internal logs and errors, test names, technical docs, tool files, commits, tags, releases and the GitHub About. Interface text follows the product's locales; product content (demo data, import prompts, examples) keeps its own language.
-- **README:** `README.md` (English) and `README.pt-BR.md` (Portuguese) have the same content in the same order: Overview, Features, Screenshots, Tech stack, Technical decisions, Quality, Getting started, Deployment, Project structure, How it was built, Credits, License. Update both in the same commit. Quality figures carry the date they were measured.
-- **Images:** screenshots go in `docs/screenshots/` as `<screen>-<device>-<theme>.webp` (`desktop` is 1440 px wide, `mobile` is 390 px), up to about 150 KB each. `docs/social-preview.png` (1280×640) is rendered from `scripts/social-preview.html` and uploaded by hand in the repository settings.
+- **README:** `README.md` (English) and `README.pt-BR.md` (Portuguese) have the same content in the same order: Try it, Features, Screenshots, How it works, Technical decisions, Quality, Development, How it was built, Credits, License. Update both in the same commit. They present the project; the setup, the architecture and the deployment are in `docs/DEVELOPMENT.md`. Besides the versions that the commands need, no version, test count or other number that ages without notice, and each measurement has its date.
+- **Images:** screenshots go in `docs/screenshots/` as `<screen>-<device>-<theme>.webp` (`desktop` is 1440 px wide, `mobile` is 390 px), up to about 150 KB each, in both themes and without scrollbars. The README picks the theme with `<picture>`. `docs/social-preview.png` (1280×640) is rendered from `scripts/social-preview.html` and uploaded by hand in the repository settings.
 - **Commits and versions:** Conventional Commits (`feat:`, `fix:`, `docs:`, `style:`, `refactor:`, `perf:`, `test:`, `ci:`, `chore:`; optional scope; imperative), small and in English. The old history is not rewritten. Versions follow SemVer with `vX.Y.Z` tags, and releases are titled `vX.Y.Z · <short summary>`.
 - **Identity:** MIT license, Gustavo Abreu Dias. Commits use the GitHub noreply address, never a personal one. The app shows the author credit and the source link in the sidebar footer (`t.shell.credit`, `t.shell.sourceCode`; URLs in `lib/project-links.ts`).
 - **Files:** LF line endings and `.editorconfig` settings; don't reformat existing files only to match them.

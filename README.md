@@ -1,184 +1,120 @@
 # Question Bank
 
-A study app for people preparing for multiple-choice exams: practice sessions, timed mock exams, an error notebook and analytics.
+A study app for multiple-choice exams, with practice sessions, timed mock exams, an error notebook and analytics.
 
 **English** · [Português](README.pt-BR.md)
 
 [![CI](https://github.com/gustavodias-hash/question-bank/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gustavodias-hash/question-bank/actions/workflows/ci.yml)
-![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
-![TypeScript 5.9](https://img.shields.io/badge/TypeScript-5.9-3178c6?logo=typescript&logoColor=white)
-![Next.js 16](https://img.shields.io/badge/Next.js-16.5-000000?logo=nextdotjs&logoColor=white)
-![React 19](https://img.shields.io/badge/React-19.3-149eca?logo=react&logoColor=white)
-![Tailwind CSS 4](https://img.shields.io/badge/Tailwind%20CSS-4.2-06b6d4?logo=tailwindcss&logoColor=white)
-![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers%20%C2%B7%20D1%20%C2%B7%20R2-f38020?logo=cloudflare&logoColor=white)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 
-**Live demo:** https://banco-questoes.gustavoabreudias86.workers.dev
+**[Open the live demo](https://banco-questoes.gustavoabreudias86.workers.dev)**, no account needed
 
-![Practice session with an RC-circuit figure, editorial typography and answer options](docs/screenshots/practice-desktop-light.webp)
+<p>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/practice-desktop-dark.webp">
+  <img src="docs/screenshots/practice-desktop-light.webp" alt="Practice session: a physics question with the figure of an RC circuit and one answer selected">
+</picture>
+</p>
 
-> The demo uses 15 original sample questions and fictional institutions. Click **Try Demo** on the sign-in page: no account is needed.
+> The questions, exams and institutions of the demo are fictional.
 
-## Overview
+Question Bank keeps exam questions in one place and turns them into practice, mock exams and reviews. Each answer records how sure you were, so a lucky guess weighs less than something you know. The full app is private to its owner, behind a Google sign-in, and the public demo offers the same screens with sample data. The interface is in English and Brazilian Portuguese.
 
-Question Bank keeps exam questions in one place and turns them into practice sessions, mock exams and reviews. It runs entirely on Cloudflare Workers, D1 and R2.
+**Stack:** TypeScript, React, Next.js (App Router, on vinext), Tailwind CSS, Cloudflare Workers, D1 and R2.
 
-The full app is private to its owner, behind Google sign-in. The public demo seeds a sample workspace (Algorithms, Calculus, Discrete Mathematics and Physics) into your browser's IndexedDB, and everything you do there, including creating questions, importing files and taking mock exams, is saved only in that browser. **Reset demo** restores the initial data.
+## Try it
+
+Open the [live demo](https://banco-questoes.gustavoabreudias86.workers.dev) and click **Try Demo**. It comes with 15 questions on algorithms, calculus, discrete mathematics and physics and with a history of answers, so the analytics and the review queue are already filled in.
+
+You can answer, create, import and delete anything. The changes stay in your browser, and **Reset demo** brings the initial data back.
 
 ## Features
 
-| Feature | What it does |
-|---|---|
-| **Practice** | Sessions built from combined filters: free-text search (accent- and case-insensitive), subjects, topics and subtopics, plus exam board, institution, exam, role, difficulty, year and attempt history (previously incorrect, marked for review, with comment). The answer is revealed after you confirm, together with how sure you were (confident, unsure, guess). |
-| **Timed mock exams** | Automatic or custom block distribution across subjects, an optional timer, the same catalog filters, and a history of finished exams with scores. |
-| **Error notebook & review** | The notebook gathers questions answered incorrectly, unsure or as a guess, plus manually flagged ones. The recommended-review queue ranks questions by attempt history, time since the last review, topic mastery and manual flags, with deterministic rules and no AI. |
-| **Analytics** | Raw accuracy and a confidence-weighted mastery score, a daily trend chart, strongest and weakest topics, and a breakdown by subject, topic and subtopic. |
-| **Bulk import** | TXT, DOCX and PDF files are parsed in the browser (mammoth, pdf.js) into staged candidates. Each candidate is checked for duplicates against the bank (exact normalized match or ≥ 0.92 token similarity) before you review, classify and confirm it. |
-| **Bilingual UI** | English by default, Brazilian Portuguese selectable from the sidebar or Settings. Dates and numbers follow the locale, and API error messages are translated on the way out. |
-| **Light and dark themes** | One token set (`app/globals.css`) for both themes. The choice is mirrored into a cookie, so even the sign-in page opens in the right theme. |
+- Practice sessions built from combined filters: subject, topic, exam board, year, difficulty, your own history and free text
+- Mock exams divided by subject, with a count-up timer or a time limit, and the scores of the previous ones
+- Error notebook with the questions you missed, guessed or marked
+- Review queue ordered by fixed rules, from your history, the time since the last review and your mastery of each topic
+- Analytics with accuracy, mastery weighted by confidence, a daily trend and the topics to focus on
+- Import from TXT, DOCX and PDF, with a search for duplicates and a review before anything enters the bank
+- Light and dark themes
 
 ## Screenshots
 
 <table>
   <tr>
-    <td width="50%"><img src="docs/screenshots/analytics-desktop-dark.webp" alt="Analytics in dark theme: overview metrics, raw and mastery trend chart, topics in focus"><br><sub><b>Analytics</b> (dark): overview metrics, daily trend and topics in focus</sub></td>
-    <td width="50%"><img src="docs/screenshots/mock-exams-desktop-light.webp" alt="Mock exam setup: distribution, subjects, timer, catalog filters and attempt history"><br><sub><b>Mock exams</b>: distribution, timer, catalog filters and attempt history</sub></td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mock-exam-desktop-dark.webp">
+        <img src="docs/screenshots/mock-exam-desktop-light.webp" alt="Mock exam in progress, with the progress bar, the timer and the map of the ten questions">
+      </picture>
+      <br><sub>Mock exam in progress</sub>
+    </td>
+    <td width="50%">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/analytics-desktop-dark.webp">
+        <img src="docs/screenshots/analytics-desktop-light.webp" alt="Analytics, with accuracy, mastery, the daily trend and the topics in focus">
+      </picture>
+      <br><sub>Analytics</sub>
+    </td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/screenshots/question-bank-desktop-light.webp" alt="Question bank: search, status and comment filters, question list with actions"><br><sub><b>Question bank</b>: search, filters and the question list</sub></td>
-    <td width="50%" align="center"><img src="docs/screenshots/practice-mobile-dark.webp" width="260" alt="Practice session on a 390 px wide phone in dark theme"><br><sub><b>Mobile</b> (dark, 390 px): practice session with figure and options</sub></td>
+    <td width="50%" valign="top">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-desktop-dark.webp">
+        <img src="docs/screenshots/review-desktop-light.webp" alt="Recommended review, with the queue of questions and the priority topics">
+      </picture>
+      <br><sub>Recommended review</sub>
+    </td>
+    <td width="50%" align="center">
+      <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/practice-mobile-dark.webp">
+        <img src="docs/screenshots/practice-mobile-light.webp" width="160" alt="The same practice session on a phone">
+      </picture>
+      <br><sub>Practice on a phone</sub>
+    </td>
   </tr>
 </table>
 
-## Tech stack
-
-| Layer | Technology |
-|---|---|
-| Framework | Next.js 16.5.1 App Router on [vinext](https://github.com/cloudflare/vinext) 1.4.9 (Vite 8.4.3) |
-| UI | React 19.3.1, Tailwind CSS 4.2.1, Radix UI primitives (shadcn/ui), lucide-react, Recharts 3, sonner |
-| Runtime | Cloudflare Workers (Wrangler 4.173.1), Service Bindings, D1, R2 |
-| Data | Drizzle Kit 0.31.10 for schema and migrations; raw SQL at runtime |
-| Import | mammoth (DOCX), pdfjs-dist (PDF) |
-| Language & tooling | TypeScript 5.9.3, ESLint 9, Node.js ≥ 22.19, pnpm 11.25.0 |
-
-## Technical decisions
-
-### Architecture
+## How it works
 
 ```mermaid
 flowchart LR
-    B["Browser"]
-    subgraph SITE["Site Worker · banco-questoes"]
-        G["Auth gate<br/>Google OAuth (PKCE) + signed session cookie"]
-        V["vinext app (Next.js App Router)<br/>pages + /api/* proxies"]
-        G --> V
-    end
-    subgraph API["API Worker · banco-questoes-api-v2<br/>no public URL (workers_dev: false)"]
-        R["Route allowlist<br/>/v1/* domain handlers"]
-    end
-    D1[("Cloudflare D1<br/>SQLite")]
-    R2[("Cloudflare R2<br/>question images")]
-    IDB[("IndexedDB<br/>demo workspace")]
-
-    B -->|HTTPS| G
-    V -->|"Service Binding<br/>+ Bearer secret (timing-safe check)"| R
-    R --> D1
-    R --> R2
-    B -.->|"demo session: /api/* answered in the browser"| IDB
+    B["Browser"] -->|HTTPS| S["Site Worker<br/>sign-in, session and pages"]
+    S -->|"Service Binding<br/>and shared secret"| A["API Worker<br/>rules and SQL, no public address"]
+    A --> D1[("D1<br/>questions and answers")]
+    A --> R2[("R2<br/>images")]
+    B -.->|"demo session"| I[("IndexedDB<br/>sample workspace")]
 ```
 
-- **Site Worker** (`site/worker.ts`, `site/auth.ts`). Every request that is not a static asset passes the gate. It handles Google sign-in (Authorization Code + PKCE, signed `state` cookie, e-mail allowlist), verifies an HMAC-signed session cookie, strips any client-sent identity headers and sets trusted ones. Pages without a session redirect to sign-in, and API calls get `401`.
-- **Proxies** (`app/api/**/route.ts`) contain no business logic. Each one rewrites `/api/x` to `/v1/x`, adds the shared Bearer secret and calls the API Worker through the Service Binding.
-- **API Worker** (`worker/`) checks the Bearer token with a constant-time comparison, then dispatches through an explicit regex allowlist of routes to handlers in `worker/domain/api/**`, which run SQL against D1 and store image binaries in R2.
-- **Demo mode** is a separate branch. A demo session never reaches the API Worker (see below).
+The Site Worker checks the session, serves the pages and passes each request to the API Worker, which holds the rules and talks to the database. A demo session never gets that far, because its requests are answered inside the browser. The parts are described in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md#architecture).
 
-### Decisions
+## Technical decisions
 
-- **A private API with no public route.** `worker/wrangler.jsonc` sets `workers_dev: false` and `preview_urls: false`, so the API Worker is reachable only through the Site's Service Binding. The Site validates the session first. The API still requires the Bearer secret, compared in constant time.
-- **Raw SQL on D1, Drizzle only for the schema.** `db/schema.ts` and `drizzle-kit` generate the migrations in `drizzle/`. At runtime the handlers use the D1 binding directly with prepared statements, and no handler imports `drizzle-orm`.
-- **Built around D1 Free-plan limits:**
-  - *100 bound parameters per query:* ID lists and catalog filters are passed as one JSON parameter and expanded in SQL with `IN (SELECT value FROM json_each(?))`, so a filter costs one parameter however many values it holds.
-  - *50 queries per invocation:* each imported document is staged with a single `db.batch()`, which D1 counts as one query and runs as one transaction. Rows inside the batch reference their parent through `(SELECT MAX(id) …)` subqueries, because `last_insert_rowid()` changes with every inserted row, options included. Requests are capped at 40 staged questions and 2 confirmations, and the UI splits larger selections into batches (`lib/import-batch.ts`).
-- **Demo parity in the browser.** `lib/demo/` re-implements the API over an in-memory state persisted to IndexedDB. It reuses the same pure grading, metrics, validation and import-parsing modules, and mirrors the API's JSON contracts and error messages, so the UI and localization behave identically. Isolation has two layers. In the browser, a `fetch` interceptor is mounted only for demo sessions. On the server, the proxy answers every non-owner session from the demo layer before it touches the API secret or the Service Binding. Tests assert zero upstream calls for demo and unknown roles.
-- **No third-party font or asset CDN.** Source Serif 4, Source Sans 3 and Source Code Pro are self-hosted as variable WOFF2 subsets (latin, latin-ext and greek) in `public/fonts/`.
-- **Contrast enforced by tests.** Design-system tests parse the theme tokens and require ≥ 4.5:1 for text and state pairs and ≥ 3:1 for control borders, focus rings and semantic borders, in both themes.
-- **Safe rendering of question content.** Statements, passages and comments go through `StudyText` (`components/shared/study-text.tsx`), which builds code blocks and paragraphs from React text nodes only. User content never goes through `dangerouslySetInnerHTML`.
-- **Signature-checked uploads.** Images bound for R2 must match their declared type by magic bytes (PNG header, JPEG `FF D8 FF`, `RIFF…WEBP`), extension and an 8 MB limit (`lib/media-validation.ts`). Served media carry `nosniff`.
+- **API without a public address.** Only the Site reaches the API Worker, through a Service Binding. The API still checks a shared secret and answers a fixed list of routes.
+- **Demo without a server.** Visitors get a workspace they can change without touching the owner's database. The demo implements the same API over IndexedDB and shares the grading, metrics and import code with the real one, and tests check that a demo session never calls the API.
+- **Queries that fit the free plan.** D1 allows 50 queries per request and 100 parameters per query there. A filter travels as one JSON parameter, each imported document is written in one batch, and a test fails when a route goes over its number of queries.
+- **Rules instead of AI in the review queue.** The same history always gives the same order, and each question shows its points.
+- **Contrast checked by tests.** Both themes come from one set of color tokens, and a test fails when a text drops below 4.5:1 or the border of a control below 3:1.
 
 ## Quality
 
-Measured on 2026-12-21. The CI workflow runs all four checks on every push and pull request to `main`.
+- **Tests:** on each push, CI checks the types, the style and the dependencies, tests the interface, the sign-in and the demo, and runs the API against a temporary local database.
+- **Speed:** with 100 simultaneous visitors in production, 95% of the requests took up to 113 ms and none failed, on 2026-12-21. The method, the Lighthouse scores and the cost of each query are in [docs/performance.md](docs/performance.md).
+- **Security:** strict Content Security Policy, limits on requests, and images checked by their content and stored without metadata. The details are in [docs/infrastructure.md](docs/infrastructure.md#security).
+- **Privacy:** no analytics and no tracking cookies. What is stored, and for how long, is in [docs/privacy.md](docs/privacy.md).
 
-| Check | Result |
-|---|---|
-| `npm test`: Site suite (`node:test` with type stripping, JSDOM) | 825 tests passing |
-| `npm run test:worker`: API Worker integration in Miniflare with throwaway D1/R2 | 23 tests passing |
-| `npm run typecheck` (`tsc --noEmit`) | 0 errors |
-| `npm run lint` | clean |
+## Development
 
-## Getting started
-
-Requirements: Node.js ≥ 22.19.0 and pnpm 11.25.0 (pinned with `pnpm-lock.yaml`).
+With Node.js 22.19 or later:
 
 ```sh
+git clone https://github.com/gustavodias-hash/question-bank.git
+cd question-bank
 npx --yes pnpm@11.25.0 install --frozen-lockfile
+npm test
 ```
 
-1. Create the git-ignored env files from the templates (no real values are committed):
-   - `.dev.vars` from `frontend.dev.vars.example` (Site: local API URL, shared secret, session secret, `LOCAL_MOCK_AUTH="1"`);
-   - `worker/.dev.vars` from `worker/dev.vars.example` (`API_SHARED_SECRET`, the same value as the Site's `BANCO_QUESTOES_API_SECRET`).
-2. Build the API Worker and apply the migrations to a **local** D1:
-
-   ```sh
-   node worker/build.mjs
-   node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js d1 migrations apply DB --local --config worker/wrangler.jsonc --persist-to .wrangler/worker-state
-   ```
-
-3. Run both Workers, in two terminals:
-
-   ```sh
-   # API Worker on 127.0.0.1:8787 (Miniflare D1/R2)
-   node --import ./scripts/sites-env.mjs ./node_modules/wrangler/bin/wrangler.js dev --config worker/wrangler.jsonc --local --persist-to .wrangler/worker-state --ip 127.0.0.1 --port 8787 --inspector-port 0
-
-   # Site on http://localhost:5173
-   npm run dev
-   ```
-
-4. Sign in locally at `http://localhost:5173/auth/dev-login?return_to=/`. This route exists only over loopback HTTP with `LOCAL_MOCK_AUTH="1"`, and returns 404 anywhere else. **Try Demo** works locally too.
-
-Tests and builds:
-
-```sh
-npm test                 # Site suite
-npm run test:worker      # builds the API Worker and runs it in Miniflare
-npm run typecheck
-npm run lint
-npm run build            # Site → dist/client + dist/server (dist/server/wrangler.json)
-node worker/build.mjs    # API Worker → worker/dist/index.js
-npm run db:generate      # new migration after editing db/schema.ts
-```
-
-## Deployment
-
-**Deployment order: API Worker first, then the Site.** The Site's Service Binding resolves only once `banco-questoes-api-v2` exists, and a new Site version may depend on new API routes.
-
-1. API Worker: `node worker/build.mjs`, apply any new migrations with `wrangler d1 migrations apply DB --remote --config worker/wrangler.jsonc`, then `wrangler deploy --config worker/wrangler.jsonc`.
-2. Site: `npm run build`, then `wrangler deploy --config dist/server/wrangler.json`.
-
-Production secrets are set with `wrangler secret put`, never in config: `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `SESSION_SECRET`, `ALLOWED_GOOGLE_EMAIL` and `BANCO_QUESTOES_API_SECRET` on the Site, and `API_SHARED_SECRET` on the API Worker. See `docs/infrastructure.md` for every binding and resource, and `CLAUDE.md` for the full architecture notes and conventions.
-
-## Project structure
-
-```text
-app/          pages and /api/* proxies (Next.js App Router)
-components/   one folder per page, plus shell/, shared/, providers/, demo/ and ui/ (shadcn)
-lib/          pure logic, i18n catalogs, the demo workspace and server helpers
-site/         Site Worker entry, Google sign-in and session gate
-worker/       API Worker: route allowlist and /v1/* domain handlers
-db/, drizzle/ schema and migrations
-tests/        node:test suites, fixtures and helpers
-docs/         infrastructure, import format and screenshots
-scripts/      dev, build, install and test runners
-```
+Running the app needs two small configuration files and a local database. The steps, the commands, the project structure and the deployment are in [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
 ## How it was built
 
@@ -186,9 +122,7 @@ I defined the product, its features and its rules. The code was written with AI 
 
 ## Credits
 
-- Fonts: [Source Serif 4](https://github.com/adobe-fonts/source-serif), [Source Sans 3](https://github.com/adobe-fonts/source-sans) and [Source Code Pro](https://github.com/adobe-fonts/source-code-pro) by Adobe, under the SIL Open Font License 1.1.
-- UI primitives: [shadcn/ui](https://ui.shadcn.com) on [Radix UI](https://www.radix-ui.com), with [Lucide](https://lucide.dev) icons.
-- PDF worker in `public/`: [PDF.js](https://mozilla.github.io/pdf.js/) by Mozilla, under the Apache License 2.0.
+The fonts are [Source Serif 4](https://github.com/adobe-fonts/source-serif), [Source Sans 3](https://github.com/adobe-fonts/source-sans) and [Source Code Pro](https://github.com/adobe-fonts/source-code-pro), by Adobe, under the SIL Open Font License 1.1. The interface uses [shadcn/ui](https://ui.shadcn.com), [Radix UI](https://www.radix-ui.com) and [Lucide](https://lucide.dev), and PDF files are read with [PDF.js](https://mozilla.github.io/pdf.js/), by Mozilla, under the Apache License 2.0.
 
 ## License
 
