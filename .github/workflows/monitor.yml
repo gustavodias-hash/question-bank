@@ -1,0 +1,36 @@
+name: Monitor
+
+# Measures the public pages in production every hour. GitHub e-mails the owner when a scheduled
+# run fails, and turns the schedule off after 60 days without activity in the repository.
+on:
+  schedule:
+    # Not at minute 0, when GitHub delays or drops scheduled runs.
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    name: Public pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      - name: Measure the login and the demo pages
+        run: node scripts/monitor.mjs https://banco-questoes.gustavoabreudias86.workers.dev
