@@ -98,7 +98,7 @@ The Site Worker checks the session, serves the pages and passes each request to 
 
 ## Quality
 
-- **Tests:** on each push, CI checks the types, the style and the dependencies, tests the interface, the sign-in and the demo, and runs the API against a temporary local database.
+- **Tests:** on each push, CI checks the types, the style and the dependencies, tests the interface, the sign-in and the demo, runs the API against a temporary local database, and opens the built app in a real browser to go through the main flows with the keyboard only.
 - **Speed:** with 100 simultaneous visitors in production, 95% of the requests took up to 113 ms and none failed, on 2026-12-21. The method, the Lighthouse scores and the cost of each query are in [docs/performance.md](docs/performance.md).
 - **Security:** strict Content Security Policy, limits on requests, and images checked by their content and stored without metadata. The details are in [docs/infrastructure.md](docs/infrastructure.md#security).
 - **Privacy:** no analytics and no tracking cookies. What is stored, and for how long, is in [docs/privacy.md](docs/privacy.md).

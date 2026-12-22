@@ -21,10 +21,12 @@ npm run lint
 npm run typecheck      # tsc --noEmit; must report 0 errors; treat any error as a regression
 npm test               # = test:site: every tests/*.test.ts except worker-integration
 npm run test:worker    # builds the API Worker and runs it in Miniflare with throwaway D1/R2
+npm run test:browser   # builds the Site and runs tests/browser/ in headless Chromium, in the demo only
+npm run knip           # unused files and dependencies; anything it lists is a new error
 npm run db:generate    # drizzle-kit migration after editing db/schema.ts
 ```
 
-Tests use the built-in `node:test` with `--experimental-strip-types`, with no Jest or Vitest. To run one file:
+Tests use the built-in `node:test` with `--experimental-strip-types`, with no Jest or Vitest; only the browser tests use Playwright. To run one file:
 
 ```sh
 node --experimental-strip-types --test tests/site-auth.test.ts
@@ -174,6 +176,8 @@ The gate (`gateRequest` in `site/auth.ts`) answers a legacy GET/HEAD with a 308 
 ## Testing conventions
 
 - UI tests load the real TSX components with `tests/helpers/ui-module.ts`, which transpiles them with TypeScript and resolves `@/` by hand. They render with `renderToStaticMarkup` and assert in JSDOM. No browser or bundler is involved. Fixtures live in `tests/fixtures/` (paired `*.ts` + `*-engine.json`), and DOM helpers in `tests/helpers/`.
+- Browser tests (`tests/browser/*.spec.ts`, `playwright.config.ts`) open the built Site on port 4173 in headless Chromium: axe on every page and state, and the main flows with the keyboard only. They cover what JSDOM cannot see, which is focus and layout. They stay in the demo and sign in once per run (`session.setup.ts`), because of the limit of 5 demo sign-ins a minute; never loosen it for a test. The first time, download the browser with `node node_modules/@playwright/test/cli.js install --only-shell chromium`. Run one with `node node_modules/@playwright/test/cli.js test keyboard.spec.ts --grep "bank"`, after `npm run build`.
+- **Keyboard focus never falls on `<body>`.** `useDialogFocus` (`components/ui/`) returns it when a dialog closes, so a dialog has no `autoFocus` field: it uses `onOpenAutoFocus`. `useFocusAfter` (`hooks/use-focus-after.ts`) moves it when an action removes the control that had it. A button whose action is running takes `busy`, not `disabled`, which would drop the focus.
 - The import format is documented in `docs/import-prompt.md`. `docs/import-example.txt` is used as a regression fixture.
 
 ## Caution

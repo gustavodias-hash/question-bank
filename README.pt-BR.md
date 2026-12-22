@@ -98,7 +98,7 @@ O Worker do Site confere a sessão, serve as páginas e repassa cada requisiçã
 
 ## Qualidade
 
-- **Testes:** a cada push, o CI confere os tipos, o estilo e as dependências, testa a interface, o login e a demo, e roda a API com um banco local temporário.
+- **Testes:** a cada push, o CI confere os tipos, o estilo e as dependências, testa a interface, o login e a demo, roda a API com um banco local temporário e abre o app montado em um navegador de verdade para percorrer os fluxos principais só pelo teclado.
 - **Velocidade:** com 100 visitantes simultâneos em produção, 95% das requisições levaram até 113 ms e nenhuma falhou, em 21/12/2026. O método, as notas do Lighthouse e o custo de cada consulta estão em [docs/performance.md](docs/performance.md).
 - **Segurança:** Content Security Policy restrita, limites de requisições e imagens conferidas pelo conteúdo e guardadas sem metadados. Os detalhes estão em [docs/infrastructure.md](docs/infrastructure.md#security).
 - **Privacidade:** sem analytics e sem cookies de rastreamento. O que é guardado, e por quanto tempo, está em [docs/privacy.md](docs/privacy.md).

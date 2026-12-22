@@ -53,8 +53,10 @@ Build the API again (step 2, first command) after a change in `worker/`, `lib/` 
 | `npm run dev` | Site with automatic reload |
 | `npm test` | Tests of the Site, with `node:test` and JSDOM |
 | `npm run test:worker` | Builds the API and tests it in Miniflare, with a temporary D1 and R2 |
+| `npm run test:browser` | Builds the Site and opens it in headless Chromium, in the demo: automatic accessibility checks and the main flows with the keyboard only |
 | `npm run typecheck` | TypeScript, which must report no errors |
 | `npm run lint` | ESLint |
+| `npm run knip` | Files and dependencies that nothing uses |
 | `npm run build` | Site, to `dist/` |
 | `node worker/build.mjs` | API, to `worker/dist/` |
 | `npm run db:generate` | New migration after a change in `db/schema.ts` |
@@ -65,7 +67,13 @@ To run a single test file:
 node --experimental-strip-types --test tests/site-auth.test.ts
 ```
 
-CI runs the type check, the lint, both groups of tests and `pnpm audit` on each push and pull request.
+The browser tests need Chromium, downloaded once:
+
+```sh
+node node_modules/@playwright/test/cli.js install --only-shell chromium
+```
+
+CI runs the type check, the lint, knip, the three groups of tests and `pnpm audit` on each push and pull request. The browser tests run in a job of their own, which keeps the Playwright report for 7 days when it fails.
 
 ## Project structure
 
