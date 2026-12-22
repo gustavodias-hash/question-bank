@@ -102,7 +102,7 @@ Above the limit the answer is 429 with `Retry-After: 60`, in the active language
 
 - The owner's session lasts 30 days and the demo's 2 hours. The cookie is `__Host-`, `HttpOnly`, `Secure` and `SameSite=Lax`. Sessions created before this rule keep their 180 days; rotate `SESSION_SECRET` to end them.
 - **Recent sign-in.** The session stores when the owner signed in (`auth_time`). These requests need a sign-in from the last 15 minutes: maintenance, every DELETE, bulk deletions, merging entries, discarding an import, and changing the subject or topic of questions in bulk (it clears the levels below). Otherwise the answer is 401 `REAUTH_REQUIRED` and the interface offers a new Google sign-in that returns to the same screen. The list is in `lib/server/recent-login.ts`.
-- **Sign-in history.** Each Google sign-in of the owner stores the date, the country (`request.cf.country`) and a short browser name in the D1 table `access_log`. The IP is never sent or stored. The local mock sign-in and the demo are not recorded. Settings shows the latest 20.
+- **Sign-in history.** Each Google sign-in of the owner stores the date, the country (`request.cf.country`) and a short browser name in the D1 table `access_log`. The IP is never sent or stored. The local mock sign-in and the demo are not recorded. Settings shows the latest 20. Each new sign-in deletes the records older than 12 months ([`privacy.md`](privacy.md)).
 
 ### Uploads
 
@@ -135,7 +135,24 @@ wrangler d1 time-travel info DB --config worker/wrangler.jsonc --timestamp=2026-
 wrangler d1 time-travel restore DB --config worker/wrangler.jsonc --bookmark=<bookmark>
 ```
 
-R2 has no Time Travel: images deleted after that moment do not come back, and `GET /api/media/audit` lists the records without a file. For a copy that outlives the 7 days, use `wrangler d1 export` into the ignored `backups/` folder.
+R2 has no Time Travel: images deleted after that moment do not come back, and `GET /api/media/audit` lists the records without a file. For a copy that outlives the 7 days, use the backup below. The steps for a security incident are in [`INCIDENT.md`](INCIDENT.md).
+
+### Backup of D1 and R2
+
+```sh
+node scripts/backup.mjs --remote
+```
+
+It reads production and writes nothing there. The result is a folder in `backups/` (ignored by Git) with `d1.sql`, the images in `r2/` and `summary.json` with the rows of each table. The script loads the SQL into an empty database and checks the references and the size of every image, so a copy that ends without an error can be restored. D1 answers no other query while it exports: run it when nobody is studying. The copy contains all the study data; keep it on an encrypted disk. Make one a month and before each migration that changes data.
+
+To restore into a **new, empty** database: `wrangler d1 execute <new database> --remote --file=backups/<date>/d1.sql`, then `wrangler r2 object put banco-questoes-midia-v2/<key> --remote --file=backups/<date>/r2/<key>` for each missing image. `--local` instead of `--remote` rehearses the script with Wrangler's local state.
+
+## Monitoring
+
+- **Hourly check** (`.github/workflows/monitor.yml`, `scripts/monitor.mjs`): one demo sign-in and 45 page requests, about 1,100 requests a day out of the 100,000 of the Free plan. It fails, and GitHub sends an e-mail, when an answer is not the expected one or the p95 passes 1 s. GitHub turns the schedule off after 60 days without activity in the repository; turn it on again in the Actions tab.
+- **Logs** (`observability` in both `wrangler.jsonc`): one line per request from `lib/request-log.ts`, with the route without identifiers, the method, the status, the duration and an id that joins the two Workers. Cloudflare's invocation logs are off and query strings are redacted, because they would store the visitor's IP and headers.
+- **Traces:** on in the API Worker, where they show the time of each D1 and R2 call; off in the Site, where they would store the visitor's city and browser.
+- Logs and traces share 0.5 GB a day on the Free plan and last 7 days. Nothing is exported to another service.
 
 ### Dependencies
 
