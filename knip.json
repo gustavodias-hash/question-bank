@@ -1,0 +1,25 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "worker/index.ts",
+    "worker/build.mjs",
+    "worker/domain/api/**/route.ts",
+    "worker/shims/**/*.ts",
+    "worker/r2-native.ts",
+    "scripts/**/*.mjs",
+    "tests/**/*.{ts,js}"
+  ],
+  "project": [
+    "**/*.{ts,tsx,js,mjs}"
+  ],
+  "ignore": [
+    "components/ui/**",
+    "public/**"
+  ],
+  "ignoreBinaries": [
+    "flock"
+  ],
+  "ignoreDependencies": [
+    "k6"
+  ]
+}

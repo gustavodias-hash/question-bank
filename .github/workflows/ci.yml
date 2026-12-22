@@ -68,8 +68,60 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Unused files and dependencies
+        run: npm run knip
+
       - name: Site tests
         run: npm test
 
       - name: Worker integration tests
         run: npm run test:worker
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Keep the pnpm store outside the workspace
+        run: echo "SITES_PNPM_SHARED_STORE=${RUNNER_TEMP}/pnpm-store" >> "$GITHUB_ENV"
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Install Chromium, without the window
+        run: npx playwright install --with-deps --only-shell chromium
+
+      # Random values made here, for this run only. They are never printed.
+      - name: Create the local configuration
+        run: |
+          umask 077
+          for name in SESSION_SECRET BANCO_QUESTOES_API_SECRET; do
+            printf '%s="%s"\n' "$name" "$(openssl rand -hex 32)"
+          done > .dev.vars
+
+      # Only the demo, which runs inside the browser: no API and nothing from production.
+      - name: Browser tests
+        run: npm run test:browser
+
+      - name: Keep the report of a failure
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
