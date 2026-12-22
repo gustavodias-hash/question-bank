@@ -201,6 +201,19 @@ Approval for one of these actions doesn't carry over to the next one. When unsur
 - **Files:** LF line endings and `.editorconfig` settings; don't reformat existing files only to match them.
 - **Never rename** published resources, secrets, bindings, database columns or values stored in data: it breaks production or saved records.
 
+### Shared standards
+
+- The rules live outside this repository, in Portuguese. `../PADRAO-REPOSITORIOS.md` covers the repository itself. Before a change, read the matching file, and finish with its self-review:
+  - `../DIRETRIZES-INTERFACE.md`: a screen, a style or an interface text.
+  - `../DIRETRIZES-SEGURANCA.md`: code, configuration or infrastructure.
+  - `../DIRETRIZES-BANCO-DADOS.md`: a schema, a migration or a query.
+  - `../DIRETRIZES-ARQUITETURA.md`: a module, an API, an integration or error handling.
+  - `../DIRETRIZES-TESTES.md`: any new behavior, any bug fix and the test suite.
+  - `../DIRETRIZES-OPERACAO.md`: only if the next item says that operations are on.
+- Interface: **App + Mobile**, level **2**. Security: **Web app/API**, level **2**. Database: **Cloudflare D1**, level **2**, and IndexedDB in the demo. Architecture: **Web app/API**, level **2**. Tests: **Web app/API**, level **2**. Operations: **off** until it has real users.
+- Open an `../INTERFACE-*.md`, `../SEGURANCA-*.md`, `../BANCO-*.md`, `../ARQUITETURA-*.md`, `../TESTES-*.md` or `../OPERACAO-*.md` file only when a routing table asks for it. They are a repertoire to decide from, not a checklist.
+- The published look, structure and contracts of this project win. Any other exception goes in "Exceptions to the standard", with a reason, an owner and a review date.
+
 ## Exceptions to the standard
 
 - `docs/import-prompt.md` and `docs/import-example.txt` stay in pt-BR: they are product content.
