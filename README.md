@@ -24,13 +24,13 @@ Question Bank keeps exam questions in one place and turns them into practice, mo
 
 ## Try it
 
-Open the [live demo](https://banco-questoes.gustavoabreudias86.workers.dev) and click **Try Demo**. It comes with 15 questions on algorithms, calculus, discrete mathematics and physics and with a history of answers, so the analytics and the review queue are already filled in.
+Open the [live demo](https://banco-questoes.gustavoabreudias86.workers.dev) and click **Try Demo**. It comes with questions on algorithms, calculus, discrete mathematics and physics, 15 in English and 15 in Portuguese, and with a history of answers, so the analytics and the review queue are already filled in.
 
 You can answer, create, import and delete anything. The changes stay in your browser, and **Reset demo** brings the initial data back.
 
 ## Features
 
-- Practice sessions built from combined filters: subject, topic, exam board, year, difficulty, your own history and free text
+- Practice sessions built from combined filters: question language, subject, topic, exam board, year, difficulty, your own history and free text
 - Mock exams divided by subject, with a count-up timer or a time limit, and the scores of the previous ones
 - Error notebook with the questions you missed, guessed or marked
 - Review queue ordered by fixed rules, from your history, the time since the last review and your mastery of each topic

@@ -104,6 +104,8 @@ A demo session is separated from the real data twice:
 
 `lib/demo/` implements the API over that workspace, with the same rules, JSON and messages as the real one. A change in the contract of a route must be made in both places.
 
+The demo has the same 15 questions in English (`lib/demo/dataset.ts`) and in Portuguese (`lib/demo/dataset-pt-br.ts`), each with its own passages, figures and fictional exams. Subjects, topics and difficulties are shared, and their names follow the language of the interface until the visitor renames them. The history and the finished mock exam use the questions of the language of the first visit; **Reset demo** rebuilds everything in the current one. Increase `DEMO_STATE_VERSION` (`lib/demo/state.ts`) when the sample data or its shape changes, so that workspaces already saved in browsers are rebuilt.
+
 ### Limits of D1
 
 | Limit of the free plan | How the code deals with it |
@@ -125,7 +127,7 @@ The colors of both themes are tokens in `app/globals.css`. Tests read them and r
 
 ## Screenshots
 
-The images in `docs/screenshots/` show the demo at 1440 × 900 and at 390 × 844 (double density), in both themes, without scrollbars, in WebP up to about 150 KB. `scripts/social-preview.html`, which renders `docs/social-preview.png`, uses `practice-desktop-light.webp`, so keep that name.
+The images in `docs/screenshots/` show the demo at 1440 × 900 and at 390 × 844 (double density), in both themes, without scrollbars, in WebP up to about 150 KB. Each one exists in English and, with `-pt` at the end of the name, in Portuguese, with questions in that language: `README.md` uses the first and `README.pt-BR.md` the second. `scripts/social-preview.html`, which renders `docs/social-preview.png`, uses `practice-desktop-light.webp`, so keep that name.
 
 ## Deployment
 

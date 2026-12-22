@@ -11,8 +11,8 @@ Um app de estudo para provas de múltipla escolha, com sessões de prática, sim
 
 <p>
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/practice-desktop-dark.webp">
-  <img src="docs/screenshots/practice-desktop-light.webp" alt="Sessão de prática: uma questão de física com a figura de um circuito RC e uma alternativa marcada">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/practice-desktop-dark-pt.webp">
+  <img src="docs/screenshots/practice-desktop-light-pt.webp" alt="Sessão de prática: uma questão de física com a figura de um circuito RC e uma alternativa marcada">
 </picture>
 </p>
 
@@ -24,13 +24,13 @@ O Question Bank reúne questões de prova em um só lugar e as transforma em pr�
 
 ## Experimente
 
-Abra a [demo](https://banco-questoes.gustavoabreudias86.workers.dev) e clique em **Explorar modo demo** (**Try Demo**, em inglês). Ela vem com 15 questões de algoritmos, cálculo, matemática discreta e física e com um histórico de respostas, então as estatísticas e a fila de revisão já aparecem preenchidas.
+Abra a [demo](https://banco-questoes.gustavoabreudias86.workers.dev) e clique em **Explorar modo demo** (**Try Demo**, em inglês). Ela vem com questões de algoritmos, cálculo, matemática discreta e física, 15 em português e 15 em inglês, e com um histórico de respostas, então as estatísticas e a fila de revisão já aparecem preenchidas.
 
 Você pode responder, criar, importar e apagar o que quiser. As mudanças ficam só no seu navegador, e **Restaurar demo** traz os dados iniciais de volta.
 
 ## Recursos
 
-- Sessões de prática montadas com filtros combinados: disciplina, assunto, banca, ano, dificuldade, seu próprio histórico e texto livre
+- Sessões de prática montadas com filtros combinados: idioma da questão, disciplina, assunto, banca, ano, dificuldade, seu próprio histórico e texto livre
 - Simulados divididos por disciplina, com cronômetro ou tempo limite, e as notas dos anteriores
 - Caderno de erros com as questões que você errou, chutou ou marcou
 - Fila de revisão ordenada por regras fixas, a partir do seu histórico, do tempo desde a última revisão e do seu domínio de cada assunto
@@ -44,15 +44,15 @@ Você pode responder, criar, importar e apagar o que quiser. As mudanças ficam 
   <tr>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mock-exam-desktop-dark.webp">
-        <img src="docs/screenshots/mock-exam-desktop-light.webp" alt="Simulado em andamento, com a barra de progresso, o cronômetro e o mapa das dez questões">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/mock-exam-desktop-dark-pt.webp">
+        <img src="docs/screenshots/mock-exam-desktop-light-pt.webp" alt="Simulado em andamento, com a barra de progresso, o cronômetro e o mapa das dez questões">
       </picture>
       <br><sub>Simulado em andamento</sub>
     </td>
     <td width="50%">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/analytics-desktop-dark.webp">
-        <img src="docs/screenshots/analytics-desktop-light.webp" alt="Estatísticas, com acerto, domínio, tendência diária e assuntos em foco">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/analytics-desktop-dark-pt.webp">
+        <img src="docs/screenshots/analytics-desktop-light-pt.webp" alt="Estatísticas, com acerto, domínio, tendência diária e assuntos em foco">
       </picture>
       <br><sub>Estatísticas</sub>
     </td>
@@ -60,15 +60,15 @@ Você pode responder, criar, importar e apagar o que quiser. As mudanças ficam 
   <tr>
     <td width="50%" valign="top">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-desktop-dark.webp">
-        <img src="docs/screenshots/review-desktop-light.webp" alt="Revisão recomendada, com a fila de questões e os assuntos prioritários">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/review-desktop-dark-pt.webp">
+        <img src="docs/screenshots/review-desktop-light-pt.webp" alt="Revisão recomendada, com a fila de questões e os assuntos prioritários">
       </picture>
       <br><sub>Revisão recomendada</sub>
     </td>
     <td width="50%" align="center">
       <picture>
-        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/practice-mobile-dark.webp">
-        <img src="docs/screenshots/practice-mobile-light.webp" width="160" alt="A mesma sessão de prática no celular">
+        <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/practice-mobile-dark-pt.webp">
+        <img src="docs/screenshots/practice-mobile-light-pt.webp" width="160" alt="A mesma sessão de prática no celular">
       </picture>
       <br><sub>Prática no celular</sub>
     </td>
