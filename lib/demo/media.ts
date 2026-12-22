@@ -36,6 +36,78 @@ ${body}
 
 const round = (value: number) => Math.round(value * 10) / 10;
 
+// Each figure is drawn once for the questions in each language: same geometry, other labels.
+const EN = {
+  graph: {
+    name: "graph-g-weighted-digraph.svg",
+    title: "Directed weighted graph G with vertices S, A, B, C, T",
+    heading: "Directed weighted graph G (source S)",
+    note: "Edge B → A has negative weight −4; G contains no directed cycle.",
+    altText: "Directed weighted graph G with vertices S, A, B, C and T. Edges: S to A weight 2, S to B weight 5, B to A weight minus 4, A to C weight 4, C to T weight 1, B to T weight 9.",
+  },
+  incline: {
+    name: "incline-free-body-diagram.svg",
+    title: "Free-body diagram of a 2.0 kg block on a 30 degree rough incline",
+    heading: "Block on a rough incline (free-body diagram)",
+    friction: "fₖ",
+    distance: "d = 5.0 m along the ramp",
+    data: "m = 2.0 kg · μₖ = 0.20 · g = 9.8 m/s²",
+    altText: "Free-body diagram of a 2.0 kg block on a ramp inclined at 30 degrees, showing weight mg downward, normal force N perpendicular to the ramp, kinetic friction f_k up the ramp, and a 5.0 m distance along the ramp.",
+  },
+  circuit: {
+    name: "series-rc-circuit.svg",
+    title: "Series RC circuit: 12 V battery, switch S, 2.0 kilo-ohm resistor and 50 microfarad capacitor",
+    heading: "Series RC circuit",
+    resistor: "R = 2.0 kΩ",
+    note: "Ideal battery; switch S open for t &lt; 0, closed at t = 0; capacitor initially uncharged.",
+    altText: "Series RC circuit with an ideal 12 V battery, an open switch S, a 2.0 kilo-ohm resistor and an initially uncharged 50 microfarad capacitor.",
+  },
+  integral: {
+    name: "improper-integral-plot.svg",
+    title: "Graphs of y equals 1 over x and y equals 1 over x squared, with the region under 1 over x squared for x at least 1 shaded",
+    heading: "Graphs of y = 1/x and y = 1/x² for x &gt; 0",
+    shaded: "Shaded: x ≥ 1, under y = 1/x² (continues to ∞).",
+    tick: (value: number) => String(value),
+    altText: "Graphs of y = 1/x and y = 1/x squared for x greater than 0, with the region under y = 1/x squared shaded from x = 1 to the right.",
+  },
+};
+type FigureTexts = typeof EN;
+
+const PT_BR: FigureTexts = {
+  graph: {
+    name: "grafo-g-orientado-ponderado.svg",
+    title: "Grafo orientado ponderado G com vértices S, A, B, C, T",
+    heading: "Grafo orientado ponderado G (origem S)",
+    note: "A aresta B → A tem peso negativo, −4; G não tem ciclo orientado.",
+    altText: "Grafo orientado ponderado G com vértices S, A, B, C e T. Arestas: S para A com peso 2, S para B com peso 5, B para A com peso menos 4, A para C com peso 4, C para T com peso 1, B para T com peso 9.",
+  },
+  incline: {
+    name: "plano-inclinado-diagrama-de-forcas.svg",
+    title: "Diagrama de forças de um bloco de 2,0 kg em uma rampa com atrito, inclinada de 30 graus",
+    heading: "Bloco em uma rampa com atrito (diagrama de forças)",
+    friction: `F<tspan dy="5" font-size="13">at</tspan>`,
+    distance: "d = 5,0 m ao longo da rampa",
+    data: "m = 2,0 kg · μ = 0,20 · g = 9,8 m/s²",
+    altText: "Diagrama de forças de um bloco de 2,0 kg em uma rampa inclinada de 30 graus: peso mg para baixo, força normal N perpendicular à rampa, atrito cinético F_at para cima ao longo da rampa e uma distância de 5,0 m ao longo da rampa.",
+  },
+  circuit: {
+    name: "circuito-rc-em-serie.svg",
+    title: "Circuito RC em série: bateria de 12 V, chave S, resistor de 2,0 quilo-ohms e capacitor de 50 microfarads",
+    heading: "Circuito RC em série",
+    resistor: "R = 2,0 kΩ",
+    note: "Bateria ideal; chave S aberta para t &lt; 0 e fechada em t = 0; capacitor inicialmente descarregado.",
+    altText: "Circuito RC em série com uma bateria ideal de 12 V, uma chave S aberta, um resistor de 2,0 quilo-ohms e um capacitor de 50 microfarads inicialmente descarregado.",
+  },
+  integral: {
+    name: "grafico-da-integral-impropria.svg",
+    title: "Gráficos de y igual a 1 sobre x e y igual a 1 sobre x ao quadrado, com a região sob 1 sobre x ao quadrado para x a partir de 1 sombreada",
+    heading: "Gráficos de y = 1/x e y = 1/x² para x &gt; 0",
+    shaded: "Sombreado: x ≥ 1, sob y = 1/x² (continua até ∞).",
+    tick: (value: number) => String(value).replace(".", ","),
+    altText: "Gráficos de y = 1/x e y = 1/x ao quadrado para x maior que 0, com a região sob y = 1/x ao quadrado sombreada de x = 1 para a direita.",
+  },
+};
+
 // ------------------------------------------------------------ graph (passage 1)
 
 /** Edges of graph G in the Algorithms passage: source, target and weight. */
@@ -43,7 +115,7 @@ export const DEMO_GRAPH_EDGES: ReadonlyArray<readonly [string, string, number]> 
   ["S", "A", 2], ["S", "B", 5], ["B", "A", -4], ["A", "C", 4], ["C", "T", 1], ["B", "T", 9],
 ];
 
-function weightedGraphSvg(): string {
+function weightedGraphSvg(text: FigureTexts["graph"]): string {
   const nodes: Record<string, [number, number]> = { S: [80, 210], A: [260, 90], B: [260, 330], C: [450, 90], T: [600, 210] };
   const radius = 24;
   const labelOffset: Record<string, [number, number]> = {
@@ -57,9 +129,9 @@ function weightedGraphSvg(): string {
     const [dx, dy] = labelOffset[`${from}-${to}`];
     const mx = (x1 + x2) / 2 + dx, my = (y1 + y2) / 2 + dy;
     const negative = weight < 0;
-    const text = negative ? `−${Math.abs(weight)}` : String(weight);
+    const label = negative ? `−${Math.abs(weight)}` : String(weight);
     return `<line x1="${round(start[0])}" y1="${round(start[1])}" x2="${round(end[0])}" y2="${round(end[1])}" stroke="${negative ? WARM : INK}" stroke-width="2.4" marker-end="url(#${negative ? "arrow-warm" : "arrow"})"/>
-<text x="${round(mx)}" y="${round(my)}" font-size="20" font-weight="700" text-anchor="middle" fill="${negative ? WARM : INK}" data-edge="${from}-${to}">${text}</text>`;
+<text x="${round(mx)}" y="${round(my)}" font-size="20" font-weight="700" text-anchor="middle" fill="${negative ? WARM : INK}" data-edge="${from}-${to}">${label}</text>`;
   }).join("\n");
   const circles = Object.entries(nodes).map(([name, [x, y]]) =>
     `<circle cx="${x}" cy="${y}" r="${radius}" fill="#ffffff" stroke="${ACCENT}" stroke-width="2.6"/>
@@ -68,16 +140,16 @@ function weightedGraphSvg(): string {
 <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${INK}"/></marker>
 <marker id="arrow-warm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${WARM}"/></marker>
 </defs>
-<text x="30" y="34" font-size="17" font-weight="700">Directed weighted graph G (source S)</text>
+<text x="30" y="34" font-size="17" font-weight="700">${text.heading}</text>
 ${edges}
 ${circles}
-<text x="30" y="392" font-size="15" fill="#5c5c56">Edge B → A has negative weight −4; G contains no directed cycle.</text>`;
-  return frame(680, 410, "Directed weighted graph G with vertices S, A, B, C, T", body);
+<text x="30" y="392" font-size="15" fill="#5c5c56">${text.note}</text>`;
+  return frame(680, 410, text.title, body);
 }
 
 // ---------------------------------------------------------- incline (passage 2)
 
-function inclineSvg(): string {
+function inclineSvg(text: FigureTexts["incline"]): string {
   const angle = Math.PI / 6; // 30°
   const base = { x: 70, y: 340 }, run = 500;
   const top = { x: base.x + run, y: base.y - run * Math.tan(angle) };
@@ -91,42 +163,43 @@ function inclineSvg(): string {
   const weightEnd = { x: center.x, y: center.y + 120 };
   const normalEnd = { x: center.x + normal.x * 104, y: center.y + normal.y * 104 };
   const frictionEnd = { x: center.x + slope.x * 92, y: center.y + slope.y * 92 };
-  const arc = 70;
+  const arc = 150;
   const arcEnd = { x: base.x + arc * Math.cos(angle), y: base.y - arc * Math.sin(angle) };
   const dimOffset = 30;
-  const dimStart = { x: base.x + 40 * slope.x - normal.x * dimOffset, y: base.y + 40 * slope.y - normal.y * dimOffset };
+  const dimStart = { x: base.x + 62 * slope.x - normal.x * dimOffset, y: base.y + 62 * slope.y - normal.y * dimOffset };
   const dimEnd = { x: base.x + 540 * slope.x - normal.x * dimOffset, y: base.y + 540 * slope.y - normal.y * dimOffset };
-  const dimMid = { x: (dimStart.x + dimEnd.x) / 2 - normal.x * 18, y: (dimStart.y + dimEnd.y) / 2 - normal.y * 18 };
+  // The text sits to the right of the weight arrow, under its own line.
+  const dimText = { x: base.x + 446 * slope.x - normal.x * (dimOffset + 18), y: base.y + 446 * slope.y - normal.y * (dimOffset + 18) };
   const body = `<defs>
 <marker id="force-ink" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${INK}"/></marker>
 <marker id="force-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${ACCENT}"/></marker>
 <marker id="force-warm" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${WARM}"/></marker>
 <marker id="dim" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#5c5c56"/></marker>
 </defs>
-<text x="30" y="34" font-size="17" font-weight="700">Block on a rough incline (free-body diagram)</text>
+<text x="30" y="34" font-size="17" font-weight="700">${text.heading}</text>
 <polygon points="${base.x},${base.y} ${round(top.x)},${round(top.y)} ${round(top.x)},${base.y}" fill="#efece5" stroke="${INK}" stroke-width="2.4"/>
 <line x1="40" y1="${base.y}" x2="640" y2="${base.y}" stroke="${INK}" stroke-width="2"/>
 <path d="M${base.x + arc},${base.y} A${arc},${arc} 0 0,0 ${round(arcEnd.x)},${round(arcEnd.y)}" fill="none" stroke="${INK}" stroke-width="1.8"/>
 <text x="${base.x + arc + 12}" y="${base.y - 12}" font-size="18" font-style="italic">θ = 30°</text>
-<g transform="rotate(-30 ${round(center.x)} ${round(center.y)})"><rect x="${round(center.x - 34)}" y="${round(center.y - 22)}" width="68" height="44" rx="3" fill="#ffffff" stroke="${INK}" stroke-width="2.4"/><text x="${round(center.x)}" y="${round(center.y + 6)}" font-size="16" text-anchor="middle" font-style="italic">m</text></g>
+<g transform="rotate(-30 ${round(center.x)} ${round(center.y)})"><rect x="${round(center.x - 34)}" y="${round(center.y - 22)}" width="68" height="44" rx="3" fill="#ffffff" stroke="${INK}" stroke-width="2.4"/><text x="${round(center.x - 20)}" y="${round(center.y + 5)}" font-size="16" text-anchor="middle" font-style="italic">m</text></g>
 ${arrow(weightEnd, INK, "force-ink")}
 <text x="${round(weightEnd.x + 10)}" y="${round(weightEnd.y - 4)}" font-size="18" font-style="italic">mg</text>
 ${arrow(normalEnd, ACCENT, "force-accent")}
 <text x="${round(normalEnd.x - 26)}" y="${round(normalEnd.y - 4)}" font-size="18" font-style="italic" fill="${ACCENT}">N</text>
 ${arrow(frictionEnd, WARM, "force-warm")}
-<text x="${round(frictionEnd.x + 8)}" y="${round(frictionEnd.y - 6)}" font-size="18" font-style="italic" fill="${WARM}">fₖ</text>
+<text x="${round(frictionEnd.x + 8)}" y="${round(frictionEnd.y - 6)}" font-size="18" font-style="italic" fill="${WARM}">${text.friction}</text>
 <line x1="${round(dimStart.x)}" y1="${round(dimStart.y)}" x2="${round(dimEnd.x)}" y2="${round(dimEnd.y)}" stroke="#5c5c56" stroke-width="1.6" marker-start="url(#dim)" marker-end="url(#dim)"/>
-<text x="${round(dimMid.x)}" y="${round(dimMid.y)}" font-size="17" text-anchor="middle" transform="rotate(-30 ${round(dimMid.x)} ${round(dimMid.y)})" fill="#5c5c56">d = 5.0 m along the ramp</text>
-<text x="400" y="384" font-size="15" fill="#5c5c56">m = 2.0 kg · μₖ = 0.20 · g = 9.8 m/s²</text>`;
-  return frame(680, 400, "Free-body diagram of a 2.0 kg block on a 30 degree rough incline", body);
+<text x="${round(dimText.x)}" y="${round(dimText.y)}" font-size="16" text-anchor="middle" transform="rotate(-30 ${round(dimText.x)} ${round(dimText.y)})" fill="#5c5c56">${text.distance}</text>
+<text x="400" y="384" font-size="15" fill="#5c5c56">${text.data}</text>`;
+  return frame(680, 400, text.title, body);
 }
 
 // ------------------------------------------------------------- RC circuit (Q115)
 
-function rcCircuitSvg(): string {
+function rcCircuitSvg(text: FigureTexts["circuit"]): string {
   const left = 110, right = 530, topY = 90, bottomY = 320;
   const zig = Array.from({ length: 7 }, (_, index) => `${300 + index * 14 + 7},${topY + (index % 2 ? 12 : -12)}`).join(" ");
-  const body = `<text x="30" y="40" font-size="17" font-weight="700">Series RC circuit</text>
+  const body = `<text x="30" y="40" font-size="17" font-weight="700">${text.heading}</text>
 <g stroke="${INK}" stroke-width="2.6" fill="none">
 <polyline points="${left},${topY + 80} ${left},${topY} 180,${topY}"/>
 <line x1="180" y1="${topY}" x2="228" y2="${topY - 26}"/>
@@ -143,20 +216,20 @@ function rcCircuitSvg(): string {
 </g>
 <circle cx="180" cy="${topY}" r="5" fill="${INK}"/><circle cx="236" cy="${topY}" r="5" fill="#ffffff" stroke="${INK}" stroke-width="2.4"/>
 <text x="196" y="${topY - 34}" font-size="18" font-style="italic">S</text>
-<text x="349" y="${topY - 28}" font-size="18" text-anchor="middle">R = 2.0 kΩ</text>
+<text x="349" y="${topY - 28}" font-size="18" text-anchor="middle">${text.resistor}</text>
 <text x="${right + 46}" y="${(topY + bottomY) / 2 + 6}" font-size="18">C = 50 μF</text>
 <text x="${left - 92}" y="${topY + 116}" font-size="18">12 V</text>
 <text x="${left + 42}" y="${topY + 84}" font-size="18" font-weight="700">+</text>
 <text x="${left + 42}" y="${topY + 152}" font-size="20" font-weight="700">−</text>
-<text x="30" y="372" font-size="15" fill="#5c5c56">Ideal battery; switch S open for t &lt; 0, closed at t = 0; capacitor initially uncharged.</text>`;
-  return frame(680, 392, "Series RC circuit: 12 V battery, switch S, 2.0 kilo-ohm resistor and 50 microfarad capacitor", body);
+<text x="30" y="372" font-size="15" fill="#5c5c56">${text.note}</text>`;
+  return frame(680, 392, text.title, body);
 }
 
 // ---------------------------------------------------------- function plot (Q107)
 
-function improperIntegralSvg(): string {
-  const px = (x: number) => 70 + x * 92;
-  const py = (y: number) => 330 - y * 190;
+function improperIntegralSvg(text: FigureTexts["integral"]): string {
+  const px = (x: number) => 70 + x * 86;
+  const py = (y: number) => 346 - y * 180;
   const sample = (f: (x: number) => number, from: number, to: number, steps = 120) =>
     Array.from({ length: steps + 1 }, (_, index) => {
       const x = from + ((to - from) * index) / steps;
@@ -166,43 +239,45 @@ function improperIntegralSvg(): string {
   const inverseSquare = sample((x) => 1 / (x * x), 0.82, 6.2);
   const shaded = [`${px(1)},${py(0)}`, ...sample((x) => 1 / (x * x), 1, 6.2), `${round(px(6.2))},${py(0)}`].join(" ");
   const ticksX = [1, 2, 3, 4, 5, 6].map((x) => `<line x1="${px(x)}" y1="${py(0)}" x2="${px(x)}" y2="${py(0) + 7}" stroke="${INK}" stroke-width="1.6"/><text x="${px(x)}" y="${py(0) + 26}" font-size="15" text-anchor="middle">${x}</text>`).join("");
-  const ticksY = [0.5, 1, 1.5].map((y) => `<line x1="${px(0) - 7}" y1="${py(y)}" x2="${px(0)}" y2="${py(y)}" stroke="${INK}" stroke-width="1.6"/><text x="${px(0) - 12}" y="${py(y) + 5}" font-size="15" text-anchor="end">${y}</text>`).join("");
+  const ticksY = [0.5, 1, 1.5].map((y) => `<line x1="${px(0) - 7}" y1="${py(y)}" x2="${px(0)}" y2="${py(y)}" stroke="${INK}" stroke-width="1.6"/><text x="${px(0) - 12}" y="${py(y) + 5}" font-size="15" text-anchor="end">${text.tick(y)}</text>`).join("");
   const body = `<defs><marker id="axis" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="${INK}"/></marker></defs>
-<text x="30" y="34" font-size="17" font-weight="700">Graphs of y = 1/x and y = 1/x² for x &gt; 0</text>
+<text x="30" y="34" font-size="17" font-weight="700">${text.heading}</text>
 <polygon points="${shaded}" fill="${ACCENT}" fill-opacity="0.22" stroke="none" data-shaded="x >= 1 under y = 1/x^2"/>
 <line x1="${px(0)}" y1="${py(0)}" x2="${px(6.6)}" y2="${py(0)}" stroke="${INK}" stroke-width="2" marker-end="url(#axis)"/>
 <line x1="${px(0)}" y1="${py(0)}" x2="${px(0)}" y2="${py(1.6)}" stroke="${INK}" stroke-width="2" marker-end="url(#axis)"/>
 ${ticksX}${ticksY}
 <text x="${px(6.6) + 6}" y="${py(0) + 5}" font-size="17" font-style="italic">x</text>
-<text x="${px(0) - 6}" y="${py(1.6) - 8}" font-size="17" font-style="italic">y</text>
+<text x="${px(0) + 12}" y="${py(1.6) + 8}" font-size="17" font-style="italic">y</text>
 <line x1="${px(1)}" y1="${py(0)}" x2="${px(1)}" y2="${py(1)}" stroke="#5c5c56" stroke-width="1.4" stroke-dasharray="5 5"/>
 <polyline points="${inverse.join(" ")}" fill="none" stroke="${WARM}" stroke-width="2.8" data-curve="1/x"/>
 <polyline points="${inverseSquare.join(" ")}" fill="none" stroke="${ACCENT}" stroke-width="2.8" data-curve="1/x^2"/>
 <text x="${px(2.55)}" y="${py(1 / 2.55) - 12}" font-size="17" fill="${WARM}" font-style="italic">y = 1/x</text>
-<text x="${px(1.45)}" y="${py(1 / (1.45 * 1.45)) + 34}" font-size="17" fill="${ACCENT}" font-style="italic">y = 1/x²</text>
-<text x="${px(3.6)}" y="${py(0) - 14}" font-size="15" fill="#2b455c">shaded: x ≥ 1, under y = 1/x² (continues to ∞)</text>`;
-  return frame(680, 400, "Graphs of y equals 1 over x and y equals 1 over x squared, with the region under 1 over x squared for x at least 1 shaded", body);
+<text x="${px(1.1)}" y="${py(0.1)}" font-size="17" fill="${ACCENT}" font-style="italic">y = 1/x²</text>
+<text x="30" y="396" font-size="15" fill="#5c5c56">${text.shaded}</text>`;
+  return frame(680, 414, text.title, body);
 }
 
 // ------------------------------------------------------------------- registry
 
-export const DEMO_MEDIA: readonly DemoMediaDefinition[] = [
-  { id: 9001, owner: "baseText", ownerId: 1, sortOrder: 0, originalName: "graph-g-weighted-digraph.svg",
-    altText: "Directed weighted graph G with vertices S, A, B, C and T. Edges: S to A weight 2, S to B weight 5, B to A weight minus 4, A to C weight 4, C to T weight 1, B to T weight 9.",
-    svg: weightedGraphSvg() },
-  { id: 9002, owner: "baseText", ownerId: 2, sortOrder: 0, originalName: "incline-free-body-diagram.svg",
-    altText: "Free-body diagram of a 2.0 kg block on a ramp inclined at 30 degrees, showing weight mg downward, normal force N perpendicular to the ramp, kinetic friction f_k up the ramp, and a 5.0 m distance along the ramp.",
-    svg: inclineSvg() },
-  { id: 9003, owner: "question", ownerId: 115, sortOrder: 0, originalName: "series-rc-circuit.svg",
-    altText: "Series RC circuit with an ideal 12 V battery, an open switch S, a 2.0 kilo-ohm resistor and an initially uncharged 50 microfarad capacitor.",
-    svg: rcCircuitSvg() },
-  { id: 9004, owner: "question", ownerId: 107, sortOrder: 0, originalName: "improper-integral-plot.svg",
-    altText: "Graphs of y = 1/x and y = 1/x squared for x greater than 0, with the region under y = 1/x squared shaded from x = 1 to the right.",
-    svg: improperIntegralSvg() },
-];
+type FigureOwners = { graph: number; incline: number; circuit: number; integral: number };
+
+/** The four figures of one language: the first two belong to passages, the others to questions. */
+function figures(text: FigureTexts, firstId: number, owner: FigureOwners): DemoMediaDefinition[] {
+  const define = (offset: number, kind: DemoMediaOwner, ownerId: number, { name, altText }: { name: string; altText: string }, svg: string): DemoMediaDefinition =>
+    ({ id: firstId + offset, owner: kind, ownerId, sortOrder: 0, originalName: name, altText, svg });
+  return [
+    define(0, "baseText", owner.graph, text.graph, weightedGraphSvg(text.graph)),
+    define(1, "baseText", owner.incline, text.incline, inclineSvg(text.incline)),
+    define(2, "question", owner.circuit, text.circuit, rcCircuitSvg(text.circuit)),
+    define(3, "question", owner.integral, text.integral, improperIntegralSvg(text.integral)),
+  ];
+}
+
+export const DEMO_MEDIA: readonly DemoMediaDefinition[] = figures(EN, 9001, { graph: 1, incline: 2, circuit: 115, integral: 107 });
+export const DEMO_MEDIA_PT_BR: readonly DemoMediaDefinition[] = figures(PT_BR, 9005, { graph: 3, incline: 4, circuit: 215, integral: 207 });
 
 const encoder = new TextEncoder();
-const bytesById = new Map(DEMO_MEDIA.map((item) => [item.id, encoder.encode(item.svg)]));
+const bytesById = new Map([...DEMO_MEDIA, ...DEMO_MEDIA_PT_BR].map((item) => [item.id, encoder.encode(item.svg)]));
 
 export function demoMediaBytes(id: number): Uint8Array | null {
   return bytesById.get(id) ?? null;
