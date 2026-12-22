@@ -96,7 +96,19 @@ Browser → Site Worker "banco-questoes" (wrangler.jsonc; entry site/worker.ts)
 - **Limits (`site/rate-limit.ts`, `ratelimits` in `wrangler.jsonc`):** 10/min per IP on each Google route, 5/min per IP on `/auth/demo`, 120/min per session on API writes. 429 with `Retry-After`; client loops that send many writes must wait for it, as `runImportBatches` does.
 - **Recent sign-in:** requests that erase data need a sign-in from the last 15 minutes, or the proxy answers 401 `REAUTH_REQUIRED`. DELETE is always covered; a new POST or PATCH that erases data goes in `lib/server/recent-login.ts`, and its component calls `apiFetch` (`lib/api-fetch.ts`) so `ReauthDialog` opens. The demo is not affected.
 - **Uploads:** `validateImage` checks type and size, refuses images over 8,000 px or 40 megapixels and returns the bytes without metadata; store only those. Media is served as an attachment with a `sandbox` CSP, so images are enlarged in a dialog, never in a new tab.
-- **Sign-in history:** `site/access-log.ts` records each Google sign-in through the Service Binding (date, country, browser; never the IP). `app/api/access-log` exports only GET.
+- **Privacy:** `/privacy` (`site/privacy.ts`, texts in `lib/i18n/privacy.ts`) is the only page the gate answers without a session, for GET and HEAD. A new kind of personal data, cookie or processor goes in `docs/privacy.md` and in that page, with the new date.
+- **Logs:** `lib/request-log.ts` writes one line per request with the route without identifiers. Never log an IP, e-mail, query string or user content, and keep `invocation_logs` off.
+- **Incidents and backup:** `docs/INCIDENT.md`; `node scripts/backup.mjs --remote` reads production, so it needs confirmation.
+- **Sign-in history:** `site/access-log.ts` records each Google sign-in through the Service Binding (date, country, browser; never the IP) and keeps 12 months. `app/api/access-log` exports only GET.
+
+## Performance
+
+`docs/performance.md` has the measurements and how to repeat them.
+
+- **Query budget:** `tests/query-budget.test.ts` runs each main route on two bank sizes (`tests/helpers/api-routes.ts`, `tests/helpers/study-data.ts`) and fails on N+1, on more queries than the route's budget and on `SELECT *`. A new route goes in `ROUTES` (`tests/load/measure-api.ts`). D1 accepts at most 5 terms in a compound SELECT and 100 parameters; `node:sqlite` does not enforce the first, so cover such queries in `tests/worker-integration.test.ts`.
+- **Demo page cache (`site/demo-page-cache.ts`):** the HTML of the demo pages is rendered once per isolate and language, from a rebuilt request without anything of the visitor, and only the nonce changes. Never let an owner session reach it. If a page starts to depend on something else in the request, add it to the key or leave the page out.
+- **Client requests:** typed filters wait 300 ms and cancel the previous request; choices load at once. Lists already in the browser use `useListPage` and `ListPager` (`components/shared/list-pager.tsx`). Only predictable changes are optimistic, and they go back when the server refuses (`tests/client-requests.test.ts`). Recharts, pdf.js and mammoth load with `import()`.
+- **Motion:** frequent actions (tabs, sidebar, menus, dialogs) have no animation. Skeletons have the final size and appear only after 300 ms.
 
 ## Visual system ("Paper, Carbon & Slate")
 
