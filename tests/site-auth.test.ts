@@ -98,9 +98,13 @@ test("Auth: start redirects to Google with PKCE S256, state and a 10-minute __Ho
 /** What fetch does with a signal: the promise, or the body being read, rejects with its reason. */
 const untilAborted = (signal: AbortSignal | null | undefined) => new Promise<never>((_, reject) => signal?.addEventListener("abort", () => reject(signal.reason)));
 
-for (const [scenario, answer] of [
-  ["never answers", (signal: AbortSignal | null | undefined) => untilAborted(signal)],
-  ["answers and never ends the body", async (signal: AbortSignal | null | undefined) => new Response(new ReadableStream({ start: (body) => { untilAborted(signal).catch((reason) => body.error(reason)); } }))],
+const endlessBody = (status: number) => async (signal: AbortSignal | null | undefined) =>
+  new Response(new ReadableStream({ start: (body) => { untilAborted(signal).catch((reason) => body.error(reason)); } }), { status });
+
+for (const [scenario, answer, logs] of [
+  ["never answers", (signal: AbortSignal | null | undefined) => untilAborted(signal), /google_token_exchange_failed.*TimeoutError/],
+  ["answers and never ends the body", endlessBody(200), /google_token_exchange_failed.*TimeoutError/],
+  ["refuses and never ends the body", endlessBody(400), /google_token_exchange_failed.*"status":400/],
 ] as const) {
   // The timeout is only for the failure: without a deadline in the code, the callback would wait forever.
   test(`Auth: when Google ${scenario}, the sign-in gives up after 10 seconds with the ordinary error`, { timeout: 5_000 }, async (t) => {
@@ -119,7 +123,7 @@ for (const [scenario, answer] of [
     assert.ok(!setCookies(callback).some((value) => value.startsWith("__Host-banco_session=")));
     assert.ok(setCookies(callback).some((value) => value.startsWith("__Host-banco_oauth=;") && value.includes("Max-Age=0")));
     const log = JSON.stringify(logged.mock.calls.map((call) => call.arguments));
-    assert.match(log, /google_token_exchange_failed.*TimeoutError/);
+    assert.match(log, logs);
     assert.ok(!log.includes(env.GOOGLE_CLIENT_SECRET!));
   });
 }
