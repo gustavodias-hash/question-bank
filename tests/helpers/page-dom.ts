@@ -14,7 +14,7 @@ import { createUiLoader } from "./ui-module.ts";
 // interface language: the cookie, the I18nProvider and the EN / PT switch of the sidebar.
 export type PageLocale = "en" | "pt-BR";
 export const pageEnv = installShellDom();
-const extra = ["HTMLFormElement", "HTMLOptionElement", "HTMLSelectElement", "Option", "HTMLButtonElement", "HTMLTextAreaElement"];
+const extra = ["sessionStorage", "HTMLFormElement", "HTMLOptionElement", "HTMLSelectElement", "Option", "HTMLButtonElement", "HTMLTextAreaElement"];
 for (const key of extra) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value: Reflect.get(pageEnv.window, key) });
 const { createRoot } = createRequire(import.meta.url)("react-dom/client") as typeof import("react-dom/client");
 let params = new URLSearchParams();
@@ -57,6 +57,7 @@ export async function closePage() {
   invalidateMeta();
   globalThis.fetch = originalFetch;
   pageEnv.window.localStorage.clear();
+  pageEnv.window.sessionStorage.clear();
 }
 export function closePages() {
   for (const key of extra) Reflect.deleteProperty(globalThis, key);
