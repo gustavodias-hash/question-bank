@@ -12,4 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A question written with the English terms, without `IDIOMA:`, enters as English.
 - In the analytics chart, the dots of the dashed line have a solid outline.
 
+### Security
+
+- `es-toolkit`, which the chart library uses, goes from 1.50.0 to 1.54.0 ([GHSA-mc5p-3gj7-h877](https://github.com/advisories/GHSA-mc5p-3gj7-h877)).
+
 [1.2.2]: https://github.com/gustavodias-hash/question-bank/compare/v1.2.1...v1.2.2
