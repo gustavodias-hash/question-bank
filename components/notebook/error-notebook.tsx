@@ -39,6 +39,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { addDays, browserTimeZone, studyCalendar } from "@/lib/time-zone";
 import type { Discipline, ReviewItem, Topic } from "@/lib/types";
 import { firstById, useFocusAfter } from "@/hooks/use-focus-after";
 
@@ -58,17 +59,13 @@ const initialFilters = {
   status: "all",
 };
 
-function isoDate(date: Date) {
-  return date.toISOString().slice(0, 10);
-}
-
-function periodRange(period: string) {
+/** Study days of the period, which the API reads in the same time zone. */
+function periodDays(period: string): Record<string, string> {
   if (period === "all") return {};
-  const to = new Date();
-  const from = new Date();
-  if (period === "7d") from.setUTCDate(from.getUTCDate() - 6);
-  if (period === "30d") from.setUTCDate(from.getUTCDate() - 29);
-  return { from: isoDate(from), to: isoDate(to) };
+  const timeZone = browserTimeZone();
+  const today = studyCalendar(timeZone).dayOf(Date.now());
+  const back = period === "7d" ? 6 : period === "30d" ? 29 : 0;
+  return { from: addDays(today, -back), to: today, timeZone };
 }
 
 function statusTone(status: string) {
@@ -139,9 +136,7 @@ export function ErrorNotebook() {
         if (filters.sourceType !== "all") params.set("sourceType", filters.sourceType);
         if (filters.reason !== "all") params.set("reason", filters.reason);
         if (filters.status !== "all") params.set("status", filters.status);
-        const range = periodRange(filters.period);
-        if (range.from) params.set("from", range.from);
-        if (range.to) params.set("to", range.to);
+        for (const [name, value] of Object.entries(periodDays(filters.period))) params.set(name, value);
         const response = await fetch(`/api/review?${params}`, { cache: "no-store", signal: controller.signal });
         const payload = (await response.json()) as { items?: ReviewItem[]; total?: number; error?: string };
         if (!response.ok) throw new Error(payload.error);

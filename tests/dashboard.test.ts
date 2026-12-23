@@ -137,7 +137,7 @@ test("recommendations use the returned objects without a new priority or filters
   assert.equal(render({ ...fixture, needsReview: 1 }).querySelector(".dashboard-review-count")?.textContent, "1 questão na revisão");
   const s = readFileSync("components/dashboard/dashboard.tsx", "utf8");
   assert.doesNotMatch(s, /\.sort\(|\.slice\(|Math\.|calculateMetrics|\.reduce\(|router\.|next\/link|onClick=|Progress|Skeleton|animate-/);
-  assert.match(s, /fetch\("\/api\/dashboard", \{ cache: "no-store" \}\)/);
+  assert.match(s, /fetch\(`\/api\/dashboard\?\$\{[^`]+`, \{ cache: "no-store" \}\)/);
 });
 
 test("compiled CSS uses the theme tokens, flexible containers, full names and no new motion", async () => {

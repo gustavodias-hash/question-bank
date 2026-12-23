@@ -31,7 +31,7 @@ function interfaceText() {
   const attributes = [...copy.querySelectorAll("[aria-label], [placeholder], [title]")].flatMap((node) => ["aria-label", "placeholder", "title"].map((name) => node.getAttribute(name) ?? ""));
   const text = [copy.innerHTML.replace(/<[^>]+>/g, "\n"), ...attributes].join("\n");
   // "Enlarge image: ..." repeats the description of the figure, which belongs to the question.
-  return [...DEMO_MEDIA, ...DEMO_MEDIA_PT_BR].reduce((rest, item) => rest.replaceAll(item.altText, ""), text).replaceAll("Brasília", "");
+  return [...DEMO_MEDIA, ...DEMO_MEDIA_PT_BR].reduce((rest, item) => rest.replaceAll(item.altText, ""), text);
 }
 function assertOnlyIn(locale: PageLocale, where: string) {
   const text = interfaceText();

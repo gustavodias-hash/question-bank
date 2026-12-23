@@ -24,6 +24,7 @@ export async function GET(request: NextRequest) {
       sourceType: clean(params.get("sourceType")),
       from: clean(params.get("from")),
       to: clean(params.get("to")),
+      timeZone: params.get("timeZone"),
       reason: clean(params.get("reason")),
       status: clean(params.get("status")),
       limit: Number(params.get("limit") || 100),

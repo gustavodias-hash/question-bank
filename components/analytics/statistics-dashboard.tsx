@@ -17,6 +17,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyBank, useEmptyBank } from "@/components/shared/empty-bank";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { browserTimeZone } from "@/lib/time-zone";
 import type { StatisticsData, TopicPerformance } from "@/lib/types";
 
 const sourceTypes = ["Todas", ...SOURCE_TYPES];
@@ -50,7 +51,7 @@ export function StatisticsDashboard() {
       setLoading(true);
       setError("");
       try {
-        const params = new URLSearchParams({ period, sourceType });
+        const params = new URLSearchParams({ period, sourceType, timeZone: browserTimeZone() });
         if (period === "custom" && from) params.set("from", from);
         if (period === "custom" && to) params.set("to", to);
         const response = await fetch(`/api/statistics?${params}`, { cache: "no-store", signal: controller.signal });

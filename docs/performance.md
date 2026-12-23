@@ -41,6 +41,7 @@ The limits that matter are those of the Cloudflare Free plan, not the code: 100,
 | Sign-in history | 1 / 20 / 3 ms | 1 / 20 / 3 ms |
 
 - `tests/query-budget.test.ts` fails when a route goes over its number of queries, when that number grows with the size of the bank (N+1) or when a route uses `SELECT *`.
+- **Days in the time zone of the person (2026-12-23).** Seven reads were compared with version 1.2.2 on the same bank, 30 times each, alternating the versions. The rows read are the same. With New York, which changes its clocks: Analytics of 30 days 18.5 to 17.0 ms, 90 days 26.4 to 22.8 ms, notebook of 30 days 53.0 to 43.8 ms and dashboard 27.9 to 28.5 ms. Only Analytics of all time got slower, from 46.8 to 52.9 ms, because each answer has its own offset.
 - **Index.** `idx_questions_base_text` (migration `0009`) is the only new one: it took Passages from 150,180 to 434 rows read. The other scans read a whole table on purpose (totals over every attempt), and an index did not help them.
 - 55 read answers were compared before and after. 54 are identical; in the other, a percentage of exactly 57.5 used to round down to 57 and now shows 58.
 

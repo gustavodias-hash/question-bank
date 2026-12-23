@@ -1,8 +1,10 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getD1 } from "@/db";
 import { ensureDefaultDisciplines } from "@/db/defaults";
 import { getStudyOverview } from "@/lib/server/statistics";
+import { rangeConditions } from "@/lib/server/study-days";
 import { MASTERY_SQL } from "@/lib/study-metrics";
+import { periodRange, studyCalendar } from "@/lib/time-zone";
 
 export const dynamic = "force-dynamic";
 
@@ -20,8 +22,10 @@ type Summary = {
   needs_review: number;
 };
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
+    const calendar = studyCalendar(request.nextUrl.searchParams.get("timeZone"));
+    const answeredToday = rangeConditions("a.answered_at", periodRange(calendar, { period: "today" }, Date.now()));
     await ensureDefaultDisciplines();
     const db = getD1();
     const [allStatistics, batch] = await Promise.all([
@@ -52,9 +56,8 @@ export async function GET() {
           JOIN questions q ON q.id = a.question_id
           WHERE q.status != 'Anulada' AND q.answer_key IS NOT NULL
             AND a.is_correct IS NOT NULL
-            AND a.answered_at >= date('now', '-3 hours')
-            AND date(a.answered_at, '-3 hours') = date('now', '-3 hours')
-        `),
+            AND ${answeredToday.conditions.join(" AND ")}
+        `).bind(...answeredToday.bindings),
         db.prepare(`
           SELECT
             a.id, a.question_id AS questionId, a.selected_option AS selectedOption,

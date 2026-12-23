@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { browserTimeZone } from "@/lib/time-zone";
 
 type RegisteredTool = {
   name: string;
@@ -34,7 +35,7 @@ export function useWebMcpTools() {
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
       annotations: { readOnlyHint: true, untrustedContentHint: false },
       async execute() {
-        const response = await fetch("/api/dashboard", { cache: "no-store" });
+        const response = await fetch(`/api/dashboard?${new URLSearchParams({ timeZone: browserTimeZone() })}`, { cache: "no-store" });
         const payload = await response.json() as { error?: string };
         if (!response.ok) throw new Error(payload.error || "Resumo indisponível");
         return payload;

@@ -15,10 +15,11 @@ import { parseQuestionLanguages, sortQuestionLanguages } from "../question-langu
 import { normalizeSearchText, searchTerms } from "../settings-search.ts";
 import { balancedCounts, selectedIds } from "../study-selection.ts";
 import { calculateReviewPriority, daysSince, masteryWeight, reviewStatus } from "../study-metrics.ts";
+import { dayRange, inRange, periodRange, studyCalendar } from "../time-zone.ts";
 import type { Question, ReviewItem, StudyMetricSummary, TopicPerformance } from "../types.ts";
 import { sqlTimestamp, type DemoAttempt } from "./dataset.ts";
 import { demoMediaBytes } from "./media.ts";
-import { entity, ownerMedia, toQuestion, type DemoEntity, type DemoState } from "./state.ts";
+import { entity, ownerMedia, sqlToMs, toQuestion, type DemoEntity, type DemoState } from "./state.ts";
 import {
   fail, mediaOwnerExists, ok, parseMediaOwner, pendingClassifications, shuffled, simulationDetail, simulationSummary,
   type WorkspaceContext, type WorkspaceResult,
@@ -38,11 +39,6 @@ export function demoView(state: DemoState, nowMs: number): DemoView {
 
 const BAD_RESULTS: readonly string[] = WEAK_RESULTS;
 const CATALOG_KINDS = ["board", "organization", "contest", "role", "difficulty"] as const;
-
-/** Study day in UTC−3, as the SQL date(answered_at, '-3 hours'). */
-function studyDate(ms: number): string {
-  return new Date(ms - 3 * 3_600_000).toISOString().slice(0, 10);
-}
 
 function idList(params: URLSearchParams, key: string, max: number): number[] {
   return (params.get(key) || "").split(",").map(Number).filter((value) => Number.isInteger(value) && value > 0).slice(0, max);
@@ -245,16 +241,12 @@ function performance(group: Graded[], level: "discipline" | "topic" | "subtopic"
   };
 }
 
-export function demoStatistics(view: DemoView, filters: { period?: string | null; from?: string | null; to?: string | null; sourceType?: string | null } = {}) {
+export function demoStatistics(view: DemoView, filters: { period?: string | null; from?: string | null; to?: string | null; sourceType?: string | null; timeZone?: string | null } = {}) {
   const period = filters.period || "all";
-  const today = studyDate(view.nowMs);
-  const shift = (days: number) => studyDate(view.nowMs - days * 86_400_000);
+  const calendar = studyCalendar(filters.timeZone);
+  const range = periodRange(calendar, filters, view.nowMs);
   const attempts = considered(view).filter((attempt) => {
-    const date = studyDate(attempt.answeredAtMs);
-    if (period === "today" && date !== today) return false;
-    if (period === "7d" && date < shift(6)) return false;
-    if (period === "30d" && date < shift(29)) return false;
-    if (period === "custom" && ((filters.from && date < filters.from) || (filters.to && date > filters.to))) return false;
+    if (!inRange(attempt.answeredAtMs, range)) return false;
     if (filters.sourceType && filters.sourceType !== "Todas" && attempt.question.sourceType !== filters.sourceType) return false;
     return true;
   });
@@ -264,8 +256,8 @@ export function demoStatistics(view: DemoView, filters: { period?: string | null
     .sort((a, b) => a.disciplineName.localeCompare(b.disciplineName) || b.masteryPercent - a.masteryPercent || b.considered - a.considered);
   const bySubtopic = groupBy(attempts, (attempt) => `${attempt.question.disciplineId}|${attempt.question.topicId}|${attempt.question.subtopic}`).map((group) => performance(group, "subtopic"))
     .sort((a, b) => a.disciplineName.localeCompare(b.disciplineName) || a.topicName.localeCompare(b.topicName) || b.masteryPercent - a.masteryPercent);
-  const timeline = groupBy(attempts, (attempt) => studyDate(attempt.answeredAtMs))
-    .map((group) => { const metrics = aggregate(group); return { date: studyDate(group[0].answeredAtMs), considered: metrics.considered, grossPercent: metrics.grossPercent, masteryPercent: metrics.masteryPercent }; })
+  const timeline = groupBy(attempts, (attempt) => calendar.dayOf(attempt.answeredAtMs))
+    .map((group) => { const metrics = aggregate(group); return { date: calendar.dayOf(group[0].answeredAtMs), considered: metrics.considered, grossPercent: metrics.grossPercent, masteryPercent: metrics.masteryPercent }; })
     .sort((a, b) => a.date.localeCompare(b.date));
   const now = new Date(view.nowMs);
   const strongestTopic = [...byTopic].filter((item) => item.considered >= 5)
@@ -293,10 +285,10 @@ export function demoAccessLog(nowMs: number): AccessEntry[] {
   return samples.map(([hoursAgo, country, browser], index) => ({ id: samples.length - index, accessedAt: sqlTimestamp(nowMs - hoursAgo * 3_600_000), country, browser }));
 }
 
-export function demoDashboard(view: DemoView) {
+export function demoDashboard(view: DemoView, timeZone?: string | null) {
   const all = demoStatistics(view, { period: "all" });
-  const today = studyDate(view.nowMs);
-  const todays = considered(view).filter((attempt) => studyDate(attempt.answeredAtMs) === today);
+  const today = periodRange(studyCalendar(timeZone), { period: "today" }, view.nowMs);
+  const todays = considered(view).filter((attempt) => inRange(attempt.answeredAtMs, today));
   const metrics = aggregate(todays);
   const summary = { ...summaryOnly(metrics), doubtCorrect: 0, guessCorrect: 0 };
   return {
@@ -323,6 +315,7 @@ export function demoReviewItems(view: DemoView, params: URLSearchParams) {
   const topicMastery = new Map(groupBy(graded, (attempt) => String(attempt.question.topicId)).map((group) => [group[0].question.topicId, aggregate(group).masteryPercent]));
   const now = new Date(view.nowMs);
   const clean = (key: string) => params.get(key)?.trim() || null;
+  const answered = dayRange(studyCalendar(params.get("timeZone")), clean("from"), clean("to"));
   const items: ReviewItem[] = view.questions.map((question) => {
     const own = view.attempts.filter((attempt) => attempt.questionId === question.id).sort((a, b) => a.id - b.id);
     const latest = (filter: (attempt: DemoAttempt) => boolean) => own.filter(filter).reduce<string | null>((max, attempt) => (!max || attempt.answeredAt > max ? attempt.answeredAt : max), null);
@@ -358,9 +351,7 @@ export function demoReviewItems(view: DemoView, params: URLSearchParams) {
     for (const [key, value] of [["subtopic", item.subtopic], ["board", item.board], ["contest", item.contest], ["sourceType", item.sourceType]] as const) {
       if (clean(key) && value !== clean(key)) return false;
     }
-    const lastDay = item.lastAttemptAt?.slice(0, 10) ?? null;
-    if (clean("from") && (!lastDay || lastDay < clean("from")!)) return false;
-    if (clean("to") && (!lastDay || lastDay > clean("to")!)) return false;
+    if ((clean("from") || clean("to")) && !(item.lastAttemptAt && inRange(sqlToMs(item.lastAttemptAt), answered))) return false;
     const reason = clean("reason");
     if (reason === "Erro" && !item.errorCount) return false;
     if (reason === "Dúvida" && !item.doubtCount) return false;
@@ -505,9 +496,9 @@ async function read(ctx: WorkspaceContext, path: string, params: URLSearchParams
   switch (path) {
     case "/api/meta": return ok(demoMeta(state, params.get("includeInactive") === "1"));
     case "/api/access-log": return ok({ entries: demoAccessLog(ctx.nowMs) });
-    case "/api/dashboard": return ok(demoDashboard(demoView(state, ctx.nowMs)));
+    case "/api/dashboard": return ok(demoDashboard(demoView(state, ctx.nowMs), params.get("timeZone")));
     case "/api/questions": return questionsGet(ctx, params);
-    case "/api/statistics": return ok(demoStatistics(demoView(state, ctx.nowMs), { period: params.get("period") || "all", from: params.get("from"), to: params.get("to"), sourceType: params.get("sourceType") }));
+    case "/api/statistics": return ok(demoStatistics(demoView(state, ctx.nowMs), { period: params.get("period") || "all", from: params.get("from"), to: params.get("to"), sourceType: params.get("sourceType"), timeZone: params.get("timeZone") }));
     case "/api/review":
       if (!parseQuestionLanguages(params.getAll("languages"))) return fail("Filtro de idioma inválido.");
       return ok(demoReviewItems(demoView(state, ctx.nowMs), params));

@@ -5,6 +5,7 @@ import {historyRows,manyHistoryRows,worstHistoryRows,worstHistoryDisciplines} fr
 import {historyEnv,historyDocument as d,mountHistory,closeHistory,el,click,button,key,select} from "./helpers/history-dom.ts";
 import {focusReturnsTo} from "./helpers/settle.ts";
 import { assertBusy } from "./helpers/busy.ts";
+process.env.TZ="America/Sao_Paulo";
 afterEach(closeHistory);after(()=>historyEnv.cleanup());
 const row=(id=601)=>el(`[data-attempt-id="${id}"]`);
 const count=()=>d.querySelectorAll(".history-entry").length;
@@ -19,8 +20,11 @@ test("History: order and identity belong to the attempt, even with a repeated qu
 test("History: recorded fields are literal, without reclassifying isCorrect",async()=>{
  const rows=worstHistoryRows();await mountHistory({rows,disciplines:worstHistoryDisciplines});assert.deepEqual([...d.querySelectorAll(".history-result")].map(n=>n.textContent),rows.map(r=>r.result));assert.ok([...d.querySelectorAll(".history-result")].some(n=>n.textContent==="SEM GABARITO"));
 });
-test("History: SQL dates are UTC and shown in Brasília time",async()=>{
+test("History: SQL dates are UTC and shown in the time zone of the browser",async()=>{
  await mountHistory();assert.equal(row().querySelector("time")!.textContent,"16/10/2026, 09:30");assert.equal(row(600).querySelector("time")!.textContent,"15/10/2026, 23:15");assert.equal(row().querySelector("time")!.getAttribute("datetime"),historyRows[0].answeredAt);
+ process.env.TZ="America/New_York";await mountHistory();process.env.TZ="America/Sao_Paulo";
+ // Daylight time is on in October: UTC-4.
+ assert.equal(row().querySelector("time")!.textContent,"16/10/2026, 08:30");assert.equal(row(600).querySelector("time")!.textContent,"15/10/2026, 22:15");
 });
 test("History: an ISO date with an offset keeps the instant and the day change",async()=>{
  await mountHistory({rows:[{...historyRows[0],answeredAt:"2025-12-31T23:30:00-08:00"}]});assert.equal(row().querySelector("time")!.textContent,"01/01/2026, 04:30");

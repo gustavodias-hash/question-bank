@@ -1151,6 +1151,23 @@ test("the private Worker integrates D1, domain rules, batch and R2 without publi
     });
   });
 
+  await t.test("Time zone: real D1 puts an answer near midnight on the day of each place",async()=>{
+    const {id}=await localDb.prepare("SELECT id FROM questions WHERE status='Ativa' AND answer_key IS NOT NULL LIMIT 1").first() as {id:number};
+    // 1 November 2026, when New York leaves daylight time, and the night of the 3rd.
+    for(const at of ["2026-11-01 04:00:00","2026-11-04 04:30:00"])await localDb.prepare("INSERT INTO attempts (question_id,selected_option,is_correct,confidence,result,session_type,answered_at) VALUES (?,'A',1,'Seguro','ACERTO','Estudo',?)").bind(id,at).run();
+    const days=async(zone:string)=>{
+      const response=await invoke(`statistics?period=custom&sourceType=Todas&from=2026-10-31&to=2026-11-04${zone}`);
+      assert.equal(response.status,200,await response.clone().text());
+      return (await response.json() as {timeline:Array<{date:string}>}).timeline.map((row)=>row.date);
+    };
+    assert.deepEqual(await days("&timeZone=America/New_York"),["2026-11-01","2026-11-03"]);
+    assert.deepEqual(await days("&timeZone=Asia/Kolkata"),["2026-11-01","2026-11-04"]);
+    for(const zone of ["","&timeZone=America/Sao_Paulo","&timeZone=Mars/Olympus"])assert.deepEqual(await days(zone),["2026-11-01","2026-11-04"]);
+    for(const zone of ["America/New_York","Asia/Kolkata"])for(const path of ["statistics?period=all","dashboard?","review?limit=250&from=2026-11-01&to=2026-11-04"])
+      assert.equal((await invoke(`${path}&timeZone=${zone}`)).status,200,`${path} ${zone}`);
+    await localDb.prepare("DELETE FROM attempts WHERE answered_at IN ('2026-11-01 04:00:00','2026-11-04 04:30:00')").run();
+  });
+
   await t.test("Sign-in history: stores country and browser, returns the 20 latest and has no column for an IP",async()=>{
     assert.deepEqual((await (await invoke("access-log")).json() as {entries:unknown[]}).entries,[]);
     for(let i=1;i<=22;i++)assert.equal((await invoke("access-log","POST",{country:i===22?"br<script>":"BR",browser:i===22?"x".repeat(500):`Chrome ${i} · Windows`,ip:"203.0.113.7"})).status,201);

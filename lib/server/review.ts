@@ -5,6 +5,8 @@ import {
   MASTERY_SQL,
   reviewStatus,
 } from "@/lib/study-metrics";
+import { rangeConditions } from "@/lib/server/study-days";
+import { dayRange, studyCalendar } from "@/lib/time-zone";
 import type { ReviewItem } from "@/lib/types";
 import type { QuestionLanguage } from "@/lib/question-language";
 
@@ -18,6 +20,7 @@ type ReviewFilters = {
   sourceType?: string | null;
   from?: string | null;
   to?: string | null;
+  timeZone?: string | null;
   reason?: string | null;
   status?: string | null;
   limit?: number;
@@ -92,16 +95,9 @@ export async function getReviewItems(filters: ReviewFilters = {}) {
     conditions.push("s.source_type = ?");
     bindings.push(sourceType);
   }
-  const from = clean(filters.from);
-  if (from) {
-    conditions.push("date(s.last_attempt_at) >= date(?)");
-    bindings.push(from);
-  }
-  const to = clean(filters.to);
-  if (to) {
-    conditions.push("date(s.last_attempt_at) <= date(?)");
-    bindings.push(to);
-  }
+  const answered = rangeConditions("s.last_attempt_at", dayRange(studyCalendar(filters.timeZone), clean(filters.from), clean(filters.to)));
+  conditions.push(...answered.conditions);
+  bindings.push(...answered.bindings);
   const reason = clean(filters.reason);
   if (reason === "Erro") conditions.push("s.error_count > 0");
   if (reason === "Dúvida") conditions.push("s.doubt_count > 0");

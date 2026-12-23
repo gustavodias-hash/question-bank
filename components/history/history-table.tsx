@@ -26,6 +26,7 @@ import { EmptyBank, useEmptyBank } from "@/components/shared/empty-bank";
 import { QuestionLanguageFilter, QuestionLanguageMark, SeeAllLanguages, useQuestionLanguageFilter } from "@/components/shared/question-language";
 import type { Attempt, Discipline } from "@/lib/types";
 import { apiFetch } from "@/lib/api-fetch";
+import { browserTimeZone } from "@/lib/time-zone";
 import { firstById, useFocusAfter } from "@/hooks/use-focus-after";
 
 const resultStyles: Record<string, string> = {
@@ -40,7 +41,7 @@ const resultStyles: Record<string, string> = {
 export function HistoryTable() {
   const { t, formatDate } = useI18n();
   const H = t.history;
-  const when = (value: string) => formatDate(value, { dateStyle: "short", timeStyle: "short", timeZone: "America/Sao_Paulo" });
+  const when = (value: string) => formatDate(value, { dateStyle: "short", timeStyle: "short", timeZone: browserTimeZone() });
   const [attempts, setAttempts] = useState<Attempt[]>([]);
   const [disciplines, setDisciplines] = useState<Discipline[]>([]);
   const [discipline, setDiscipline] = useState("all");

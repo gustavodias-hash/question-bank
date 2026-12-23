@@ -4,7 +4,7 @@ import type { Widen } from "./widen.ts";
 // Text of the public page /privacy (site/privacy.ts). The full record is in docs/privacy.md:
 // update both, and the date below, in the same commit.
 export const PRIVACY_CONTACT = "gustavoabreudias86@gmail.com";
-export const PRIVACY_UPDATED = "2026-12-21";
+export const PRIVACY_UPDATED = "2026-12-23";
 
 const en = {
   title: "Privacy",
@@ -18,6 +18,7 @@ const en = {
     { title: "If you sign in with Google", items: [
       "Only the owner's account is accepted. The app receives the e-mail address from Google and keeps it in the signed session cookie. Any other account is refused and nothing about it is stored.",
       "Each sign-in of the owner records the date, the country and the browser name, for security. Records older than 12 months are deleted.",
+      "The time zone of the browser is sent with some requests, only to count the days of study. The app does not store it. In the demo it is not used outside your browser.",
     ] },
     { title: "Cookies", items: [
       "Session: 30 days for the owner, 2 hours for the demo. A 10-minute cookie protects the Google sign-in.",
@@ -52,6 +53,7 @@ const ptBR: Widen<typeof en> = {
     { title: "Se você entra com o Google", items: [
       "Só a conta do dono é aceita. O aplicativo recebe do Google o endereço de e-mail e o mantém no cookie de sessão assinado. Qualquer outra conta é recusada, e nada sobre ela é guardado.",
       "Cada login do dono registra a data, o país e o nome do navegador, por segurança. Registros com mais de 12 meses são apagados.",
+      "O fuso horário do navegador vai junto com alguns pedidos, só para contar os dias de estudo. O aplicativo não o guarda. Na demo, ele não é usado fora do seu navegador.",
     ] },
     { title: "Cookies", items: [
       "Sessão: 30 dias para o dono, 2 horas para a demo. Um cookie de 10 minutos protege o login com o Google.",

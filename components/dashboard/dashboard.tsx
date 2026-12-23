@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { PageHeading } from "@/components/shell/page-heading";
 import { Button } from "@/components/ui/button";
+import { browserTimeZone } from "@/lib/time-zone";
 import type { DashboardData, TopicPerformance } from "@/lib/types";
 import { useI18n } from "@/components/providers/i18n-provider";
 import { useDataLocale } from "@/components/demo/demo-mode-context";
@@ -25,7 +26,7 @@ export function Dashboard() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch("/api/dashboard", { cache: "no-store" })
+    fetch(`/api/dashboard?${new URLSearchParams({ timeZone: browserTimeZone() })}`, { cache: "no-store" })
       .then(async (response) => {
         const payload = await response.json() as DashboardData & { error?: string };
         if (!response.ok) throw new Error(payload.error);

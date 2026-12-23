@@ -1,6 +1,6 @@
 # Personal data record
 
-Last updated: 2026-12-21. Controller: Gustavo Abreu Dias, gustavoabreudias86@gmail.com.
+Last updated: 2026-12-23. Controller: Gustavo Abreu Dias, gustavoabreudias86@gmail.com.
 
 Only the owner has an account. Visitors use the demo, which runs in their own browser. The public summary is the page `/privacy` (texts in `lib/i18n/privacy.ts`); change both together.
 
@@ -13,6 +13,7 @@ Only the owner has an account. Visitors use the demo, which runs in their own br
 | OAuth cookie: random state and PKCE verifier | Owner, or anyone who starts a Google sign-in | Protect the sign-in against forgery. Legitimate interest (IX) | The browser only | 10 minutes |
 | Sign-in history: date, country and browser name, never the IP | Owner | Notice a sign-in that was not theirs. Legitimate interest (IX) | D1, table `access_log` | 12 months; older records are deleted at each new sign-in |
 | Study content: questions, answers, mock exams, passages, images, imports | Owner | The purpose of the app (V) | D1 and R2 | Until the owner deletes it; D1 Time Travel keeps 7 more days |
+| Time zone of the browser, such as `America/New_York` | Owner | Count each answer on the day of the person (V) | Sent with the reads of the dashboard, Analytics and the notebook; never stored | Only during the request |
 | Language and theme: cookies `locale` and `theme`, `localStorage` | Everyone | Remember a choice the person made (V) | The browser only | 1 year, or until the site data is cleared |
 | Demo workspace: IndexedDB `banco-demo-workspace` | Visitor | Let the demo save changes (V) | The browser only; never sent | Until "Reset demo" or the site data is cleared |
 | IP address | Everyone | Limit repeated requests. Legitimate interest (IX) | Counters of Cloudflare's rate limiter; the app never stores or logs it | About 1 minute |

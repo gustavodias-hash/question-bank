@@ -7,6 +7,7 @@ import { installShellDom } from "./helpers/shell-dom.ts";
 import { createUiLoader } from "./helpers/ui-module.ts";
 import { dashboardFixture, dashboardScenarios } from "./fixtures/dashboard.ts";
 
+process.env.TZ = "America/New_York";
 const env = installShellDom();
 const require = createRequire(import.meta.url);
 const { createRoot } = require("react-dom/client") as typeof import("react-dom/client");
@@ -41,7 +42,7 @@ test("Real Dashboard: loads once through a no-store GET and uses the API values"
   assert.ok(doc.querySelector('[aria-busy="true"]'));
   assert.equal(doc.querySelectorAll(".dashboard-metric-value").length, 0);
   await act(async () => { complete(Response.json(dashboardFixture)); await pause(); });
-  assert.deepEqual(requests, [{ url: "/api/dashboard", init: { cache: "no-store" } }]);
+  assert.deepEqual(requests, [{ url: "/api/dashboard?timeZone=America%2FNew_York", init: { cache: "no-store" } }]);
   assert.deepEqual([...doc.querySelectorAll(".dashboard-metric-value")].map(x => x.textContent), ["12", "75%", "68%", "261"]);
   assert.equal(doc.querySelector('[aria-busy="true"]'), null);
 });

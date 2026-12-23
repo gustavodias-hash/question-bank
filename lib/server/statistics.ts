@@ -1,5 +1,7 @@
 import { getD1 } from "@/db";
+import { rangeConditions, studyDaySql } from "@/lib/server/study-days";
 import { daysSince, MASTERY_SQL } from "@/lib/study-metrics";
+import { periodRange, studyCalendar } from "@/lib/time-zone";
 import type {
   StatisticsData,
   StudyMetricSummary,
@@ -11,6 +13,7 @@ type StatisticsFilters = {
   from?: string | null;
   to?: string | null;
   sourceType?: string | null;
+  timeZone?: string | null;
 };
 
 // Counters only: percentages come from them in percentages(), so one grouped query answers
@@ -71,45 +74,22 @@ function performanceBy(groups: Group[], key: (group: Group) => string, labels: (
   }));
 }
 
-/**
- * The comparison on answered_at alone is implied by the one on the local date (UTC is 3 hours
- * ahead); it is there so that idx_attempts_answered_at limits the rows read.
- */
-function since(day: string) {
-  return `a.answered_at >= ${day} AND date(a.answered_at, '-3 hours') >= ${day}`;
-}
-
-function filterSql(filters: StatisticsFilters) {
+function filterSql(filters: StatisticsFilters, nowMs: number) {
   const questionConditions = ["q.status != 'Anulada'", "q.answer_key IS NOT NULL"];
-  const attemptConditions = ["a.is_correct IS NOT NULL"];
-  const attemptBindings: string[] = [];
+  const calendar = studyCalendar(filters.timeZone);
+  const range = periodRange(calendar, filters, nowMs);
+  const answered = rangeConditions("a.answered_at", range);
   const questionBindings: string[] = [];
-  const period = filters.period || "all";
-  if (period === "today") {
-    attemptConditions.push("a.answered_at >= date('now', '-3 hours') AND date(a.answered_at, '-3 hours') = date('now', '-3 hours')");
-  } else if (period === "7d") {
-    attemptConditions.push(since("date('now', '-3 hours', '-6 days')"));
-  } else if (period === "30d") {
-    attemptConditions.push(since("date('now', '-3 hours', '-29 days')"));
-  } else if (period === "custom") {
-    if (filters.from) {
-      attemptConditions.push(since("date(?)"));
-      attemptBindings.push(filters.from, filters.from);
-    }
-    if (filters.to) {
-      attemptConditions.push("a.answered_at < date(?, '+2 days') AND date(a.answered_at, '-3 hours') <= date(?)");
-      attemptBindings.push(filters.to, filters.to);
-    }
-  }
   if (filters.sourceType && filters.sourceType !== "Todas") {
     questionConditions.push("q.source_type = ?");
     questionBindings.push(filters.sourceType);
   }
   return {
-    attempts: attemptConditions.join(" AND "),
+    attempts: ["a.is_correct IS NOT NULL", ...answered.conditions].join(" AND "),
     questions: questionConditions.join(" AND "),
-    bindings: [...attemptBindings, ...questionBindings],
-    period,
+    bindings: [...answered.bindings, ...questionBindings],
+    period: filters.period || "all",
+    day: () => studyDaySql("a.answered_at", calendar, range, nowMs),
   };
 }
 
@@ -137,14 +117,14 @@ function groupsStatement(db: D1Database, filter: FilterSql) {
 
 function timelineStatement(db: D1Database, filter: FilterSql) {
   return db.prepare(`
-    SELECT date(a.answered_at, '-3 hours') AS date,
+    SELECT ${filter.day()} AS date,
       COUNT(a.id) AS considered,
       ROUND(100.0 * SUM(CASE WHEN a.is_correct = 1 THEN 1 ELSE 0 END) / NULLIF(COUNT(a.id), 0)) AS grossPercent,
       ROUND(100.0 * AVG(${MASTERY_SQL})) AS masteryPercent
     FROM attempts a
     WHERE ${filter.attempts} AND a.question_id IN (SELECT q.id FROM questions q WHERE ${filter.questions})
-    GROUP BY date(a.answered_at, '-3 hours')
-    ORDER BY date(a.answered_at, '-3 hours')
+    GROUP BY 1
+    ORDER BY 1
   `).bind(...filter.bindings);
 }
 
@@ -180,14 +160,14 @@ function summarize(groups: Group[]) {
 
 /** What the dashboard shows of the whole history, without the lists and the timeline of Analytics. */
 export async function getStudyOverview() {
-  const response = await groupsStatement(getD1(), filterSql({ period: "all" })).all<Group>();
+  const response = await groupsStatement(getD1(), filterSql({ period: "all" }, Date.now())).all<Group>();
   const { summary, strongestTopic, reviewTopic } = summarize(response.results ?? []);
   return { summary, strongestTopic, reviewTopic };
 }
 
-export async function getStatistics(filters: StatisticsFilters = {}): Promise<StatisticsData> {
+export async function getStatistics(filters: StatisticsFilters = {}, nowMs = Date.now()): Promise<StatisticsData> {
   const db = getD1();
-  const filter = filterSql(filters);
+  const filter = filterSql(filters, nowMs);
   const [groupResult, timelineResult] = await db.batch<Record<string, unknown>>([
     groupsStatement(db, filter),
     timelineStatement(db, filter),

@@ -27,7 +27,7 @@ test("Privacy: both languages, saved theme and the same date", async () => {
   const pt = await visit("/privacy?lang=pt-BR", { headers: { cookie: "theme=dark" } });
   const html = await pt.text();
   assert.match(html, /<html lang="pt-BR" data-theme="dark">/);
-  assert.match(html, /<h1>Privacidade<\/h1>[\s\S]*21 de dezembro de 2026/);
+  assert.match(html, /<h1>Privacidade<\/h1>[\s\S]*23 de dezembro de 2026/);
   assert.match(pt.headers.get("set-cookie") ?? "", /^locale=pt-BR;/);
   assert.equal(privacyMessages.en.sections.length, privacyMessages["pt-BR"].sections.length);
   privacyMessages.en.sections.forEach((section, index) => assert.equal(section.items.length, privacyMessages["pt-BR"].sections[index].items.length, section.title));

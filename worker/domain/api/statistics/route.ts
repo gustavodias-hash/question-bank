@@ -11,6 +11,7 @@ export async function GET(request: NextRequest) {
       from: params.get("from"),
       to: params.get("to"),
       sourceType: params.get("sourceType"),
+      timeZone: params.get("timeZone"),
     });
     return NextResponse.json(statistics);
   } catch (error) {
