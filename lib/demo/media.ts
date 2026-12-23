@@ -52,7 +52,7 @@ const EN = {
     friction: "fₖ",
     distance: "d = 5.0 m along the ramp",
     data: "m = 2.0 kg · μₖ = 0.20 · g = 9.8 m/s²",
-    altText: "Free-body diagram of a 2.0 kg block on a ramp inclined at 30 degrees, showing weight mg downward, normal force N perpendicular to the ramp, kinetic friction f_k up the ramp, and a 5.0 m distance along the ramp.",
+    altText: "Free-body diagram of a 2.0 kg block on a ramp inclined at 30 degrees, showing weight mg downward, normal force N perpendicular to the ramp, kinetic friction fₖ up the ramp, and a 5.0 m distance along the ramp.",
   },
   circuit: {
     name: "series-rc-circuit.svg",
@@ -88,7 +88,7 @@ const PT_BR: FigureTexts = {
     friction: `F<tspan dy="5" font-size="13">at</tspan>`,
     distance: "d = 5,0 m ao longo da rampa",
     data: "m = 2,0 kg · μ = 0,20 · g = 9,8 m/s²",
-    altText: "Diagrama de forças de um bloco de 2,0 kg em uma rampa inclinada de 30 graus: peso mg para baixo, força normal N perpendicular à rampa, atrito cinético F_at para cima ao longo da rampa e uma distância de 5,0 m ao longo da rampa.",
+    altText: "Diagrama de forças de um bloco de 2,0 kg em uma rampa inclinada de 30 graus: peso mg para baixo, força normal N perpendicular à rampa, atrito cinético Fₐₜ para cima ao longo da rampa e uma distância de 5,0 m ao longo da rampa.",
   },
   circuit: {
     name: "circuito-rc-em-serie.svg",

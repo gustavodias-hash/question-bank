@@ -104,7 +104,7 @@ G contains no directed cycle, and B → A is the only edge with a negative weigh
     id: 2,
     createdDaysAgo: 24,
     title: "A block sliding down a rough incline",
-    content: `A 2.0 kg aluminum block is released from rest at the top of a straight ramp inclined at θ = 30° to the horizontal. It slides 5.0 m along the ramp surface to the bottom (see the figure). The coefficient of kinetic friction between the block and the ramp is μk = 0.20, and the ramp stays fixed.
+    content: `A 2.0 kg aluminum block is released from rest at the top of a straight ramp inclined at θ = 30° to the horizontal. It slides 5.0 m along the ramp surface to the bottom (see the figure). The coefficient of kinetic friction between the block and the ramp is μₖ = 0.20, and the ramp stays fixed.
 
 Use g = 9.8 m/s², sin 30° = 0.500 and cos 30° = 0.866. The specific heat capacity of aluminum is c = 900 J/(kg·K). Neglect air resistance and treat the block as a particle when analyzing its motion.`,
   },
@@ -145,19 +145,19 @@ export const DEMO_QUESTION_SEEDS: readonly DemoQuestionSeed[] = [
     answerKey: "D",
     comment: `Answer: D.
 
-Here a = 2 and b = 2, so n^(log_b a) = n^1 = n, while the driving term is f(n) = n·log n = Θ(n^(log_b a) · log^k n) with k = 1.
+Here a = 2 and b = 2, so the master theorem compares f(n) = n·log n with n raised to log₂ 2 = 1, which is n itself.
 
-1. Case 1 needs f(n) = O(n^(1−ε)) for some ε > 0. It fails, because f(n) grows faster than n.
-2. Case 3 needs f(n) = Ω(n^(1+ε)) for some ε > 0. It also fails: n·log n / n = log n grows more slowly than any power n^ε, so f(n) is larger than n only by a logarithmic factor, not a polynomial one.
-3. The extended Case 2 covers f(n) = Θ(n^(log_b a) · log^k n) with k ≥ 0 and gives T(n) = Θ(n^(log_b a) · log^(k+1) n) = Θ(n log² n).
+1. Case 1 needs f(n) to be polynomially smaller than n. It fails, because f(n) grows faster than n.
+2. Case 3 needs f(n) to be polynomially larger than n. It also fails: n·log n / n = log n grows more slowly than any positive power of n, so f(n) is larger than n only by a logarithmic factor, not a polynomial one.
+3. The extended Case 2 covers f(n) = Θ(n · logᵏ n) with k ≥ 0 and adds one logarithmic factor to it. Here k = 1, so T(n) = Θ(n log² n).
 
-Recursion-tree check: level i has 2^i subproblems of size n/2^i, so its total cost is 2^i · (n/2^i) · log₂(n/2^i) = n·(log₂ n − i). Summing over the levels i = 0, …, log₂ n − 1 gives n · (log₂ n)(log₂ n + 1)/2 = Θ(n log² n).
+Recursion-tree check: level i has 2ⁱ subproblems of size n/2ⁱ, so its total cost is 2ⁱ · (n/2ⁱ) · log₂(n/2ⁱ) = n·(log₂ n − i). Summing over the levels i = 0, …, log₂ n − 1 gives n · (log₂ n)(log₂ n + 1)/2 = Θ(n log² n).
 
 Why the distractors fail:
 • A (Θ(n)) applies Case 1, which would need f(n) to be polynomially smaller than n.
 • B (Θ(n log n)) applies Case 3 and takes T(n) = Θ(f(n)), but n·log n is not polynomially larger than n. The recursion tree shows the gap: each of the top (log₂ n)/2 levels alone costs at least (n·log₂ n)/2.
 • C (Θ(n log log n)) is the solution for f(n) = n / log n, where the per-level costs n/(log n − i) form a harmonic sum.
-• E (Θ(n²)) would require a = 4 subproblems (n^(log₂ 4) = n²); it confuses the number of subproblems with their size.`,
+• E (Θ(n²)) would require a = 4 subproblems, since log₂ 4 = 2; it confuses the number of subproblems with their size.`,
   },
   {
     id: 102, disciplineId: 1, topicId: 13, subtopicId: 131, boardId: 2001, organizationId: 2101, contestId: 2202, roleId: 2301, difficultyId: MEDIUM, year: 2024, originalNumber: "9", createdDaysAgo: 33,
@@ -292,9 +292,9 @@ Why the distractors fail:
   },
   {
     id: 107, disciplineId: 2, topicId: 22, subtopicId: 222, boardId: 2001, organizationId: 2103, contestId: 2203, roleId: 2303, difficultyId: EASY, year: 2024, originalNumber: "11", createdDaysAgo: 26,
-    statement: "The figure shows the graphs of y = 1/x and y = 1/x² for x > 0, with the region under y = 1/x² for x ≥ 1 shaded. For a real constant p, consider the improper integral\n\n    I(p) = ∫ from 1 to ∞ of x^(−p) dx.\n\nWhich statement is correct?",
+    statement: "The figure shows the graphs of y = 1/x and y = 1/x² for x > 0, with the region under y = 1/x² for x ≥ 1 shaded. For a real constant p, consider the improper integral\n\n    I(p) = ∫ from 1 to ∞ of x⁻ᵖ dx.\n\nWhich statement is correct?",
     options: [
-      ["A", "I(p) converges for every p > 0, because x^(−p) → 0 as x → ∞."],
+      ["A", "I(p) converges for every p > 0, because x⁻ᵖ → 0 as x → ∞."],
       ["B", "I(p) converges if and only if p > 1, and I(2) = 1."],
       ["C", "I(p) converges if and only if p ≥ 1, and I(2) = 1."],
       ["D", "I(p) converges if and only if p < 1."],
@@ -303,7 +303,7 @@ Why the distractors fail:
     answerKey: "B",
     comment: `Answer: B.
 
-For p ≠ 1: ∫ from 1 to R of x^(−p) dx = (R^(1−p) − 1)/(1 − p). As R → ∞, R^(1−p) → 0 when p > 1 and R^(1−p) → ∞ when p < 1.
+For p ≠ 1: ∫ from 1 to R of x⁻ᵖ dx = (R¹⁻ᵖ − 1)/(1 − p). As R → ∞, R¹⁻ᵖ → 0 when p > 1 and R¹⁻ᵖ → ∞ when p < 1.
 For p = 1: ∫ from 1 to R of dx/x = ln R → ∞.
 Therefore I(p) converges exactly when p > 1, and then I(p) = 1/(p − 1). In particular I(2) = [−1/x] from 1 to ∞ = 0 − (−1) = 1, the finite area of the shaded region, even though the region is unbounded.
 
@@ -312,8 +312,8 @@ The figure illustrates the comparison: both curves pass through (1, 1), but for 
 Why the distractors fail:
 • A: a vanishing integrand is necessary but not sufficient; 1/x → 0, yet its integral diverges.
 • C includes p = 1, the borderline case, where the integral diverges logarithmically.
-• D reverses the condition. Convergence for p < 1 holds for ∫ from 0 to 1 of x^(−p) dx, where the difficulty is near 0, not near ∞.
-• E has the right condition but the wrong antiderivative: it lowers the exponent (x^(−3)/(−3)), which is what differentiation does, instead of raising it to x^(−1)/(−1).`,
+• D reverses the condition. Convergence for p < 1 holds for ∫ from 0 to 1 of x⁻ᵖ dx, where the difficulty is near 0, not near ∞.
+• E has the right condition but the wrong antiderivative: it lowers the exponent (x⁻³/(−3)), which is what differentiation does, instead of raising it to x⁻¹/(−1).`,
   },
   {
     id: 108, disciplineId: 2, topicId: 23, subtopicId: 231, boardId: 2002, organizationId: 2101, contestId: 2201, roleId: 2302, difficultyId: MEDIUM, year: 2023, originalNumber: "22", createdDaysAgo: 25,
@@ -377,7 +377,7 @@ Why the distractors fail:
 • B (1) assumes that a large power of a unit is always 1, but that holds only when 6 divides the exponent.
 • C (2) reduces the exponent modulo 7 instead of modulo 6 = 7 − 1: 100 ≡ 2 (mod 7) and 3² = 9 ≡ 2.
 • D (6) uses 3³ ≡ −1 and 100 = 3 · 33 + 1 but drops the leftover factor 3, reporting (−1)³³ ≡ 6.
-• E (3) misapplies the form a^p ≡ a (mod p) as if it held for every exponent.`,
+• E (3) misapplies the form aᵖ ≡ a (mod p) as if it held for every exponent.`,
   },
   {
     id: 111, disciplineId: 3, topicId: 33, subtopicId: 331, boardId: 2002, organizationId: 2103, contestId: 2203, roleId: 2301, difficultyId: HARD, year: 2024, originalNumber: "27", createdDaysAgo: 20,
@@ -436,11 +436,11 @@ Why the distractors fail:
 
 Forces along the ramp (positive pointing down the slope):
 • component of the weight: m·g·sin θ;
-• kinetic friction, opposing the motion: f_k = μk·N = μk·m·g·cos θ, because the normal force balances the perpendicular component of the weight, N = m·g·cos θ.
-Newton's second law gives a = g(sin θ − μk·cos θ) = 9.8 · (0.500 − 0.20 · 0.866) = 9.8 · 0.3268 ≈ 3.20 m/s². The mass cancels.
+• kinetic friction, opposing the motion: fₖ = μₖ·N = μₖ·m·g·cos θ, because the normal force balances the perpendicular component of the weight, N = m·g·cos θ.
+Newton's second law gives a = g(sin θ − μₖ·cos θ) = 9.8 · (0.500 − 0.20 · 0.866) = 9.8 · 0.3268 ≈ 3.20 m/s². The mass cancels.
 From rest over d = 5.0 m: v² = 2·a·d = 2 · 3.203 · 5.0 ≈ 32.0 m²/s², so v ≈ 5.66 m/s, which rounds to 5.7 m/s.
 
-Energy check: the block descends h = d·sin θ = 2.5 m, losing m·g·h = 2.0 · 9.8 · 2.5 = 49.0 J of potential energy. Friction dissipates μk·m·g·cos θ · d = 0.20 · 2.0 · 9.8 · 0.866 · 5.0 ≈ 16.97 J, which leaves ½·m·v² ≈ 32.0 J of kinetic energy, consistent with v ≈ 5.66 m/s.
+Energy check: the block descends h = d·sin θ = 2.5 m, losing m·g·h = 2.0 · 9.8 · 2.5 = 49.0 J of potential energy. Friction dissipates μₖ·m·g·cos θ · d = 0.20 · 2.0 · 9.8 · 0.866 · 5.0 ≈ 16.97 J, which leaves ½·m·v² ≈ 32.0 J of kinetic energy, consistent with v ≈ 5.66 m/s.
 
 Why the distractors fail:
 • A (9.9 m/s) uses the 5.0 m length of the ramp as the vertical drop: √(2 · 9.8 · 5.0) ≈ 9.9.
@@ -456,7 +456,7 @@ Why the distractors fail:
     answerKey: "B",
     comment: `Answer: B.
 
-Energy dissipated by friction: W = f_k·d = μk·m·g·cos θ·d = 0.20 · 2.0 · 9.8 · 0.866 · 5.0 ≈ 16.97 J.
+Energy dissipated by friction: W = fₖ·d = μₖ·m·g·cos θ·d = 0.20 · 2.0 · 9.8 · 0.866 · 5.0 ≈ 16.97 J.
 If all of it heats the block: W = m·c·ΔT, so ΔT = W / (m·c) = 16.97 / (2.0 · 900) ≈ 9.43 × 10⁻³ K, about 9.4 × 10⁻³ K.
 The rise is tiny because aluminum has a large specific heat capacity and only about 17 J are dissipated. This is also consistent with the mechanics: of the 49.0 J of potential energy released, about 32.0 J become kinetic energy and about 17.0 J are dissipated.
 
@@ -475,15 +475,15 @@ Why the distractors fail:
 
 Time constant: τ = R·C = (2.0 × 10³ Ω)(50 × 10⁻⁶ F) = 0.10 s.
 For a charging capacitor, Kirchhoff's loop rule ε = R·i + q/C with i = dq/dt and q(0) = 0 gives
-  V_C(t) = ε(1 − e^(−t/τ)).
-At t = 0.10 s = τ: V_C = 12 · (1 − e⁻¹) = 12 · 0.632 ≈ 7.59 V, about 7.6 V.
+  V(t) = ε(1 − exp(−t/τ)).
+At t = 0.10 s = τ: V = 12 · (1 − e⁻¹) = 12 · 0.632 ≈ 7.59 V, about 7.6 V.
 At the same instant the resistor carries the remaining ε·e⁻¹ ≈ 4.41 V, and the two voltages add up to 12 V, as Kirchhoff's loop rule requires.
 
 Why the distractors fail:
 • A (4.4 V) is ε·e⁻¹: the voltage across the resistor, or across a discharging capacitor, after one time constant.
 • B (6.0 V) assumes linear charging, as if half the final voltage were reached after one time constant; the charging is exponential.
 • D (12 V) assumes that the capacitor is fully charged after one time constant. It only approaches 12 V asymptotically, reaching about 99.3 % after 5τ.
-• E (0.012 V) reads μF as mF, so τ = 2000 · 0.050 = 100 s and V_C = 12 · (1 − e^(−0.001)) ≈ 0.012 V.`,
+• E (0.012 V) reads μF as mF, so τ = 2000 · 0.050 = 100 s and V = 12 · (1 − exp(−0.001)) ≈ 0.012 V.`,
   },
 ];
 

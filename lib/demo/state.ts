@@ -16,7 +16,7 @@ import { DEMO_BASE_TEXTS_PT_BR, DEMO_CATALOG_PT_BR, DEMO_NAMES_PT_BR } from "./d
 import { DEMO_MEDIA, DEMO_MEDIA_PT_BR, demoMediaAsset } from "./media.ts";
 
 /** Bump when the shape changes: an older saved workspace is then reseeded. */
-export const DEMO_STATE_VERSION = 2;
+export const DEMO_STATE_VERSION = 3;
 
 export type DemoEntity = {
   id: number;

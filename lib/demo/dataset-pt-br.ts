@@ -97,19 +97,19 @@ export const DEMO_QUESTION_SEEDS_PT_BR: readonly DemoQuestionSeed[] = [
     answerKey: "D",
     comment: `Gabarito: D.
 
-Aqui a = 2 e b = 2, logo n^(log_b a) = n^1 = n, enquanto o termo de custo é f(n) = n·log n = Θ(n^(log_b a) · log^k n), com k = 1.
+Aqui a = 2 e b = 2, logo o teorema mestre compara f(n) = n·log n com n elevado a log₂ 2 = 1, que é o próprio n.
 
-1. O Caso 1 exige f(n) = O(n^(1−ε)) para algum ε > 0. Não se aplica, porque f(n) cresce mais rápido que n.
-2. O Caso 3 exige f(n) = Ω(n^(1+ε)) para algum ε > 0. Também não se aplica: n·log n / n = log n cresce mais devagar que qualquer potência n^ε, então f(n) supera n só por um fator logarítmico, e não polinomial.
-3. O Caso 2 estendido trata de f(n) = Θ(n^(log_b a) · log^k n) com k ≥ 0 e fornece T(n) = Θ(n^(log_b a) · log^(k+1) n) = Θ(n log² n).
+1. O Caso 1 exige f(n) polinomialmente menor que n. Não se aplica, porque f(n) cresce mais rápido que n.
+2. O Caso 3 exige f(n) polinomialmente maior que n. Também não se aplica: n·log n / n = log n cresce mais devagar que qualquer potência positiva de n, então f(n) supera n só por um fator logarítmico, e não polinomial.
+3. O Caso 2 estendido trata de f(n) = Θ(n · logᵏ n) com k ≥ 0 e acrescenta um fator logarítmico. Aqui k = 1, logo T(n) = Θ(n log² n).
 
-Conferência pela árvore de recursão: o nível i tem 2^i subproblemas de tamanho n/2^i, com custo total 2^i · (n/2^i) · log₂(n/2^i) = n·(log₂ n − i). Somando os níveis i = 0, …, log₂ n − 1, obtemos n · (log₂ n)(log₂ n + 1)/2 = Θ(n log² n).
+Conferência pela árvore de recursão: o nível i tem 2ⁱ subproblemas de tamanho n/2ⁱ, com custo total 2ⁱ · (n/2ⁱ) · log₂(n/2ⁱ) = n·(log₂ n − i). Somando os níveis i = 0, …, log₂ n − 1, obtemos n · (log₂ n)(log₂ n + 1)/2 = Θ(n log² n).
 
 Por que as outras alternativas estão erradas:
 • A (Θ(n)) aplica o Caso 1, que exigiria f(n) polinomialmente menor que n.
 • B (Θ(n log n)) aplica o Caso 3 e conclui T(n) = Θ(f(n)), mas n·log n não é polinomialmente maior que n. A árvore de recursão mostra a diferença: cada um dos primeiros (log₂ n)/2 níveis, sozinho, já custa pelo menos (n·log₂ n)/2.
 • C (Θ(n log log n)) é a solução para f(n) = n / log n, caso em que os custos por nível n/(log n − i) formam uma soma harmônica.
-• E (Θ(n²)) exigiria a = 4 subproblemas (n^(log₂ 4) = n²); confunde o número de subproblemas com o tamanho deles.`,
+• E (Θ(n²)) exigiria a = 4 subproblemas, pois log₂ 4 = 2; confunde o número de subproblemas com o tamanho deles.`,
   },
   {
     id: 202, disciplineId: 1, topicId: 13, subtopicId: 131, boardId: 2003, organizationId: 2104, contestId: 2205, roleId: 2304, difficultyId: MEDIUM, year: 2024, originalNumber: "9", createdDaysAgo: 33,
@@ -244,9 +244,9 @@ Por que as outras alternativas estão erradas:
   },
   {
     id: 207, disciplineId: 2, topicId: 22, subtopicId: 222, boardId: 2003, organizationId: 2106, contestId: 2206, roleId: 2306, difficultyId: EASY, year: 2024, originalNumber: "11", createdDaysAgo: 26,
-    statement: "A figura mostra os gráficos de y = 1/x e y = 1/x² para x > 0, com a região sob y = 1/x² para x ≥ 1 sombreada. Para uma constante real p, considere a integral imprópria\n\n    I(p) = ∫ de 1 a ∞ de x^(−p) dx.\n\nQual afirmação está correta?",
+    statement: "A figura mostra os gráficos de y = 1/x e y = 1/x² para x > 0, com a região sob y = 1/x² para x ≥ 1 sombreada. Para uma constante real p, considere a integral imprópria\n\n    I(p) = ∫ de 1 a ∞ de x⁻ᵖ dx.\n\nQual afirmação está correta?",
     options: [
-      ["A", "I(p) converge para todo p > 0, porque x^(−p) → 0 quando x → ∞."],
+      ["A", "I(p) converge para todo p > 0, porque x⁻ᵖ → 0 quando x → ∞."],
       ["B", "I(p) converge se e somente se p > 1, e I(2) = 1."],
       ["C", "I(p) converge se e somente se p ≥ 1, e I(2) = 1."],
       ["D", "I(p) converge se e somente se p < 1."],
@@ -255,7 +255,7 @@ Por que as outras alternativas estão erradas:
     answerKey: "B",
     comment: `Gabarito: B.
 
-Para p ≠ 1: ∫ de 1 a R de x^(−p) dx = (R^(1−p) − 1)/(1 − p). Quando R → ∞, R^(1−p) → 0 se p > 1 e R^(1−p) → ∞ se p < 1.
+Para p ≠ 1: ∫ de 1 a R de x⁻ᵖ dx = (R¹⁻ᵖ − 1)/(1 − p). Quando R → ∞, R¹⁻ᵖ → 0 se p > 1 e R¹⁻ᵖ → ∞ se p < 1.
 Para p = 1: ∫ de 1 a R de dx/x = ln R → ∞.
 Portanto, I(p) converge exatamente quando p > 1, e nesse caso I(p) = 1/(p − 1). Em particular, I(2) = [−1/x] de 1 a ∞ = 0 − (−1) = 1, a área finita da região sombreada, embora a região seja ilimitada.
 
@@ -264,8 +264,8 @@ A figura ilustra a comparação: as duas curvas passam por (1, 1), mas, para x >
 Por que as outras alternativas estão erradas:
 • A: o integrando tender a zero é necessário, mas não suficiente; 1/x → 0, e mesmo assim a integral diverge.
 • C inclui p = 1, o caso limítrofe, em que a integral diverge logaritmicamente.
-• D inverte a condição. A convergência para p < 1 vale para ∫ de 0 a 1 de x^(−p) dx, em que a dificuldade está perto de 0, e não perto de ∞.
-• E tem a condição certa, mas a primitiva errada: diminui o expoente (x^(−3)/(−3)), que é o que a derivação faz, em vez de aumentá-lo para x^(−1)/(−1).`,
+• D inverte a condição. A convergência para p < 1 vale para ∫ de 0 a 1 de x⁻ᵖ dx, em que a dificuldade está perto de 0, e não perto de ∞.
+• E tem a condição certa, mas a primitiva errada: diminui o expoente (x⁻³/(−3)), que é o que a derivação faz, em vez de aumentá-lo para x⁻¹/(−1).`,
   },
   {
     id: 208, disciplineId: 2, topicId: 23, subtopicId: 231, boardId: 2004, organizationId: 2104, contestId: 2204, roleId: 2305, difficultyId: MEDIUM, year: 2023, originalNumber: "22", createdDaysAgo: 25,
@@ -329,7 +329,7 @@ Por que as outras alternativas estão erradas:
 • B (1) supõe que toda potência grande de um elemento invertível é 1, mas isso só vale quando 6 divide o expoente.
 • C (2) reduz o expoente módulo 7 em vez de módulo 6 = 7 − 1: 100 ≡ 2 (mod 7) e 3² = 9 ≡ 2.
 • D (6) usa 3³ ≡ −1 e 100 = 3 · 33 + 1, mas esquece o fator 3 que sobra e responde (−1)³³ ≡ 6.
-• E (3) aplica a forma a^p ≡ a (mod p) como se ela valesse para qualquer expoente.`,
+• E (3) aplica a forma aᵖ ≡ a (mod p) como se ela valesse para qualquer expoente.`,
   },
   {
     id: 211, disciplineId: 3, topicId: 33, subtopicId: 331, boardId: 2004, organizationId: 2106, contestId: 2206, roleId: 2304, difficultyId: HARD, year: 2024, originalNumber: "27", createdDaysAgo: 20,
@@ -388,7 +388,7 @@ Por que as outras alternativas estão erradas:
 
 Forças ao longo da rampa (sentido positivo para baixo):
 • componente do peso: m·g·sen θ;
-• atrito cinético, contrário ao movimento: F_at = μ·N = μ·m·g·cos θ, porque a força normal equilibra a componente do peso perpendicular à rampa, N = m·g·cos θ.
+• atrito cinético, contrário ao movimento: Fₐₜ = μ·N = μ·m·g·cos θ, porque a força normal equilibra a componente do peso perpendicular à rampa, N = m·g·cos θ.
 A segunda lei de Newton dá a = g(sen θ − μ·cos θ) = 9,8 · (0,500 − 0,20 · 0,866) = 9,8 · 0,3268 ≈ 3,20 m/s². A massa se cancela.
 Partindo do repouso e percorrendo d = 5,0 m: v² = 2·a·d = 2 · 3,203 · 5,0 ≈ 32,0 m²/s², logo v ≈ 5,66 m/s, que arredondamos para 5,7 m/s.
 
@@ -408,7 +408,7 @@ Por que as outras alternativas estão erradas:
     answerKey: "B",
     comment: `Gabarito: B.
 
-Energia dissipada pelo atrito: W = F_at·d = μ·m·g·cos θ·d = 0,20 · 2,0 · 9,8 · 0,866 · 5,0 ≈ 16,97 J.
+Energia dissipada pelo atrito: W = Fₐₜ·d = μ·m·g·cos θ·d = 0,20 · 2,0 · 9,8 · 0,866 · 5,0 ≈ 16,97 J.
 Se toda ela aquece o bloco: W = m·c·ΔT, logo ΔT = W / (m·c) = 16,97 / (2,0 · 900) ≈ 9,43 × 10⁻³ K, cerca de 9,4 × 10⁻³ K.
 O aumento é minúsculo porque o alumínio tem calor específico alto e só cerca de 17 J são dissipados. O resultado também combina com a mecânica: dos 49,0 J de energia potencial liberados, cerca de 32,0 J viram energia cinética e cerca de 17,0 J são dissipados.
 
@@ -427,14 +427,14 @@ Por que as outras alternativas estão erradas:
 
 Constante de tempo: τ = R·C = (2,0 × 10³ Ω)(50 × 10⁻⁶ F) = 0,10 s.
 Para um capacitor em carga, a lei das malhas de Kirchhoff, ε = R·i + q/C, com i = dq/dt e q(0) = 0, dá
-  V_C(t) = ε(1 − e^(−t/τ)).
-Em t = 0,10 s = τ: V_C = 12 · (1 − e⁻¹) = 12 · 0,632 ≈ 7,59 V, cerca de 7,6 V.
+  V(t) = ε(1 − exp(−t/τ)).
+Em t = 0,10 s = τ: V = 12 · (1 − e⁻¹) = 12 · 0,632 ≈ 7,59 V, cerca de 7,6 V.
 No mesmo instante, o resistor fica com o restante, ε·e⁻¹ ≈ 4,41 V, e as duas tensões somam 12 V, como exige a lei das malhas de Kirchhoff.
 
 Por que as outras alternativas estão erradas:
 • A (4,4 V) é ε·e⁻¹: a tensão no resistor, ou em um capacitor em descarga, depois de uma constante de tempo.
 • B (6,0 V) supõe carga linear, como se metade da tensão final fosse atingida depois de uma constante de tempo; a carga é exponencial.
 • D (12 V) supõe o capacitor totalmente carregado depois de uma constante de tempo. Ele só se aproxima de 12 V assintoticamente e chega a cerca de 99,3% depois de 5τ.
-• E (0,012 V) lê μF como mF, então τ = 2000 · 0,050 = 100 s e V_C = 12 · (1 − e^(−0,001)) ≈ 0,012 V.`,
+• E (0,012 V) lê μF como mF, então τ = 2000 · 0,050 = 100 s e V = 12 · (1 − exp(−0,001)) ≈ 0,012 V.`,
   },
 ];
