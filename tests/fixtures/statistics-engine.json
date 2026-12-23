@@ -62,7 +62,7 @@
         "strokeDasharray=\"5 4\"",
         "stroke=\"var(--color-masteryPercent)\"",
         "strokeWidth={2.5}",
-        "dot={{ r: 3, strokeWidth: 2, fill: \"var(--card)\" }}"
+        "dot={{ r: 3, strokeWidth: 2, strokeDasharray: \"none\", fill: \"var(--card)\" }}"
       ]
     }
   ]
