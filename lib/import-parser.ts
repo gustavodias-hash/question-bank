@@ -57,17 +57,55 @@ export type ParsedImport = {
   warnings: string[];
 };
 
-const questionPatterns = [
+// The terms exist in Portuguese and in English. English prose starts sentences with "Answer", "Comment"
+// or "Question" much more often, so the English terms ask for more: a colon, a number or a capital.
+const explicitQuestionPatterns = [
   /^\s*(?:QUEST(?:Ã|A)O|Q\.?)\s*[º°#-]*(\d{1,6})\s*[:.)-]?\s*(.*)$/i,
-  /^\s*(\d{1,4})\s*[.)-]\s+(.+)$/,
+  // "Question 4 depends on..." is a sentence, not a header.
+  /^(?:QUESTION|[Qq]uestion)\s*[º°#-]*(\d{1,6})(?![\d,'’]|\s+[a-z])\s*[:.)-]?\s*(.*)$/,
 ];
+const questionPatterns = [...explicitQuestionPatterns, /^\s*(\d{1,4})\s*[.)-]\s+(.+)$/];
 const optionPattern = /^\s*(?:\(([A-Z])\)|([A-Z])[).:-])\s*(.*)$/i;
+const firstOptionPattern = /^(?:\(A\)|A[).:-])\s+\S/;
 const bareTrueFalsePattern = /^\s*(CERTO|ERRADO)\s*$/i;
+const englishTrueFalsePattern = /^(TRUE|FALSE)$/i;
+const optionsHeadingPattern = /^ALTERNATIVAS\s*[:.-]?\s*$/i;
+const englishOptionsHeadingPattern = /^(?:OPTIONS\s*:?|Options\s*:?|options\s*:)$/;
+const statementHeadingPattern = /^ENUNCIADO\s*[:.-]?\s*$/i;
+const englishStatementHeadingPattern = /^STATEMENT\s*:$/i;
 const baseTextPattern = /^\s*(TEXTO\s*-?\s*BASE(?:\s+\d{1,6})?|TEXTO\s+PARA\s+AS\s+QUEST(?:ÕES|OES).*)\s*[:.-]?\s*$/i;
+const englishBaseTextPattern = /^(?=[A-Z]|.*:$)(?:BASE\s*-?\s*TEXT|[Bb]ase\s*-?\s*[Tt]ext|PASSAGE|[Pp]assage)(?:\s+\d{1,6})?\s*[:.-]?$/;
+const englishSharedTextPattern = /^(?:(?:BASE\s*-?\s*)?TEXT|PASSAGE)\s+FOR\s+(?:THE\s+)?QUESTIONS\s+\d{1,4}\s*(?:TO|THROUGH|AND|[-–])\s*\d{1,4}\s*[:.-]?$/i;
+const englishInlineBasePattern = /^(?:BASE\s*-?\s*TEXT|PASSAGE)\s*:$/i;
+const englishBaseReferencePattern = /^(?:BASE\s*-?\s*TEXT|PASSAGE)\s*:\s*((?:(?:BASE\s*-?\s*TEXT|PASSAGE|TEXTO\s*-?\s*BASE)\s+)?\d{1,6})$/i;
 const answerHeadingPattern = /^\s*(GABARITO|RESPOSTAS?)\s*[:.-]?\s*$/i;
 const answerHeadingStartPattern = /^\s*(GABARITO|RESPOSTAS?)\s*[:.-]?\s*(.*)$/i;
-const inlineAnswerPattern = /^\s*GABARITO\s*:\s*([A-Z]|ANULAD[AO]?|NULA)\s*$/i;
+// "ANSWER KEY" and "ANSWERS" (group 1) name a key by themselves; "ANSWER" needs the colon.
+const englishAnswerHeadingPattern = /^(?:(ANSWER\s+KEY|(?:CORRECT\s+)?ANSWERS)\s*[:.-]?|(?:CORRECT\s+)?ANSWER\s*:)\s*(.*)$/i;
+const blankEnglishAnswerPattern = /^(?:ANSWER\s+KEY|(?:CORRECT\s+)?ANSWERS?)\s*:$/i;
+const inlineAnswerPattern = /^\s*GABARITO\s*:\s*([A-Z]|ANULAD[AO]?|NULA|ANNULLED)\s*$/i;
+const englishInlineAnswerPattern = /^(?:ANSWER\s+KEY|(?:CORRECT\s+)?ANSWER)\s*:\s*([A-Z]|ANULAD[AO]?|NULA|ANNULLED)$/i;
+const keyEntry = "(\\d{1,4})\\s*[-.:)]?\\s*([A-Z]|ANULAD[AO]|NULA|ANNULLED)";
+const keyEntriesPattern = new RegExp(`(?:^|[\\s,;|])${keyEntry}(?=[\\s,;|]|$)`, "gi");
+const keyLinePattern = new RegExp(`^(?:${keyEntry}(?:[\\s,;|]+|$))+$`, "i");
 const commentMarkerPattern = /^\s*(COMENT(?:Á|A)RIO(?:\s+DA\s+QUEST(?:Ã|A)O)?|RESOLU(?:ÇÃ|CA)O(?:\s+COMENTADA)?|EXPLICA(?:ÇÃ|CA)O|JUSTIFICATIVA)\s*[:.-]\s*(.*)$/i;
+const englishCommentMarkerPattern = /^(?:COMMENT|EXPLANATION|SOLUTION)\s*:\s*(.*)$/i;
+
+const isExplicitQuestion = (line: string) => explicitQuestionPatterns.some((pattern) => pattern.test(line));
+const isTrueFalse = (line: string) => bareTrueFalsePattern.test(line) || englishTrueFalsePattern.test(line);
+const isOptionsHeading = (line: string) => optionsHeadingPattern.test(line) || englishOptionsHeadingPattern.test(line);
+const inlineAnswerOf = (line: string) => line.match(inlineAnswerPattern) ?? line.match(englishInlineAnswerPattern);
+const answerValue = (value: string) => (/ANULAD|NULA|ANNULLED/i.test(value) ? "ANULADA" : value.toUpperCase());
+
+/** Language of the terms in these lines. Portuguese wins when both appear: it is the original format. */
+function termLanguage(lines: string[]): QuestionLanguage | null {
+  const uses = (patterns: RegExp[]) => lines.some((line) => patterns.some((pattern) => pattern.test(line)));
+  if (uses([/^QUEST(?:Ã|A)O\s*[º°#-]*\d/i, baseTextPattern, inlineAnswerPattern, commentMarkerPattern, optionsHeadingPattern, statementHeadingPattern, bareTrueFalsePattern]) ||
+      lines.some(isStandaloneAnswerHeading)) return "pt-BR";
+  if (uses([explicitQuestionPatterns[1], englishBaseTextPattern, englishSharedTextPattern, englishBaseReferencePattern, englishInlineAnswerPattern, englishCommentMarkerPattern,
+    englishOptionsHeadingPattern, englishStatementHeadingPattern, englishTrueFalsePattern]) || lines.some((_, index) => opensEnglishAnswerKey(lines, index))) return "en";
+  return null;
+}
 
 function markerLine(line: string) {
   return line
@@ -82,6 +120,21 @@ function isStandaloneAnswerHeading(line: string) {
   if (answerHeadingPattern.test(normalized)) return true;
   const heading = normalized.match(answerHeadingStartPattern);
   return Boolean(heading?.[2] && /(?:^|\s)\d{1,4}\s*[-.:)]?\s*(?:[A-Z]|ANULAD[AO]?|NULA)(?=\s|[,;|]|$)/i.test(heading[2]));
+}
+
+/** An English heading opens the answer key of the document only when entries such as "1 B" follow it. */
+function opensEnglishAnswerKey(structure: string[], index: number) {
+  const heading = structure[index].match(englishAnswerHeadingPattern);
+  if (!heading) return false;
+  const countEntries = (line: string) => (keyLinePattern.test(line) ? [...line.matchAll(keyEntriesPattern)].length : 0);
+  let entries = countEntries(heading[2]);
+  if (heading[2] && !entries) return false;
+  for (const line of structure.slice(index + 1)) {
+    if (optionPattern.test(line) || isTrueFalse(line) || englishCommentMarkerPattern.test(line) || commentMarkerPattern.test(line) || englishAnswerHeadingPattern.test(line)) break;
+    entries += countEntries(line);
+  }
+  // "Answer: 5 A" is one answer with a unit; a key opened by the singular has at least two entries.
+  return entries >= (heading[1] ? 1 : 2);
 }
 
 function cleanLines(text: string) {
@@ -117,7 +170,7 @@ function importYear(value: string | null, context: string) {
 // The extractors share the structural parser. Join only apparent visual wraps
 // after fields have been separated, so headings and alternatives remain intact.
 export function joinWrappedProse(text: string) {
-  const structural = /^(?:[-•]\s|\d+[.)]\s|[IVXLCDM]+[.)]\s|[A-Za-z][.)]\s|#{1,6}\s|(?:QUEST(?:Ã|A)O|TEXTO[- ]BASE|GABARITO|COMENT(?:Á|A)RIO|ALTERNATIVAS|ENUNCIADO)\s*:)/i;
+  const structural = /^(?:[-•]\s|\d+[.)]\s|[IVXLCDM]+[.)]\s|[A-Za-z][.)]\s|#{1,6}\s|(?:QUEST(?:Ã|A)O|TEXTO[- ]BASE|GABARITO|COMENT(?:Á|A)RIO|ALTERNATIVAS|ENUNCIADO|QUESTION|BASE[- ]TEXT|PASSAGE|ANSWER KEY|(?:CORRECT )?ANSWER|COMMENT|EXPLANATION|SOLUTION|OPTIONS|STATEMENT)\s*:)/i;
   return text.split(/(\n\s*\n)/).map((paragraph) => {
     if (/^\n\s*\n$/.test(paragraph)) return paragraph;
     const lines = paragraph.split("\n");
@@ -156,19 +209,14 @@ function parseAnswerKey(lines: string[]) {
   let inAnswerSection = false;
   for (const originalLine of lines) {
     const line = markerLine(originalLine);
-    const heading = line.match(answerHeadingStartPattern);
+    const heading = line.match(answerHeadingStartPattern) ?? line.match(englishAnswerHeadingPattern);
     let answerLine = line;
     if (heading) {
       inAnswerSection = true;
       answerLine = heading[2] || "";
     }
-    const compactMatches = inAnswerSection
-      ? [...answerLine.matchAll(/(?:^|[\s,;|])(\d{1,4})\s*[-.:)]?\s*([A-Z]|ANULAD[AO]|NULA)(?=[\s,;|]|$)/gi)]
-      : [];
-    for (const match of compactMatches) {
-      const value = match[2].toUpperCase();
-      answers.set(Number(match[1]), /ANULAD|NULA/.test(value) ? "ANULADA" : value);
-    }
+    const compactMatches = inAnswerSection ? [...answerLine.matchAll(keyEntriesPattern)] : [];
+    for (const match of compactMatches) answers.set(Number(match[1]), answerValue(match[2]));
   }
   return answers;
 }
@@ -190,7 +238,9 @@ function readMetadata(text: string) {
 }
 
 function rangeNumbers(value: string) {
-  const match = value.match(/QUEST(?:ÕES|OES)\s*(\d{1,4})\s*(?:A|ATÉ|ATE|-)\s*(\d{1,4})/i);
+  const pair = value.match(/QUESTIONS\s*(\d{1,4})\s*AND\s*(\d{1,4})/i);
+  if (pair) return [Number(pair[1]), Number(pair[2])];
+  const match = value.match(/QUEST(?:ÕES|OES)\s*(\d{1,4})\s*(?:A|ATÉ|ATE|-)\s*(\d{1,4})/i) ?? value.match(/QUESTIONS\s*(\d{1,4})\s*(?:TO|THROUGH|[-–])\s*(\d{1,4})/i);
   if (!match) return [];
   const start = Number(match[1]);
   const end = Number(match[2]);
@@ -199,9 +249,10 @@ function rangeNumbers(value: string) {
 }
 
 function isBaseBlock(line: string, index: number, firstQuestion: number) {
-  if (!baseTextPattern.test(markerLine(line))) return false;
-  // A blank TEXTO-BASE: inside a question starts inline content, not a new block.
-  return !(index > firstQuestion && /^TEXTO\s*-?\s*BASE\s*:\s*$/i.test(markerLine(line)));
+  const marker = markerLine(line);
+  if (![baseTextPattern, englishBaseTextPattern, englishSharedTextPattern].some((pattern) => pattern.test(marker))) return false;
+  // A blank TEXTO-BASE: or PASSAGE: inside a question starts inline content, not a new block.
+  return !(index > firstQuestion && (/^TEXTO\s*-?\s*BASE\s*:\s*$/i.test(marker) || englishInlineBasePattern.test(marker)));
 }
 
 function detectBaseTexts(lines: string[], questionStarts: Array<{ index: number; number: number }>) {
@@ -215,7 +266,7 @@ function detectBaseTexts(lines: string[], questionStarts: Array<{ index: number;
       const nextHeader = headers[position + 1];
       const end = Math.min(nextQuestion?.index ?? lines.length, nextHeader?.index ?? lines.length);
       const body = lines.slice(header.index + 1, end);
-      const rangeLine = body.find((line) => /^QUEST(?:ÕES|OES)\s*\d+\s*(?:A|ATÉ|ATE|-)\s*\d+\s*$/i.test(markerLine(line)));
+      const rangeLine = body.find((line) => /^(?:QUEST(?:ÕES|OES)\s*\d+\s*(?:A|ATÉ|ATE|-)|QUESTIONS\s*\d+\s*(?:TO|THROUGH|AND|[-–]))\s*\d+\s*$/i.test(markerLine(line)));
       let numbers = rangeNumbers(header.line);
       if (!numbers.length && rangeLine) numbers = rangeNumbers(markerLine(rangeLine));
       if (!numbers.length && nextQuestion) numbers = [nextQuestion.number];
@@ -393,21 +444,21 @@ export function parseImportText(input: string): ParsedImport {
     return match ? { index, number: Number(match.number), match } : null;
   }).filter((value): value is { index:number; number:number; match:{number:string;tail:string} } => Boolean(value));
   const allStarts = possibleStarts.filter((start, position) => {
-    if (questionPatterns[0].test(markerLine(lines[start.index]))) return true;
-    const preceding = possibleStarts.slice(0,position).findLast((item)=>questionPatterns[0].test(structure[item.index]));
+    if (isExplicitQuestion(markerLine(lines[start.index]))) return true;
+    const preceding = possibleStarts.slice(0,position).findLast((item)=>isExplicitQuestion(structure[item.index]));
     if (preceding) {
-      const explicitOptions = structure.findIndex((line,index)=>index>preceding.index && /^ALTERNATIVAS\s*:\s*$/i.test(line));
-      const nextExplicit = possibleStarts.slice(position+1).find((item)=>questionPatterns[0].test(structure[item.index]));
+      const explicitOptions = structure.findIndex((line,index)=>index>preceding.index && isOptionsHeading(line) && line.endsWith(":"));
+      const nextExplicit = possibleStarts.slice(position+1).find((item)=>isExplicitQuestion(structure[item.index]));
       if (explicitOptions > start.index && explicitOptions < (nextExplicit?.index ?? Infinity)) return false;
     }
     // Keep legacy numbered questions, including mixed files. A numbered list
     // inside a comment is not a question unless it has its own alternatives.
     const end = possibleStarts[position + 1]?.index ?? lines.length;
-    const ownOptions = structure.slice(start.index + 1, end).filter((line) => optionPattern.test(line) || bareTrueFalsePattern.test(line));
+    const ownOptions = structure.slice(start.index + 1, end).filter((line) => optionPattern.test(line) || isTrueFalse(line));
     return ownOptions.length >= 2 || (position === 0 && possibleStarts.length === 1);
   });
   const lastQuestionStart = allStarts.at(-1)?.index ?? -1;
-  const answerHeadingIndex = structure.findIndex((line,index) => index > lastQuestionStart && isStandaloneAnswerHeading(line));
+  const answerHeadingIndex = structure.findIndex((line,index) => index > lastQuestionStart && (isStandaloneAnswerHeading(line) || opensEnglishAnswerKey(structure, index)));
   const scanEnd = answerHeadingIndex >= 0 ? answerHeadingIndex : lines.length;
   const starts = allStarts.filter((start) => start.index < scanEnd);
   if (new Set(starts.map((start) => start.number)).size !== starts.length) throw new ImportFormatError("Há números de questão repetidos no documento. Use um número único por questão.");
@@ -416,6 +467,7 @@ export function parseImportText(input: string): ParsedImport {
   if (new Set(baseTexts.map((base) => base.key)).size !== baseTexts.length) throw new ImportFormatError("Há identificadores de texto-base repetidos. Use um identificador único por texto-base.");
   const baseHeaders = new Set(structure.map((line,index)=>isBaseBlock(line,index,starts[0]?.index ?? Infinity)?index:-1).filter((index)=>index>=0));
   const documentMetadata = readMetadata(structure.slice(0, Math.min(starts[0]?.index ?? 0, ...baseHeaders)).join("\n"));
+  const documentLanguage = termLanguage(structure);
   const labels: Record<string,string> = {
     DISCIPLINA:"discipline", ASSUNTO:"topic", SUBASSUNTO:"subtopic", BANCA:"board",
     ORGAO:"organization", CONCURSO:"contest", PROVA:"contest", CARGO:"role", ANO:"year",
@@ -441,15 +493,24 @@ export function parseImportText(input: string): ParsedImport {
     const interveningBase = [...baseHeaders].find((index)=>index>start.index&&index<nextStart);
     const blockLines = lines.slice(start.index, interveningBase ?? nextStart);
     const blockStructure = structure.slice(start.index, interveningBase ?? nextStart);
+    const hasOptions = (part: string[]) => part.some((line) => firstOptionPattern.test(line) || isOptionsHeading(line) || isTrueFalse(line));
+    // "Solution: 10 g of salt" before the options is part of the statement; the comment comes after them or after the answer.
+    const commentIndex = blockStructure.findIndex((line,index)=>index>0&&(commentMarkerPattern.test(line)||(englishCommentMarkerPattern.test(line)&&
+      (hasOptions(blockStructure.slice(1,index))||blockStructure.slice(1,index).some(inlineAnswerOf)||!hasOptions(blockStructure.slice(index+1))))));
     const metadataIndexes = new Set<number>();
     const values = new Map<string,string[]>();
     let literalContent = false;
-    let inComment = false;
     for (let index = 1; index < blockLines.length; index++) {
       const line = blockStructure[index];
-      if (/^(?:ENUNCIADO|ALTERNATIVAS|TEXTO\s*-?\s*BASE)\s*:\s*$/i.test(line)) literalContent = true;
-      if (inlineAnswerPattern.test(line)) literalContent = false;
-      if (commentMarkerPattern.test(line)) inComment = true;
+      if (/^(?:ENUNCIADO|ALTERNATIVAS|TEXTO\s*-?\s*BASE|STATEMENT|OPTIONS|BASE\s*-?\s*TEXT|PASSAGE)\s*:\s*$/i.test(line)) literalContent = true;
+      if (inlineAnswerOf(line)) literalContent = false;
+      const inComment = commentIndex >= 0 && index >= commentIndex;
+      const reference = line.match(englishBaseReferencePattern);
+      if (reference && !literalContent && !inComment) {
+        metadataIndexes.add(index);
+        values.set("baseText",[...(values.get("baseText")??[]),reference[1]]);
+        continue;
+      }
       const match = line.match(/^([^:]+)\s*:\s*(.*)$/) ?? line.match(/^([\p{L}\s-]+)\s*[.-]\s*(.*)$/u);
       if (!match) continue;
       const rawLabel = match[1].normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\s-]/g,"").toUpperCase();
@@ -467,15 +528,16 @@ export function parseImportText(input: string): ParsedImport {
       metadata[key] = unique.length===1 ? unique[0] : null;
       if (unique.length>1) conflicts.push({field:key,values:unique});
     }
-    const commentIndex = blockStructure.findIndex((line,index)=>index>0&&commentMarkerPattern.test(line));
     const contentEnd = commentIndex>=0?commentIndex:blockLines.length;
-    const hasExplicitAlternatives = blockStructure.slice(1,contentEnd).some((line)=>/^ALTERNATIVAS\s*[:.-]?\s*$/i.test(line));
+    const hasExplicitAlternatives = blockStructure.slice(1,contentEnd).some(isOptionsHeading);
+    // Next to lettered options, a loose "true" is text, such as the output of a program.
+    const hasLetteredOptions = blockStructure.slice(1,contentEnd).some((line)=>firstOptionPattern.test(line));
     const legacyOptionStart = blockStructure.findIndex((line,index)=> index>0 && index<contentEnd &&
       /^\s*(?:\(A\)|A[).:-])\s+.+$/.test(markerLine(line)) &&
       blockStructure.slice(index+1,contentEnd).some((next)=>/^\s*(?:\(B\)|B[).:-])\s+.+$/.test(next)));
     const comment = commentIndex>=0 ? (()=>{
-      const marker=markerLine(blockLines[commentIndex]).match(commentMarkerPattern);
-      return [marker?.[2]?.trim()||"",...blockLines.slice(commentIndex+1).filter((_, index)=>!metadataIndexes.has(commentIndex + 1 + index))].join("\n").trim()||null;
+      const marker=blockStructure[commentIndex];
+      return [(marker.match(commentMarkerPattern)?.[2]??marker.match(englishCommentMarkerPattern)?.[1])?.trim()||"",...blockLines.slice(commentIndex+1).filter((_, index)=>!metadataIndexes.has(commentIndex + 1 + index))].join("\n").trim()||null;
     })() : null;
     const statementLines: string[] = start.match.tail?[start.match.tail]:[];
     const inlineBaseLines: string[] = [];
@@ -485,14 +547,18 @@ export function parseImportText(input: string): ParsedImport {
     let mode:"statement"|"base"|"options"="statement";
     for (const [offset, originalLine] of blockLines.slice(1,contentEnd).entries()) {
       const line=blockStructure[offset+1];
-      const inlineMatch=line.match(inlineAnswerPattern);
-      if(inlineMatch){const value=inlineMatch[1].toUpperCase();inlineAnswer=/ANULAD|NULA/.test(value)?"ANULADA":value;continue;}
-      if(/^ENUNCIADO\s*[:.-]?\s*$/i.test(line)){mode="statement";currentOption=null;continue;}
-      if(/^ALTERNATIVAS\s*[:.-]?\s*$/i.test(line)){mode="options";currentOption=null;continue;}
-      if(/^TEXTO\s*-?\s*BASE\s*:\s*$/i.test(line)){mode="base";currentOption=null;continue;}
-      if(metadataIndexes.has(offset+1)||answerHeadingPattern.test(line)) continue;
+      const inlineMatch=inlineAnswerOf(line);
+      if(inlineMatch){inlineAnswer=answerValue(inlineMatch[1]);continue;}
+      // STATEMENT: opens the statement or ends the inline passage. Anywhere else it is part of the text.
+      const opensStatement=englishStatementHeadingPattern.test(line)&&(mode==="base"||(!options.length&&!statementLines.slice(start.match.tail?1:0).some((text)=>text.trim())));
+      if(statementHeadingPattern.test(line)||opensStatement){mode="statement";currentOption=null;continue;}
+      if(isOptionsHeading(line)){mode="options";currentOption=null;continue;}
+      // Without a STATEMENT: after it, nothing says where the inline PASSAGE: ends, so it stays in the statement.
+      const opensPassage=englishInlineBasePattern.test(line)&&blockStructure.slice(offset+2,contentEnd).some((next)=>englishStatementHeadingPattern.test(next)||statementHeadingPattern.test(next));
+      if(/^TEXTO\s*-?\s*BASE\s*:\s*$/i.test(line)||opensPassage){mode="base";currentOption=null;continue;}
+      if(metadataIndexes.has(offset+1)||answerHeadingPattern.test(line)||blankEnglishAnswerPattern.test(line)) continue;
       const optionMatch=line.match(optionPattern);
-      const trueFalse=line.match(bareTrueFalsePattern);
+      const trueFalse=line.match(bareTrueFalsePattern)??(hasLetteredOptions?null:line.match(englishTrueFalsePattern));
       const recognizedOption = optionMatch && (mode==="options" || (!hasExplicitAlternatives && legacyOptionStart>=0 && offset+1>=legacyOptionStart &&
         /^[A-Z]$/.test(optionMatch[1]||optionMatch[2]) && (optionMatch[1]||optionMatch[2]).toUpperCase()===String.fromCharCode(65+options.length)));
       if(recognizedOption||(trueFalse && (mode==="options" || !hasExplicitAlternatives))){
@@ -509,7 +575,7 @@ export function parseImportText(input: string): ParsedImport {
     if(reference) baseText=baseTexts.find((base)=>base.key===reference);
     if(inlineBaseLines.length){
       const key=`inline-base-${start.number}`;
-      const created={key,title:`Texto-base ${start.number}`,content:inlineBaseLines.join("\n").trim(),questionRange:null,questionNumbers:[start.number]};
+      const created={key,title:`${blockStructure.some((line)=>englishInlineBasePattern.test(line))?"Passage":"Texto-base"} ${start.number}`,content:inlineBaseLines.join("\n").trim(),questionRange:null,questionNumbers:[start.number]};
       baseTexts.push(created);baseText=created;
     }
     const statement=statementLines.join("\n").trim();
@@ -528,10 +594,11 @@ export function parseImportText(input: string): ParsedImport {
     const sourceType=metadata.sourceType ? originNames[normalizeComparableText(metadata.sourceType)] ?? metadata.sourceType : null;
     const explicitStatus=metadata.status ? statusNames[normalizeComparableText(metadata.status)] ?? metadata.status : null;
     // Optional label, in the question or in the document header: without it (or with an unknown value,
-    // which the review points out) the default applies.
+    // which the review points out) the terms tell the language, the ones of the question first.
     const languageLabel=metadata.language??documentMetadata.language;
-    const readLanguage=languageLabel ? readQuestionLanguage(languageLabel) : DEFAULT_QUESTION_LANGUAGE;
-    if(!readLanguage){warnings.push("Idioma desconhecido — revisão necessária.");confidence-=10;}
+    const labelLanguage=languageLabel ? readQuestionLanguage(languageLabel) : null;
+    const language=labelLanguage??termLanguage([blockStructure[0]])??termLanguage(blockStructure)??documentLanguage??DEFAULT_QUESTION_LANGUAGE;
+    if(languageLabel&&!labelLanguage){warnings.push("Idioma desconhecido — revisão necessária.");confidence-=10;}
     const commentOrigin=metadata.commentOrigin ? commentOriginNames[normalizeComparableText(metadata.commentOrigin)] ?? metadata.commentOrigin : "Não informada";
     const commentReviewStatus=metadata.commentReviewStatus ? commentStatusNames[normalizeComparableText(metadata.commentReviewStatus)] ?? metadata.commentReviewStatus : "Não revisado";
     if(metadata.sourceType&&!originNames[normalizeComparableText(metadata.sourceType)]){warnings.push("Origem desconhecida — revisão necessária.");confidence-=10;}
@@ -544,7 +611,7 @@ export function parseImportText(input: string): ParsedImport {
     const explicitSubtopic=metadata.subtopic;
     const hasExplicit=Boolean(explicitDiscipline||explicitTopic||explicitSubtopic);
     return {
-      detectedNumber:String(start.number),rawText:blockLines.join("\n").trim(),statement,language:readLanguage??DEFAULT_QUESTION_LANGUAGE,options,answerKey,comment,
+      detectedNumber:String(start.number),rawText:blockLines.join("\n").trim(),statement,language,options,answerKey,comment,
       commentOrigin,commentReviewStatus,baseTextKey:baseText?.key??null,
       board:metadata.board??documentMetadata.board,organization:metadata.organization??documentMetadata.organization,
       contest:metadata.contest??documentMetadata.contest,role:metadata.role??documentMetadata.role,
@@ -577,7 +644,7 @@ export function parseImportText(input: string): ParsedImport {
 export function parseStandaloneAnswerKey(input: string) {
   const normalized = cleanLines(input);
   const lines = normalized.split("\n");
-  const withHeading = lines.some((line) => answerHeadingPattern.test(markerLine(line)))
+  const withHeading = lines.some((line) => answerHeadingPattern.test(markerLine(line)) || blankEnglishAnswerPattern.test(markerLine(line)))
     ? lines
     : ["GABARITO", ...lines];
   return parseAnswerKey(withHeading);

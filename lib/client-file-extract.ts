@@ -10,9 +10,9 @@ export type ExtractedFile = {
 };
 
 export function docxStructuralOwner(marker:string):{kind:"question"|"baseText";number:string}|null{
-  const question=marker.trim().match(/^#\s*QUEST(?:Ã|A)O\s+(\d{1,6})\s*$/i);
+  const question=marker.trim().match(/^#\s*QUEST(?:(?:Ã|A)O|ION)\s+(\d{1,6})\s*$/i);
   if(question)return {kind:"question",number:question[1]};
-  const base=marker.trim().match(/^#\s*TEXTO[ -]BASE\s+(\d{1,6})\s*$/i);
+  const base=marker.trim().match(/^#\s*(?:TEXTO[ -]BASE|BASE[ -]TEXT|PASSAGE)\s+(\d{1,6})\s*$/i);
   return base?{kind:"baseText",number:base[1]}:null;
 }
 

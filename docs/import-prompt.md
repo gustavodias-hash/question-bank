@@ -38,7 +38,7 @@ Escreva os rótulos e valores canônicos abaixo. O parser tolera caixa e acentos
 | `CARGO:` | Opcional. Nome do cargo. |
 | `ANO:` | Opcional. Exatamente quatro algarismos ASCII, de 1000 a 9999. Um ano novo é aceito sem cadastro prévio. Omitido ou vazio significa sem ano. |
 | `DIFICULDADE:` | Opcional. Nome de um item do catálogo de dificuldades; não existe lista fixa imposta pelo parser. Um nome novo precisa de vínculo. Na confirmação, ausência usa `Média`. |
-| `IDIOMA:` | Opcional. Idioma do texto da questão: `Português` (ou `pt-BR`) ou `Inglês` (ou `English`, `en`). Ausência usa `pt-BR`; um valor desconhecido vira aviso na revisão. Em arquivo com questões em inglês, escreva o rótulo em cada uma. |
+| `IDIOMA:` | Opcional. Idioma do texto da questão: `Português` (ou `pt-BR`) ou `Inglês` (ou `English`, `en`). Ausência usa o idioma dos termos do arquivo: inglês quando a questão usa os termos em inglês (veja "Termos em inglês"), `pt-BR` nos outros casos. Um valor desconhecido vira aviso na revisão. Em questão em inglês escrita com os termos em português, informe sempre o rótulo. |
 | `ORIGEM:` | `Oficial`, `Material externo`, `Manual` ou `Gerada por IA`. Ausência usa `Material externo`. |
 | `STATUS:` | `Ativa`, `Anulada`, `Desatualizada`, `Sem gabarito` ou `Em revisão`. Sem indicação, há `Ativa` com gabarito, `Sem gabarito` sem resposta e `Anulada` quando anulada. |
 | `TEXTO-BASE:` | Opcional. Referência como `TEXTO-BASE: TEXTO-BASE 1`. Não copie o texto-base para o enunciado. |
@@ -50,6 +50,26 @@ Não emita rótulos desconhecidos como `IMAGEM:`, `URL:`, `FONTE:`, `TAGS:` ou I
 Omitir um campo opcional é preferível a escrever `N/A`, `null`, `-` ou `Não informado`: esses textos podem virar nomes de entidades ou valores inválidos. Não duplique metadados com valores diferentes. Conflitos exigem revisão e não devem ser resolvidos por adivinhação.
 
 O formato legado aceita Banca, Órgão, Concurso/Prova, Cargo e Ano em cabeçalho global anterior ao primeiro bloco. Para arquivos novos, repita os metadados em cada questão: isso evita herança acidental. Metadados de uma questão não são herdados pelas seguintes.
+
+## Termos em inglês
+
+O importador aceita os termos estruturais nos dois idiomas, inclusive no mesmo arquivo. Os rótulos de metadados (`DISCIPLINA:`, `BANCA:`, `ANO:`, `IDIOMA:` etc.) e seus valores existem somente em português.
+
+| Português | Inglês |
+| --- | --- |
+| `# QUESTÃO 1` | `# QUESTION 1` |
+| `ENUNCIADO:` | `STATEMENT:` |
+| `ALTERNATIVAS:` | `OPTIONS:` |
+| `CERTO` e `ERRADO` em linhas isoladas | `TRUE` e `FALSE` em linhas isoladas, quando a questão não tem alternativas com letra |
+| `GABARITO: B` | `ANSWER KEY: B`, `ANSWER: B` ou `CORRECT ANSWER: B` |
+| `GABARITO: ANULADA` | `ANSWER KEY: ANNULLED` |
+| `GABARITO` seguido de `1 A`, `2 ANULADA` | `ANSWER KEY` ou `ANSWERS` seguido de `1 A`, `2 ANNULLED` |
+| `COMENTÁRIO:` | `COMMENT:`, `EXPLANATION:` ou `SOLUTION:` |
+| `# TEXTO-BASE 1` | `# PASSAGE 1` ou `# BASE TEXT 1` |
+| `TEXTO-BASE: TEXTO-BASE 1` | `PASSAGE: PASSAGE 1` ou `BASE TEXT: BASE TEXT 1` |
+| `TEXTO PARA AS QUESTÕES 1 A 3` | `TEXT FOR QUESTIONS 1 TO 3` ou `PASSAGE FOR QUESTIONS 1-3` |
+
+Em inglês, os dois-pontos são obrigatórios na resposta e no comentário, e o número é obrigatório na questão. Assim, uma frase como `Answer the following item` ou `Question 4 depends on this value` continua no texto. O formato inline `PASSAGE:` vazio dentro da questão exige `STATEMENT:` depois do texto; sem ele, tudo fica no enunciado.
 
 ## Hierarquia e entidades ausentes
 
