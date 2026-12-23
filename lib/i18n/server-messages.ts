@@ -158,6 +158,7 @@ const EXACT: Array<[string, string]> = [
   ["Texto-base explícito não encontrado — revisão necessária.", "Explicit passage not found — needs review."],
   ["Enunciado não identificado.", "Question text not identified."],
   ["O gabarito não corresponde a uma alternativa — revisão necessária.", "The answer key does not match any option — needs review."],
+  ["O texto da resposta não corresponde à alternativa indicada — revisão necessária.", "The text of the answer does not match the option it names — needs review."],
   ["CONFLITO DE METADADOS — REVISÃO NECESSÁRIA", "METADATA CONFLICT — NEEDS REVIEW"],
   ["Origem desconhecida — revisão necessária.", "Unknown source — needs review."],
   ["Idioma desconhecido — revisão necessária.", "Unknown language — needs review."],

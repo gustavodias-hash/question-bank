@@ -1168,6 +1168,25 @@ test("the private Worker integrates D1, domain rules, batch and R2 without publi
     await localDb.prepare("DELETE FROM attempts WHERE answered_at IN ('2026-11-01 04:00:00','2026-11-04 04:30:00')").run();
   });
 
+  await t.test("Import in English: the metadata links the same entries, and Medium links the difficulty that exists",async()=>{
+    const text="# QUESTION 1\nEXAM BOARD: QA English Board\nDIFFICULTY: Medium\nWhich number is even?\na) 1\nb) 2\nAns: b) 2";
+    const upload=async()=>{
+      const response=await invoke("imports","POST",{items:[{name:"qa-english.txt",type:"text/plain",text}]});
+      assert.equal(response.status,201,await response.clone().text());
+      const [record]=(await response.json() as {imports:Array<{candidates:Array<{difficulty:string;difficultyId:number|null;board:string;answerKey:string;language:string;options:unknown[]}>}>}).imports;
+      return record.candidates[0];
+    };
+    const saved=(await localDb.prepare("SELECT id,name,normalized_name FROM catalog_entities WHERE kind='difficulty' AND normalized_name IN ('media','medium')").all<{id:number;name:string;normalized_name:string}>()).results;
+    const rename=(name:string,id:number)=>localDb.prepare("UPDATE catalog_entities SET name=?,normalized_name=? WHERE id=?").bind(name,name==="Média"?"media":"medium",id).run();
+    const id=saved[0]?.id??((await (await invoke("settings/entities","POST",{kind:"difficulty",name:"Média"})).json() as {entity:{id:number}}).entity.id);
+    for(const name of ["Média","Medium"]){
+      await rename(name,id);
+      const candidate=await upload();
+      assert.deepEqual([candidate.difficulty,candidate.difficultyId,candidate.board,candidate.answerKey,candidate.language,candidate.options.length],[name,id,"QA English Board","B","en",2]);
+    }
+    await rename(saved[0]?.name??"Média",id);
+  });
+
   await t.test("Sign-in history: stores country and browser, returns the 20 latest and has no column for an IP",async()=>{
     assert.deepEqual((await (await invoke("access-log")).json() as {entries:unknown[]}).entries,[]);
     for(let i=1;i<=22;i++)assert.equal((await invoke("access-log","POST",{country:i===22?"br<script>":"BR",browser:i===22?"x".repeat(500):`Chrome ${i} · Windows`,ip:"203.0.113.7"})).status,201);

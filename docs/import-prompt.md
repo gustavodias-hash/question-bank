@@ -53,7 +53,7 @@ O formato legado aceita Banca, Órgão, Concurso/Prova, Cargo e Ano em cabeçalh
 
 ## Termos em inglês
 
-O importador aceita os termos estruturais nos dois idiomas, inclusive no mesmo arquivo. Os rótulos de metadados (`DISCIPLINA:`, `BANCA:`, `ANO:`, `IDIOMA:` etc.) e seus valores existem somente em português.
+O importador aceita os termos estruturais nos dois idiomas, inclusive no mesmo arquivo. Os rótulos de metadados e seus valores também existem nos dois idiomas.
 
 | Português | Inglês |
 | --- | --- |
@@ -61,13 +61,31 @@ O importador aceita os termos estruturais nos dois idiomas, inclusive no mesmo a
 | `ENUNCIADO:` | `STATEMENT:` |
 | `ALTERNATIVAS:` | `OPTIONS:` |
 | `CERTO` e `ERRADO` em linhas isoladas | `TRUE` e `FALSE` em linhas isoladas, quando a questão não tem alternativas com letra |
-| `GABARITO: B` | `ANSWER KEY: B`, `ANSWER: B` ou `CORRECT ANSWER: B` |
+| `GABARITO: B` | `ANSWER KEY: B`, `ANSWER: B`, `CORRECT ANSWER: B`, `ANS: B` ou `ANS. B` |
+| `GABARITO: B) Paris`, `GABARITO: B. Paris` ou `GABARITO: (B)` | `ANSWER: B) Paris`, `ANSWER: B. Paris` ou `ANSWER: (B)` |
+| `GABARITO: CERTO` ou `GABARITO: ERRADO` | `ANSWER: TRUE` ou `ANSWER: FALSE` |
 | `GABARITO: ANULADA` | `ANSWER KEY: ANNULLED` |
 | `GABARITO` seguido de `1 A`, `2 ANULADA` | `ANSWER KEY` ou `ANSWERS` seguido de `1 A`, `2 ANNULLED` |
 | `COMENTÁRIO:` | `COMMENT:`, `EXPLANATION:` ou `SOLUTION:` |
 | `# TEXTO-BASE 1` | `# PASSAGE 1` ou `# BASE TEXT 1` |
 | `TEXTO-BASE: TEXTO-BASE 1` | `PASSAGE: PASSAGE 1` ou `BASE TEXT: BASE TEXT 1` |
 | `TEXTO PARA AS QUESTÕES 1 A 3` | `TEXT FOR QUESTIONS 1 TO 3` ou `PASSAGE FOR QUESTIONS 1-3` |
+| `DISCIPLINA:` | `SUBJECT:` |
+| `ASSUNTO:` | `TOPIC:` |
+| `SUBASSUNTO:` | `SUBTOPIC:` |
+| `BANCA:` | `EXAM BOARD:` |
+| `ÓRGÃO:` | `INSTITUTION:` |
+| `CONCURSO:` | `EXAM:` |
+| `CARGO:` | `ROLE:` |
+| `ANO:` | `YEAR:` |
+| `DIFICULDADE: Média` | `DIFFICULTY: Medium`; outro nome de dificuldade fica como foi escrito |
+| `IDIOMA: Português` ou `Inglês` | `LANGUAGE: Portuguese` ou `English` |
+| `ORIGEM: Oficial`, `Material externo`, `Manual` ou `Gerada por IA` | `SOURCE: Official`, `External material`, `Manual` ou `AI-generated` |
+| `STATUS: Ativa`, `Anulada`, `Desatualizada`, `Sem gabarito` ou `Em revisão` | `STATUS: Active`, `Annulled`, `Outdated`, `No Answer Key` ou `Under Review` |
+| `ORIGEM DO COMENTÁRIO: Material original`, `Elaborado pelo professor`, `ChatGPT`, `Manual` ou `Não informada` | `COMMENT SOURCE: Original material`, `Written by the instructor`, `ChatGPT`, `Manual` ou `Not provided` |
+| `STATUS DO COMENTÁRIO: Revisado` ou `Não revisado` | `COMMENT STATUS: Reviewed` ou `Not reviewed` |
+
+Os rótulos em inglês valem nas mesmas posições dos rótulos em português e exigem os dois-pontos. Como `Subject:`, `Year:` e `Source:` são comuns em e-mails, tabelas e citações, no meio do enunciado só contam em letras maiúsculas. `Source:` com um valor fora da lista, como em `Source: The Economist`, continua no texto. Para não depender disso, escreva os metadados logo depois de `# QUESTION 1` e use `STATEMENT:`.
 
 Em inglês, os dois-pontos são obrigatórios na resposta e no comentário, e o número é obrigatório na questão. Assim, uma frase como `Answer the following item` ou `Question 4 depends on this value` continua no texto. O formato inline `PASSAGE:` vazio dentro da questão exige `STATEMENT:` depois do texto; sem ele, tudo fica no enunciado.
 
@@ -83,11 +101,13 @@ Na revisão, editar nomes não cria cadastros automaticamente. `Salvar revisão`
 
 ## Alternativas, resposta e anulação
 
-Use letras maiúsculas consecutivas, de A até no máximo Z, com `A) conteúdo`, `B) conteúdo` etc. Cada letra deve ser única e cada alternativa precisa ter conteúdo. São aceitas quantidades variáveis de 2 a 26; não force cinco opções.
+Nos arquivos novos, use letras maiúsculas consecutivas, de A até no máximo Z, com `A) conteúdo`, `B) conteúdo` etc. Cada letra deve ser única e cada alternativa precisa ter conteúdo. São aceitas quantidades variáveis de 2 a 26; não force cinco opções.
+
+O importador também lê alternativas em letra minúscula, como `a) Roma`, `(a) Roma` e `a. Roma`, quando a questão não tem alternativas em maiúscula. A sequência precisa usar sempre o mesmo formato, começar em `a` e não pular letra. Uma lista `a)`, `b)` no enunciado de uma questão com alternativas em maiúscula, ou com `CERTO` e `ERRADO`, continua sendo texto.
 
 Uma alternativa pode continuar nas linhas seguintes e conter parágrafos. Não comece uma continuação com outra letra seguida de `)`, `.`, `:` ou `-`, porque isso pode iniciar outra alternativa. Para código que contenha marcadores parecidos, use cercas internas de três crases, que são preservadas como texto literal. Não reorganize alternativas oficiais.
 
-Para itens de julgamento, prefira `A) Certo` e `B) Errado`, com gabarito A ou B. O legado aceita `CERTO` e `ERRADO` em linhas isoladas; isso não torna `GABARITO: CERTO` válido. O gabarito deve ser uma letra existente ou `ANULADA`. Não use várias letras, comentários na mesma linha, `A/B`, justificativa após a letra ou texto desconhecido.
+Para itens de julgamento, prefira `A) Certo` e `B) Errado`, com gabarito A ou B. O importador também aceita `CERTO` e `ERRADO` em linhas isoladas e, quando a questão tem essas alternativas, `GABARITO: CERTO` ou `GABARITO: ERRADO`. Nos arquivos novos, o gabarito deve ser uma letra existente ou `ANULADA`. O texto da alternativa pode vir depois da letra, como em `GABARITO: B) Paris`: vale a letra e, se o texto for diferente do da alternativa, a questão entra com aviso. Não use várias letras, `A/B`, justificativa após a letra ou outro texto.
 
 Uma questão anulada usa `STATUS: Anulada` e `GABARITO: ANULADA`. A anulação prevalece sobre uma letra quando indicada no status ou no gabarito, inclusive se um gabarito geral indicar anulação. Na questão definitiva, o status é `Anulada` e não fica uma letra correta ativa. O parser também reconhece variantes como `ANULADO` e `NULA`; gere sempre `ANULADA`.
 

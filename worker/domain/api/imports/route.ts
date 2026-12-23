@@ -168,6 +168,8 @@ export async function POST(request: NextRequest) {
         const subtopic = candidate.suggestedSubtopic && topic ? subtopics.find((entry)=>entry.topic_id===topic.id&&entry.normalized_name===normalizeEntityName(candidate.suggestedSubtopic!)) : undefined;
         if (candidate.explicitSubtopic && !subtopic) missingEntities.push({kind:"subtopic",value:candidate.explicitSubtopic,normalized:normalizeEntityName(candidate.explicitSubtopic)});
         const catalog = (kind:string,value:string|null) => value ? catalogs.find((entry)=>entry.kind===kind&&entry.normalized_name===normalizeEntityName(value)) : undefined;
+        // "Medium" is read as "Média", its stored name; a catalog with an entry called "Medium" keeps it.
+        if (candidate.difficulty === "Média" && !catalog("difficulty","Média") && catalog("difficulty","Medium")) candidate.difficulty = "Medium";
         const board = catalog("board",candidate.board); const organization=catalog("organization",candidate.organization);
         const contest=catalog("contest",candidate.contest); const role=catalog("role",candidate.role); const difficulty=catalog("difficulty",candidate.difficulty);
         for (const [kind,value,found] of [["board",candidate.board,board],["organization",candidate.organization,organization],["contest",candidate.contest,contest],["role",candidate.role,role],["difficulty",candidate.difficulty,difficulty]] as const) {
